@@ -193,17 +193,18 @@ def require_same_engine(*objs: Any) -> Engine:
     :returns: That engine, or :func:`default_engine` when no argument belongs to a toolkit.
     :raises MixedToolkitError: When the objects come from different toolkits.
     """
-    found: dict[str, Engine] = {}
+    toolkits: set[str] = set()
     for obj in objs:
         toolkit = None if obj is None or isinstance(obj, str) else toolkit_of(obj)
-        if toolkit is not None and toolkit not in found:
-            found[toolkit] = get_engine(toolkit)
-    if len(found) > 1:
+        if toolkit is not None:
+            toolkits.add(toolkit)
+    # Reject a mix before resolving any engine, so an unavailable toolkit cannot mask the mix.
+    if len(toolkits) > 1:
         raise MixedToolkitError(
-            f"cannot combine {' and '.join(sorted(found))} objects in one operation; "
+            f"cannot combine {' and '.join(sorted(toolkits))} objects in one operation; "
             "convert them to one toolkit first"
         )
-    return next(iter(found.values())) if found else default_engine()
+    return get_engine(next(iter(toolkits))) if toolkits else default_engine()
 
 
 def _reset_for_tests() -> None:

@@ -185,6 +185,14 @@ class TestRequireSameEngine:
         with pytest.raises(MixedToolkitError):
             engines.require_same_engine(RDKitThing(), OpenEyeThing())
 
+    def test_mixed_raises_before_any_engine_is_imported(self, monkeypatch):
+        def unavailable(name):
+            raise EngineUnavailableError(name, "not installed")
+
+        monkeypatch.setattr(engines, "get_engine", unavailable)
+        with pytest.raises(MixedToolkitError):
+            engines.require_same_engine(RDKitThing(), OpenEyeThing())
+
 
 class TestBaseTypes:
     """Protocol helpers and defaults."""
