@@ -270,7 +270,7 @@ def _raw_artefacts() -> Iterator[tuple[str, bytes]]:
 
         # 9. render_summary in html, png and svg.
         alert_groups: list[Any] = [("acid", None, ((10, 11, 12),)),
-                        ("ring", oechem.OEColor(69, 110, 156), ((4, 5, 6, 7, 8, 9),))]
+                                   ("ring", oechem.OEColor(69, 110, 156), ((4, 5, 6, 7, 8, 9),))]
         paths = [("tree", [("Has acid?", True, "carboxylic acid"), ("Is large?", False, "13 atoms")],
                   ("Flag", oechem.OEColor(189, 46, 48), "flagged"))]
         for fmt in ("html", "png", "svg"):
