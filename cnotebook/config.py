@@ -63,12 +63,14 @@ class Config:
     :param display_mode: ``"widget"`` or ``"static"``.
     :param c3d: C3D constructor defaults.
     :param molgrid: MolGrid constructor defaults.
+    :param engine: ``[render] engine`` from the config file, or ``None``.
     """
 
     render: dict[str, Any] = field(default_factory=dict)
     display_mode: str = "widget"
     c3d: dict[str, Any] = field(default_factory=dict)
     molgrid: dict[str, Any] = field(default_factory=dict)
+    engine: str | None = None
 
 
 _CONFIG: Config | None = None
@@ -110,6 +112,14 @@ def _render_section(raw: Any, source: str) -> dict[str, Any]:
         return {}
     accepted: dict[str, Any] = {}
     for key, value in raw.items():
+        if key == "engine":
+            from cnotebook.engines import PREFERENCES
+
+            if isinstance(value, str) and value in PREFERENCES:
+                accepted[key] = value
+            else:
+                warn(f"{source}: invalid value {value!r} for 'render.engine', using 'auto'")
+            continue
         if key not in _RENDER_OPTIONS:
             warn(f"{source}: unknown key 'render.{key}' ignored")
             continue
@@ -158,7 +168,9 @@ def load_config(path: Path | None = None) -> Config:
             cfg.display_mode = display["mode"]
         cfg.c3d.update(_section(raw.get("c3d", {}), "c3d", source))
         cfg.molgrid.update(_section(raw.get("molgrid", {}), "molgrid", source))
-        cfg.render = _render_section(raw.get("render", {}), source)
+        render = _render_section(raw.get("render", {}), source)
+        cfg.engine = render.pop("engine", None)
+        cfg.render = render
     env_mode = os.environ.get("CNOTEBOOK_DISPLAY_MODE")
     if env_mode:
         if env_mode in _DISPLAY_MODES:
@@ -190,6 +202,7 @@ def configure(
     display_mode: str | None = None,
     c3d: dict[str, Any] | None = None,
     molgrid: dict[str, Any] | None = None,
+    engine: str | None = None,
     **render_options: Any,
 ) -> None:
     """Change defaults at runtime; affects objects created afterwards.
@@ -197,6 +210,7 @@ def configure(
     :param display_mode: ``"widget"`` or ``"static"``.
     :param c3d: C3D defaults (``width``, ``height``, ``theme``).
     :param molgrid: MolGrid defaults (``n_items_per_page``, ``image_format``, ``theme``, ``width``, ``height``).
+    :param engine: ``"auto"``, ``"openeye"`` or ``"rdkit"``; takes precedence over ``CNOTEBOOK_ENGINE`` and the config file.
     :param render_options: Global context options applied immediately.
     :raises ValueError: If a value is not acceptable.
     :raises KeyError: If a key is unknown.
@@ -204,6 +218,14 @@ def configure(
     # Validate everything first before applying any changes (atomicity)
     if display_mode is not None and display_mode not in _DISPLAY_MODES:
         raise ValueError(f"display_mode must be one of {_DISPLAY_MODES} (got {display_mode!r})")
+
+    if engine is not None:
+        from cnotebook.engines import validate_preference
+
+        try:
+            validate_preference(engine)
+        except ValueError as exc:
+            raise ValueError(f"Cannot set engine: {exc}") from exc
 
     # Validate c3d and molgrid options
     validated_updates: dict[str, dict[str, Any]] = {}
@@ -242,6 +264,10 @@ def configure(
     for key, value in validated_render.items():
         setattr(ctx, key, value)
         cfg.render[key] = value
+    if engine is not None:
+        from cnotebook.engines import set_engine_preference
+
+        set_engine_preference(engine)
 
 
 def resolve(section: str, key: str, explicit: Any) -> Any:

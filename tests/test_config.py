@@ -19,11 +19,15 @@ def fresh_config(monkeypatch, tmp_path):
 
     monkeypatch.delenv("CNOTEBOOK_CONFIG", raising=False)
     monkeypatch.delenv("CNOTEBOOK_DISPLAY_MODE", raising=False)
+    monkeypatch.delenv("CNOTEBOOK_ENGINE", raising=False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
     monkeypatch.setattr(config, "_CONFIG", None)
     # configure() writes render options straight onto the global context object, so without
     # this snapshot a value set here would leak into every later test in the session. The
     # raw value is kept, not the resolved one, so a deferred option stays deferred.
+    from cnotebook import engines
+
+    engines._reset_for_tests()
     global_context = cnotebook_context.get()
     saved = {}
     for name in _RENDER_OPTIONS:
@@ -36,6 +40,7 @@ def fresh_config(monkeypatch, tmp_path):
     for name, value in saved.items():
         getattr(global_context, f"_{name}").set(value)
     global_context._scope = saved_scope
+    engines._reset_for_tests()
 
 
 def test_defaults_without_file(fresh_config):
@@ -363,3 +368,42 @@ def test_configure_rejects_non_callable_callbacks(fresh_config):
         fresh_config.configure(callbacks=[None])
 
     assert cnotebook_context.get().callbacks == original
+
+
+def test_engine_from_config_file(fresh_config, tmp_path, monkeypatch):
+    from cnotebook import engines
+
+    path = tmp_path / "cn.toml"
+    path.write_text('[render]\nengine = "rdkit"\nimage_format = "svg"\n')
+    monkeypatch.setenv("CNOTEBOOK_CONFIG", str(path))
+    cfg = fresh_config.load_config()
+    assert cfg.engine == "rdkit"
+    assert "engine" not in cfg.render
+    assert engines.engine_preference() == "rdkit"
+
+
+def test_invalid_engine_in_config_warns(fresh_config, tmp_path, monkeypatch):
+    path = tmp_path / "cn.toml"
+    path.write_text('[render]\nengine = "chemaxon"\n')
+    monkeypatch.setenv("CNOTEBOOK_CONFIG", str(path))
+    with pytest.warns(CNotebookWarning, match="render.engine"):
+        cfg = fresh_config.load_config()
+    assert cfg.engine is None
+
+
+def test_configure_engine(fresh_config, monkeypatch):
+    from cnotebook import engines
+
+    monkeypatch.setenv("CNOTEBOOK_ENGINE", "rdkit")
+    fresh_config.configure(engine="openeye")
+    assert engines.engine_preference() == "openeye"
+
+
+def test_configure_invalid_engine_changes_nothing(fresh_config):
+    from cnotebook import engines
+
+    before = cnotebook_context.get().image_format
+    with pytest.raises(ValueError, match="engine"):
+        fresh_config.configure(engine="chemaxon", image_format="svg" if before == "png" else "png")
+    assert cnotebook_context.get().image_format == before
+    assert engines._PREFERENCE_OVERRIDE is None
