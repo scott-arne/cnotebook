@@ -16,7 +16,23 @@ Repositories:
 
 cnotebook 4.0 can only draw and process molecules with the OpenEye Toolkits: `cnotebook/__init__.py` imports `openeye` unconditionally, every core module calls OpenEye directly, and the DataFrame layer depends on oepandas/oepolars dtypes, array metadata and accessor classes. The user asked for cnotebook to work with either the OpenEye Toolkits or RDKit, for a list of what RDKit cannot do yet, and for rendering that looks the same on both engines.
 
-This spec is the binding design for that program. It is delivered as one plan whose stages run in the order of the parts below (A to I), released together as cnotebook 5.0.0, oepandas and oepolars minor releases, and rdpandas/rdpolars 1.0.
+This spec is the binding design for that program. It is delivered as one plan whose stages follow the dependency graph in 1.2, released together as cnotebook 5.0.0, oepandas and oepolars minor releases, and rdpandas/rdpolars 1.0.
+
+### 1.2 Dependency graph
+
+| Part | Requires | May run concurrently with |
+|---|---|---|
+| A. Engine layer, OpenEye only | spec approval | E, F, G |
+| B. Style presets | A | E, F, G |
+| C. RDKit rendering | B | E, F, G |
+| D. RDKit features | C | E, F, G |
+| E. `.chem` registry in oepandas/oepolars | spec approval | A to D |
+| F. rdpandas | E | A to D, G |
+| G. rdpolars | E | A to D, F |
+| H. cnotebook DataFrame adapters | D, F, G | none |
+| I. Packaging, docs, release | H | none |
+
+The plan lists the stages in the order A, B, C, D, E, F, G, H, I. A session may take E to G out of that order, alongside A to D, because nothing in A to D depends on them.
 
 ### 1.1 Out of scope
 
@@ -98,7 +114,7 @@ Part A moves every OpenEye call in cnotebook behind the engine protocol with no 
   - `HighlightOverlay(matches: tuple[Match, ...], palette: Palette)`
   - `BondColors(colors: Mapping[tuple[int, int], Color], width_scale: float = 1.0)` for fingerprint-overlap colouring
   - `NativeCallback(func: Callable[[Any], None], engine: str | None)`
-- Errors: `EngineCapabilityError(CNotebookError, NotImplementedError)` with attributes `feature` and `engine`; `EngineUnavailableError(CNotebookError, ImportError)` for a requested engine that is not installed or not licensed; `MixedToolkitError(CNotebookError, TypeError)` for operations that would combine molecules of both toolkits.
+- Errors: `EngineCapabilityError(CNotebookError, NotImplementedError)` with attributes `feature` and `engine`; `EngineUnavailableError(CNotebookError, ImportError)` for a requested engine that is not installed or not licensed; `MixedToolkitError(CNotebookError, TypeError)` for cnotebook operations outside DataFrames that would combine molecules of both toolkits (for example aligning an RDKit molecule to an OpenEye reference). Mixed-toolkit errors from `.chem` DataFrame calls are the namespace's own class (E1), which is also a `TypeError`.
 
 ### A3. Engine protocol (`engines/base.py`)
 
@@ -119,16 +135,17 @@ Part A moves every OpenEye call in cnotebook behind the engine protocol with no 
 - `engine_for(obj) -> tuple[Engine, ObjectKind] | None`. It first checks `type(obj).__module__` (prefix `openeye` or `rdkit`, or `cnotebook.engines.rdkit` for `RDKitDisplay`) and only then imports the matching engine module, so an object of one toolkit never imports the other.
 - `get_engine(name) -> Engine` raises `EngineUnavailableError` when that toolkit is missing or (OpenEye) unlicensed.
 - `available_engines() -> tuple[str, ...]` probes with `importlib.util.find_spec` and does not import the toolkits.
-- `default_engine() -> Engine` resolves the `engine` setting: `configure(engine=...)`, then `CNOTEBOOK_ENGINE`, then `[render] engine` in the config file, then `"auto"`. Valid values: `"auto"`, `"openeye"`, `"rdkit"`; an invalid value produces one `CNotebookWarning` and `"auto"` (same handling as other config keys). `"auto"` picks OpenEye when it is importable and `oechem.OEChemIsLicensed()` and `oedepict.OEDepictIsLicensed()` are true, otherwise RDKit, otherwise raises `EngineUnavailableError`.
+- `engine_preference() -> str` returns the `engine` setting without importing anything: `configure(engine=...)`, then `CNOTEBOOK_ENGINE`, then `[render] engine` in the config file, then `"auto"`. Valid values: `"auto"`, `"openeye"`, `"rdkit"`; an invalid value produces one `CNotebookWarning` and `"auto"` (same handling as other config keys).
+- `default_engine() -> Engine` resolves the preference lazily, on the first call that actually needs a default engine (never at import). `"auto"` picks OpenEye when it is importable and `oechem.OEChemIsLicensed()` and `oedepict.OEDepictIsLicensed()` are true, otherwise RDKit, otherwise raises `EngineUnavailableError`. Resolving `"auto"` may import OpenEye to check the licence; this happens only when cnotebook creates a molecule from text, never when it displays or processes an existing molecule.
 - The default engine is used only where cnotebook creates molecules: SMILES strings passed to MolGrid, `load_molecules`, `load_molecule`, SMARTS strings compiled before a target molecule is known.
 - `import cnotebook` with neither toolkit importable raises `ImportError` whose message names `cnotebook[openeye]` and `cnotebook[rdkit]`.
 
 ### A5. Context (`core/context.py`)
 
 - `CNotebookContext` loses its OpenEye imports. Existing options keep their names, defaults, validation and deferral.
-- New deferred option `style: str | Style`, default `"openeye"`; validated by `styles.get_style` (unknown name raises `ValueError`). Part A adds the option with only the built-in `openeye` style available (Part B adds the registry and config tables).
-- `structure_scale` keeps its 4.x meaning: a multiple of the style's reference bond length (`openeye` preset: 37.5 px, the value of `oedepict.OEScale_Default`).
-- Callbacks: each entry is `(func, engine)`. `add_callback(func, engine=None)` adds one; `engine=None` runs it on every engine, `"openeye"` or `"rdkit"` restricts it. A 4.x callback that calls OpenEye APIs on the display fails when it meets an `RDKitDisplay`; the migration notes tell users to register such callbacks with `engine="openeye"`. The `callbacks` property and setter keep their 4.x types (a tuple of callables; the setter stores entries with `engine=None`). Each callback receives the per-render native display (4.x contract unchanged for OpenEye).
+- Part A adds no `style` option; the OpenEye engine renders with the constants 4.x uses. The `style` option arrives in Part B (B2).
+- `structure_scale` keeps its 4.x meaning: a multiple of the reference bond length, `oedepict.OEScale_Default` (37.5 px). From Part B on, the reference is the style's `bond_length`, which is 37.5 px in the `openeye` preset.
+- Callbacks: each entry is `(func, engine)`. `add_callback(func, engine=None)` adds one; `engine=None` takes the callable's `cnotebook_engine` attribute when it has one, otherwise the callback runs on every engine; `"openeye"` or `"rdkit"` restricts it. A 4.x callback that calls OpenEye APIs on the display fails when it meets an `RDKitDisplay`; the migration notes tell users to register such callbacks with `engine="openeye"`. The `callbacks` property and setter keep their 4.x types (a tuple of callables); the setter stores each callable with its `cnotebook_engine` attribute, or `None` when it has none, so an engine restriction carried by the callable survives the legacy setter. Each callback receives the per-render native display (4.x contract unchanged for OpenEye).
 - `display_options` and `effective_scale` stay as OpenEye-specific accessors, delegate to the OpenEye engine, and raise `EngineUnavailableError` when OpenEye is not installed. Their docstrings say so.
 
 ### A6. Rendering (`core/render.py`)
@@ -138,12 +155,12 @@ Part A moves every OpenEye call in cnotebook behind the engine protocol with no 
 - Public API accepts objects from either engine: `render_molecule`, `render_display`, `render_design_unit` (OpenEye only by nature), `save_image`, and `display`.
 - New neutral names: `molecule_to_html(mol, *, ctx)`, `display_to_html(disp, *, ctx)`, `image_to_html(image: RenderedImage, *, ctx)`. The 4.x names `oemol_to_html`, `oedisp_to_html`, `oemol_to_disp`, `oedu_to_html`, `oedu_to_disp`, `oeimage_to_html` remain, accept OpenEye objects only, and are implemented through the neutral functions.
 - HTML sizing (`create_img_tag`, width/height/max clamping, HiDPI `device_pixel_ratio`) is computed once from `RenderedImage` logical sizes, so both engines follow identical rules.
-- Placeholders ("Empty Molecule", "Invalid Molecule", "Exceeds Max Heavy Atoms" with the optional title line, "Apo DesignUnit") are drawn through `Canvas` by the engine that owns the molecule, using the style's placeholder font size and colours; for a `None` or non-molecule cell, the default engine draws them.
+- Placeholders ("Empty Molecule", "Invalid Molecule", "Exceeds Max Heavy Atoms" with the optional title line, "Apo DesignUnit") are drawn through `Canvas` by the engine that owns the molecule, using the 4.x font size and colours in Part A and the style's placeholder fields from Part B on; for a `None` or non-molecule cell, the default engine draws them.
 
 ### A7. The rest of core
 
 - `formatters.py`, `columnops.py`, `align.py`, `helpers.py`, `depiction.py`, `convert.py`, `io.py` call the engine through the registry and produce display rules instead of OpenEye callbacks. Public signatures keep accepting the OpenEye values they take in 4.x (colours, highlight style ints, orientation ints, `OESubSearch`/`OEMCSSearch`/`OEQMol` queries, fingerprint type mask names) by parsing them into the neutral types.
-- `create_structure_highlighter(query, color, style)` returns a `StructureHighlighter`: a callable that takes a native display of either engine, finds the query's matches in the display's molecule through that engine, and applies a `Highlight` or `HighlightOverlay` rule with `engine.apply_rule`. Existing code that passes its result to `ctx.add_callback` or `ctx.callbacks` keeps working, now on both engines. A string query is compiled once per engine and cached on the object; an OpenEye query object (`OESubSearch`, `OEMCSSearch`, `OEQMol`) restricts the highlighter to OpenEye and its callback entry is stored with `engine="openeye"`. `columnops.highlight` stores `StructureHighlighter` entries on the column context as 4.x stores callbacks.
+- `create_structure_highlighter(query, color, style)` returns a `StructureHighlighter`: a callable that takes a native display of either engine, finds the query's matches in the display's molecule through that engine, and applies a `Highlight` or `HighlightOverlay` rule with `engine.apply_rule`. Existing code that passes its result to `ctx.add_callback` or `ctx.callbacks` keeps working, now on both engines. A string query is compiled once per engine and cached on the object; an OpenEye query object (`OESubSearch`, `OEMCSSearch`, `OEQMol`) restricts the highlighter to OpenEye: the object's `cnotebook_engine` attribute is `"openeye"`, so both `add_callback` and the `callbacks` setter store it with that restriction. `columnops.highlight` stores `StructureHighlighter` entries on the column context as 4.x stores callbacks.
 - `highlight_smarts(mol, smarts, ...)` works on a copy (fixes the 4.x in-place `OEPrepareDepiction`) and returns the engine's native display.
 - `core/viewer3d.py` no longer imports `core/convert.py` (it imports `MoleculeData` from a toolkit-free module), so C3D imports without either toolkit's conversion code.
 - OpenEye output for every golden artefact is byte-identical to A1.
@@ -184,19 +201,22 @@ Frozen dataclass. Fields and their `openeye` preset values:
 | `highlight_color` | `Color` | `OELightBlue` |
 | `highlight_palette` | `Palette` | `LIGHT_COLORS` |
 | `contrast_palette` | `Palette` | `CONTRAST_COLORS` |
-| `highlight_style` | `HighlightStyle` | `stick` for `highlight_smarts`, `ball_and_stick` for accessors (4.x defaults per function) |
+| `highlight_style` | `HighlightStyle` | `color` (the style `OEHighlightStyle_Default` denotes; both constants are 1) |
 | `placeholder_font_size` | `float` | 14 |
 | `placeholder_colors` | `Mapping[str, Color]` | empty and exceeds: `OEDarkBlue`; invalid: `OERed`; design-unit label: `(180, 180, 180, 128)` |
 | `engine_overrides` | `Mapping[str, Mapping[str, Any]]` | `{"rdkit": {...}}` with the calibration constants from C3 |
 
-`Style.derive(name, **changes) -> Style` returns a copy with a new name and changed fields; unknown field names raise `TypeError`.
+`Style.derive(name, **changes) -> Style` returns a copy with a new name and changed fields; unknown field names raise `TypeError`, and `name` cannot appear in `changes`.
+
+`highlight_style` is used only when a caller passes `HighlightStyle.DEFAULT` (or `OEHighlightStyle_Default`). Function-level defaults stay as in 4.x and do not read the style: `highlight_smarts` defaults to `stick`; the accessor `highlight`, `highlight_using_column` and `create_structure_highlighter` default to `overlay_ball_and_stick` (4.x `"overlay_default"`).
 
 ### B2. Registry and presets
 
 - `register_style(style, *, replace=False)`; registering an existing name without `replace=True` raises `ValueError`; `"openeye"` cannot be replaced.
 - `get_style(name_or_style) -> Style`; unknown name raises `ValueError` listing known names.
 - `list_styles() -> tuple[str, ...]`.
-- Config file: `[styles.<name>]` tables with a required `base` key (an already-defined style name) and any `Style` field as overrides. Colours are strings parsed by `Color.parse`. Tables are applied in file order after built-ins. Errors (unknown base, unknown field, invalid value) produce one `CNotebookWarning` naming the table and the style is skipped.
+- `CNotebookContext` gains the deferred option `style: str | Style`, default `"openeye"`, validated by `get_style` (unknown name raises `ValueError`). `copy()`, `clone()`, `reset()` and `create_local_context()` handle it like every other option.
+- Config file: `[styles.<name>]` tables with a required `base` key (an already-defined style name) and any `Style` field except `name` as overrides; the table name is the style's name. Colours are strings parsed by `Color.parse`. Tables are applied in file order after built-ins. Errors (unknown base, unknown field, invalid value) produce one `CNotebookWarning` naming the table and the style is skipped.
 - `configure(style=...)`, `render_options(style=...)`, per-column `set_render_options(style=...)` and `[render] style` set the context option.
 - `styles/presets.py` defines `openeye` with hard-coded constants. A test compares each OpenEye-derived constant with the installed OpenEye at runtime and fails on a difference.
 
@@ -212,7 +232,7 @@ Frozen dataclass. Fields and their `openeye` preset values:
 - Kinds: a `Chem.Mol` is `QUERY` when any atom or bond has a query (`HasQuery()`), otherwise `MOLECULE`. `RDKitDisplay` is `DISPLAY`. RDKit has no `IMAGE` or `DESIGN_UNIT` kind.
 - Validity: a `Chem.Mol` with atoms that sanitizes on a copy is valid; zero atoms is empty; a sanitization failure is invalid. `None` cells keep their 4.x handling.
 - Title: `_Name` property; SD data: all string properties except private ones.
-- 2D preparation: on a copy; `rdDepictor.SetPreferCoordGen(True)` scoped to the call; keep existing 2D coordinates when `clear_coords is None` and the molecule has a 2D conformer; orientation `horizontal`/`vertical` rotates the coordinates so the principal axis lies along x or y; `add_depiction_hydrogens` adds explicit hydrogens on stereocentres that need them for wedging; `perceive_bond_stereo` runs `WedgeMolBonds`; `suppress_hydrogens` runs `RemoveHs`. Assumption: CoordGen plus a principal-axis rotation for `default` approximates OpenEye's default orientation, validate via the C4 gallery.
+- 2D preparation: on a copy; `rdDepictor.SetPreferCoordGen(True)` for the call only, saving the caller's previous setting (`GetPreferCoordGen()`) and restoring it in a `finally` block (a test checks restoration after both success and an exception); keep existing 2D coordinates when `clear_coords is None` and the molecule has a 2D conformer; orientation `horizontal`/`vertical` rotates the coordinates so the principal axis lies along x or y; `add_depiction_hydrogens` adds explicit hydrogens on stereocentres that need them for wedging; `perceive_bond_stereo` runs `WedgeMolBonds`; `suppress_hydrogens` runs `RemoveHs`. Assumption: CoordGen plus a principal-axis rotation for `default` approximates OpenEye's default orientation, validate via the C4 gallery.
 
 ### C2. `RDKitDisplay` (`engines/rdkit/display.py`)
 
@@ -262,7 +282,7 @@ Frozen dataclass. Fields and their `openeye` preset values:
 ### D2. Alignment (`core/align.py`)
 
 - Substructure aligner: `GenerateDepictionMatching2DStructure` with the query's 2D coordinates.
-- MCS aligner: `rdFMCS.FindMCS` with `MCSParameters.Timeout` (default 2 s, overridable through `create_aligner(..., timeout=)`); scoring `max_atoms` is the default, `max_bonds` sets `MaximizeBonds`, the complete-cycles variants set `CompleteRingsOnly` and `RingMatchesRingOnly`; `min_atoms` is honoured; the MCS is then used as a substructure template.
+- MCS aligner: `rdFMCS.FindMCS` with `MCSParameters.Timeout` (default 2 s, overridable through `create_aligner(..., timeout=)`); scoring `max_atoms` is the default, `max_bonds` sets `MaximizeBonds`, the complete-cycles variants set `CompleteRingsOnly` and `RingMatchesRingOnly`; `min_atoms` is honoured; the MCS is then used as a substructure template. When the timeout expires, RDKit returns the best MCS found so far with `canceled=True`; the aligner uses it if it has at least `min_atoms` atoms and otherwise treats the molecule as not aligned (`False`, counted in `AlignmentReport.failed`). A canceled search logs one DEBUG message and emits no warning. A test forces cancellation with a very small timeout.
 - Fingerprint aligner: raises `EngineCapabilityError` on RDKit when requested explicitly (`method="fingerprint"`). For a molecule reference with `method=None`, RDKit uses the MCS aligner.
 - `AlignmentReport` semantics are unchanged.
 
@@ -287,7 +307,7 @@ Frozen dataclass. Fields and their `openeye` preset values:
 
 - `load_molecules(..., engine=None)` and `load_molecule(..., engine=None)` gain an `engine` argument; `None` means the default engine.
 - RDKit formats: `smiles` (line by line, 1-based error line numbers as in 4.x), `inchi`, `sdf`, `mol`, `mol2` (as far as `MolFromMol2Block` parses), `pdb`. `oeb` raises `EngineCapabilityError`.
-- `load_design_unit` requires OpenEye and raises `EngineUnavailableError` without it.
+- `load_design_unit` requires OpenEye and raises `EngineUnavailableError` without it. The two errors differ by cause: `EngineUnavailableError` means the only engine that can do the job is not installed or not licensed (design units exist only in OpenEye); `EngineCapabilityError` means the engine handling the object or request is present but lacks the feature (for example `fptype="tree"` on an RDKit molecule, or `load_molecules(..., format="oeb", engine="rdkit")`).
 
 ### D7. C3D conversion (`core/convert.py`)
 
@@ -320,14 +340,16 @@ One module, identical byte for byte in oepandas, oepolars, rdpandas and rdpolars
 - `CHEM_PROTOCOL = 1`.
 - `register_provider(library, provider)` where `library` is `"pandas"` or `"polars"` and `provider` declares: a name (`"oepandas"`, `"rdpandas"`, ...), the toolkit (`"openeye"` or `"rdkit"`), `owns_dtype(dtype) -> bool`, and the provider's Series and DataFrame (and, for polars, LazyFrame) namespace classes.
 - On first registration for a library it registers a dispatching `.chem` accessor (pandas `register_series_accessor`/`register_dataframe_accessor`; polars `register_series_namespace`/`register_dataframe_namespace`/`register_lazyframe_namespace`) whose class carries `__chem_protocol__ = 1` and the provider table. Later registrations find the existing accessor through that attribute and add to its table.
-- Series dispatch: the provider whose `owns_dtype` accepts the Series dtype handles the call; for a Series no provider owns, calls go to the first registered provider (so methods like `as_molecule` that convert plain columns still work, matching 4.x behaviour where the oe package was the only provider). When both toolkits are registered, a converting call on a plain column takes a `toolkit=` keyword; without it, it uses the library's preferred toolkit set by `set_default_toolkit(library, toolkit)`, otherwise the first registered provider. cnotebook calls `set_default_toolkit` with its default engine at import and whenever `configure(engine=...)` changes it; the module itself knows nothing about cnotebook.
-- DataFrame dispatch: a method that names columns routes by those columns' dtypes; a method that scans all molecule columns (`detect_molecule_columns`, `filter_valid`, writers) collects the providers of the frame's molecule columns. More than one toolkit raises `MixedToolkitError` naming the columns and toolkits.
+- Toolkit resolution for columns no provider owns (plain strings, bytes, objects): an explicit `toolkit=` keyword wins; otherwise the library's preferred toolkit from `set_default_toolkit(library, preference)`, where `preference` is a toolkit name or a zero-argument callable returning one, called only when a call needs it; otherwise the first registered provider. With a single provider registered, `toolkit=` is optional and everything behaves as in the oe packages today. The dispatcher strips `toolkit=` before calling the provider, so provider methods never see it. cnotebook registers a callable that resolves its own engine preference lazily (A4), so importing cnotebook imports no toolkit.
+- Series dispatch: the provider whose `owns_dtype` accepts the Series dtype handles the call; a Series no provider owns goes to the provider chosen by toolkit resolution.
+- DataFrame dispatch: for a method that names columns, each owned column contributes its provider's toolkit and unowned columns contribute nothing; if the owned columns span more than one toolkit, `MixedToolkitError`; if they share one toolkit, that provider handles the call (an explicit `toolkit=` that disagrees raises `MixedToolkitError`); if no named column is owned (for example `df.chem.as_molecule("smiles")`), toolkit resolution chooses. A method that scans all molecule columns (`detect_molecule_columns`, `filter_valid`, writers) applies the same rule to every owned column in the frame; `detect_molecule_columns` on a frame with no owned columns uses toolkit resolution.
+- Errors: the module defines `ChemNamespaceError(Exception)` and `MixedToolkitError(ChemNamespaceError, TypeError)`. Because every dispatch runs in the copy of the module that registered the accessor, raised errors are always that copy's classes. The accessor class exposes them as `chem.ChemNamespaceError` and `chem.MixedToolkitError` (for example `pd.Series.chem.MixedToolkitError`), and each package exports `chem_namespace_errors(library)`, which returns the classes of the active accessor, so callers catch the right class whichever package registered first. Catching `TypeError` also works.
 - `register_series_method(name, func)` and `register_dataframe_method(name, func)` (and LazyFrame for polars): toolkit-independent methods that third parties (cnotebook) add to `.chem`; they take precedence over provider methods of the same name only if registered with `overwrite=True`.
 - If `.chem` is already registered by a class without `__chem_protocol__`, registration raises `ImportError` asking for the minimum oepandas/oepolars version that implements protocol v1.
 
 ### E2. Conformance suite
 
-`tests/test_chem_namespace_conformance.py`, identical in all four packages, exercises the module with stub providers: first and second registration, dispatch by dtype, plain-column fallback, the `toolkit=` keyword, mixed-toolkit rejection, third-party methods, protocol mismatch. A test in each package checks that its copy of `_chem_namespace.py` hashes to the value recorded in the suite.
+`tests/test_chem_namespace_conformance.py`, identical in all four packages, exercises the module with stub providers: first and second registration in both orders, dispatch by dtype, toolkit resolution for unowned Series and DataFrame columns (explicit keyword, string preference, callable preference called lazily, first-provider fallback), named-column calls mixing owned and unowned columns, mixed-toolkit rejection, the error classes reached through `chem_namespace_errors`, third-party methods, protocol mismatch. A test in each package checks that its copy of `_chem_namespace.py` hashes to the value recorded in the suite.
 
 ### E3. oepandas and oepolars changes
 
@@ -350,7 +372,7 @@ New repository `/Users/johnss51/Development/python/rdpandas`, branch `main`, lay
 
 ### F3. Parity table
 
-Every public oepandas 3.3.2 name has the rdpandas behaviour below. "Same" means same name, signature and semantics, with RDKit objects.
+Every public oepandas 3.3.2 name has the rdpandas behaviour below. "Same" means the same name, parameter names and positions, and semantics, with RDKit objects; every OpenEye-specific parameter behaves as F4 specifies.
 
 | oepandas | rdpandas |
 |---|---|
@@ -368,11 +390,46 @@ Every public oepandas 3.3.2 name has the rdpandas behaviour below. "Same" means 
 | DataFrame `.chem`: `to_oedb`, `to_oeb`, `as_design_unit` | none |
 | `Dataset` helper (`add`, `keys`, `pop`, `to_series_dict`, `is_mol_col`, `resolve_primary_mol_column`) | same |
 
-The plan's first rdpandas task re-derives this table from the oepandas source at that time; any public name added to oepandas since 3.3.2 gets a row before implementation starts.
+The plan's first rdpandas task checks this table and F4 against the oepandas source at that time; any public name or parameter added to oepandas since 3.3.2 gets a row before implementation starts.
 
-### F4. Tests
+### F4. Parameter compatibility (rdpandas and rdpolars)
 
-The oepandas test suite is the template: each oepandas test for a supported feature has an rdpandas counterpart. Plus the E2 conformance suite and tests for the `MolDisplay` protocol.
+General rules:
+
+1. Each RDKit package mirrors its own counterpart (rdpandas mirrors oepandas, rdpolars mirrors oepolars), including the places where the two oe packages differ from each other (keyword-only versus positional parameters, `''` versus null for a missing SMILES, oepolars choosing the file format from the extension), except where this section says otherwise.
+2. Parameter names and positions are kept. A parameter whose OpenEye meaning has an RDKit equivalent is mapped. A parameter without one keeps its name, accepts only its neutral value (listed below), and raises `UnsupportedOptionError(ValueError)` for anything else; the message names the parameter and, when one exists, the RDKit option to use instead. `UnsupportedOptionError` lives in `rdpandas.exception` and `rdpolars.exceptions`.
+3. Integers that stood for OpenEye constants (formats, flavours, SMILES flags, fingerprint masks, design-unit masks) are never accepted.
+4. RDKit-specific settings travel in keyword-only dict parameters appended to the signatures that need them: `reader_options` (readers: passed to `SDMolSupplier`, `SmilesMolSupplier` or `SmilesParserParams`), `writer_options` (writers: passed to `SDWriter`, `SmilesWriter`, `MolToMolBlock`), `smiles_options` (`to_smiles`, `add_smiles`, `write_molecule_csv`: passed to `MolToSmiles`), and `fingerprint_options` (fingerprint functions: passed to the fingerprint generator). Appending keyword-only parameters keeps every oe-style call working that uses no OpenEye-specific value.
+
+| Parameter (functions) | rdpandas / rdpolars behaviour |
+|---|---|
+| `molecule_format` and other format arguments (`as_molecule`, `to_molecule`, `to_molecule_bytes`, `to_molecule_strings`, `to_molecule_csv`, `to_smi`, `secondary_molecules_as`, `read_molecule_csv` dict values, `util.get_format`) | Format names: `smiles` (aliases `smi`, `ism`, `can`), `cxsmiles`, `sdf` (aliases `sd`, `mol`), `mol2` (read only), `pdb`, `inchi`, and `rdkit` (binary `Mol.ToBinary()` with all properties, base64-encoded in string outputs; it takes the place of `oeb`/`oez`). File extensions resolve to these names. `None` means `smiles`. `oeb`, `oez`, `oedb`, `oedu` and integers raise `UnsupportedOptionError`. In `read_molecule_csv`, dict values are used as the per-column format (oepandas ignores them). `util.get_oeformat` becomes `util.get_format`, returning a `FileFormat` with a format name. |
+| `flavor` on readers and writers (`read_smi`, `read_sdf`, `to_smi`, `to_sdf` `secondary_molecule_flavor`, `to_molecule_*`, `write_sdf`, `write_smi`) | `None` only; use `reader_options` / `writer_options`. The rdpandas `read_sdf` default is `None` (oepandas: `OEIFlavor_SDF_Default`). |
+| `flavor` on `to_smiles`, `smiles_flavor` on `write_molecule_csv` | Default `None`, meaning canonical isomeric SMILES; other values raise; use `smiles_options`. |
+| `cx` (`read_smi`) | Supported through `SmilesParserParams.allowCXSMILES`. |
+| `add_smiles`, `add_inchi_key` | RDKit canonical isomeric SMILES and `MolToInchiKey`. Strings differ from OpenEye's; documented. |
+| `conformer_test` (`read_sdf`) | Consecutive records merge into one multi-conformer `Chem.Mol` when they match: `default`, same title and the same atoms and bonds in the same order (element, formal charge, isotope, bond order); `absolute`, the same atoms and bonds in order, title ignored; `absolute_canonical`, the same canonical non-isomeric SMILES; `isomeric`, the same canonical isomeric SMILES; `omega`, like `default` after removing an Omega `_N` title suffix. The first record's properties are kept. |
+| `read_sd_data`, `sd_data`, `usecols` | SD tags become molecule properties and columns; same filtering. |
+| `title_column`, `no_title` | The `_Name` property; `no_title` clears `_Name` (RDKit conformers carry no titles). |
+| `molecule_type`, `MoleculeType`, `MoleculeTypeKind` | `DEFAULT`, `"mol"` (`Chem.Mol`), `"rwmol"` (`Chem.RWMol`), or the class. OpenEye names (`"oemol"`, `"oegraphmol"`, `"oeqmol"`) raise. |
+| `query_format`, `QueryFormat` | `SMARTS` (`MolFromSmarts`). `SMIRKS` raises `UnsupportedOptionError` (RDKit parses SMIRKS as reactions, not query molecules). |
+| `pattern` (`substructure_search`, `substructure_filter`) | A SMARTS string or a `Chem.Mol`; OpenEye objects raise `TypeError`. Matching uses `HasSubstructMatch` with RDKit defaults. `None` and invalid rows give `False` (oepandas currently fails on them). |
+| `adjustH` | `False` only; `True` raises. |
+| `fptype`, `num_bits`, `min_distance`, `max_distance` | As cnotebook D3. `maccs` ignores `num_bits` and the distances, as oepandas does. |
+| `atom_type`, `bond_type` | Optional, default `None` (RDKit defaults). OpenEye names and masks raise; RDKit atom and bond invariants go in `fingerprint_options`. |
+| `desalt` | `rdMolStandardize.LargestFragmentChooser` on a copy. Stored molecules are never modified (both oe packages modify them in place). `None` rows give `None`. |
+| `metric` (`pdist`, `fpdist`) and comparison helpers | `tanimoto`, `dice`, `cosine` from RDKit `DataStructs`; `euclidean` and `manhattan` from bit counts using the formulas OpenEye documents for `OEEuclid` and `OEManhattan`; `jaccard` as `1 - tanimoto`. Similarities and distances are classified as in oepolars. A test compares every metric with OpenEye on a fixed fingerprint set when both toolkits are installed. |
+| Hex strings (`to_hex_strings`, fingerprint `from_sequence_of_strings`) | RDKit FPS hex (`BitVectToFPSText`, `CreateFromFPSText`); not interchangeable with OpenEye hex. `get_openeye_fp_info` has no counterpart. |
+| `generic_data`, `read_generic_data`, `write_generic_data`, `combine_tags`, `sd_prefix`, `generic_prefix`, design-unit `mask` | Belong only to OEB, OEDB, OEDU and design-unit functions, which have no counterpart. |
+| Parquet (rdpolars `read_parquet`, `scan_parquet`, `write_parquet`) | Molecule columns hold `Mol.ToBinary()` with all properties pickled. Files are not readable by oepolars and the reverse. |
+| `detect_molecule_columns` | Object columns whose sampled values are mostly `Chem.Mol`; rdpolars also detects SMILES string columns with `MolFromSmiles`, as oepolars does with OpenEye. |
+| `from_pandas` (rdpolars) | Converts rdpandas columns by dtype class, fingerprint columns included. |
+
+Defects in the oe packages that the RDKit packages do not copy: `substructure_search` failing on `None` rows (oepandas), `desalt` modifying stored molecules (both), and parameters accepted but ignored (`read_molecule_csv` dict values, a string `secondary_molecule_flavor`).
+
+### F5. Tests
+
+The oepandas test suite is the template: each oepandas test for a supported feature has an rdpandas counterpart. Plus the E2 conformance suite, tests for the `MolDisplay` protocol, and one test per F4 row asserting the mapped behaviour or the `UnsupportedOptionError`. G4 applies the same rule to rdpolars.
 
 ## 10. Part G: rdpolars
 
@@ -403,7 +460,7 @@ New repository `/Users/johnss51/Development/python/rdpolars`, branch `main`, lay
 | LazyFrame `.chem`: `has_molecule_columns`, `molecule_columns`, `to_smiles`, `substructure_search`, `substructure_filter`, `filter_valid`, `as_molecule`, `as_query`, `detect_molecule_columns` | same |
 | `extensions.register_series_method`, `register_dataframe_method` | same, over protocol v1 |
 
-As in F3, the first rdpolars task re-derives this table from the oepolars source.
+As in F3, the first rdpolars task checks this table and F4 against the oepolars source; every OpenEye-specific rdpolars parameter follows F4.
 
 ### G4. Tests
 
@@ -426,7 +483,8 @@ Providers are registered for whichever of oepandas, oepolars, rdpandas and rdpol
 
 - `pandas_ext.classify_dtype` and `polars_ext.classify_dtype` ask every registered provider. The `ColumnAdapter` and `FrameAdapter` protocols in `core/` are unchanged.
 - Display columns built by `highlight_using_column` and `fingerprint_similarity` use the source column's provider: OpenEye columns produce `OE2DMolDisplay` displays as in 4.x; RDKit columns produce `RDKitDisplay` objects in an `rddisplay` column.
-- cnotebook's accessor methods are registered through `register_series_method`/`register_dataframe_method` from E1 instead of `setattr` on oepandas/oepolars classes. Each method works on columns of either toolkit; a DataFrame-level call spanning both raises `MixedToolkitError`.
+- cnotebook's accessor methods are registered through `register_series_method`/`register_dataframe_method` from E1 instead of `setattr` on oepandas/oepolars classes. Each method works on columns of either toolkit; a DataFrame-level call spanning both raises the namespace's `MixedToolkitError` (E1), obtained through `chem_namespace_errors`.
+- cnotebook calls `set_default_toolkit(library, preference)` for each registered library at import with a callable that returns its resolved engine name (A4); the callable runs only when a `.chem` call needs toolkit resolution.
 - MolGrid replaces its dtype-name matching (`"molecule" in str(dtype)`) with provider classification.
 - `get_env()` reports `pandas_available`/`polars_available` when pandas/polars and at least one provider for it are importable, and lists the providers. marimo registration and `__all__` follow the same rule.
 
@@ -440,7 +498,22 @@ Providers are registered for whichever of oepandas, oepolars, rdpandas and rdpol
 ### I1. Packaging (cnotebook)
 
 - `requirements.txt` lists no toolkit.
-- Extras: `openeye = ["openeye-toolkits>=2025.2.1"]`; `rdkit = ["rdkit>=2024.09.1"]`; `oepandas = [openeye, pandas>=2.2.2, oepandas>=3.4.0]`; `oepolars = [openeye, polars>=1.44.1, oepolars>=0.6.0]`; `rdpandas = [rdkit, pandas>=2.2.2, rdpandas>=1.0.0]`; `rdpolars = [rdkit, polars>=1.44.1, rdpolars>=1.0.0]`; `notebook` unchanged; `all` = every extra. The 4.x `pandas`, `polars` and `dataframes` extras are removed.
+- Extras, each written out as plain PEP 508 requirements (no extra refers to another extra):
+
+  ```toml
+  openeye  = ["openeye-toolkits>=2025.2.1"]
+  rdkit    = ["rdkit>=2024.09.1"]
+  oepandas = ["openeye-toolkits>=2025.2.1", "pandas>=2.2.2", "oepandas>=3.4.0"]
+  oepolars = ["openeye-toolkits>=2025.2.1", "polars>=1.44.1", "oepolars>=0.6.0"]
+  rdpandas = ["rdkit>=2024.09.1", "pandas>=2.2.2", "rdpandas>=1.0.0"]
+  rdpolars = ["rdkit>=2024.09.1", "polars>=1.44.1", "rdpolars>=1.0.0"]
+  notebook = ["anywidget>=0.9.0", "ipython>=8.0.0", "marimo>=0.13.0"]
+  all      = ["openeye-toolkits>=2025.2.1", "rdkit>=2024.09.1", "pandas>=2.2.2", "polars>=1.44.1",
+              "oepandas>=3.4.0", "oepolars>=0.6.0", "rdpandas>=1.0.0", "rdpolars>=1.0.0",
+              "anywidget>=0.9.0", "ipython>=8.0.0", "marimo>=0.13.0"]
+  ```
+
+  `dev` and `test` keep their 4.x contents. The 4.x `pandas`, `polars` and `dataframes` extras are removed. A packaging test reads the built metadata and checks these exact requirement sets.
 - Package data adds `cnotebook/fonts/*` with the Liberation Sans licence file.
 - pyproject description and keywords mention RDKit.
 
@@ -453,13 +526,13 @@ Providers are registered for whichever of oepandas, oepolars, rdpandas and rdpol
 ### I3. CI
 
 - cnotebook: Python 3.11, 3.12, 3.13 against three environments (OpenEye only, RDKit only, both); the OpenEye jobs keep the existing licence environment; the RDKit-only job runs on forks. One job installs `rdkit==2024.09.1`. Golden tests run only where `openeye-toolkits==2026.1.0` is installed. The JS suites run once; the browser smoke tests run per engine.
-- Subprocess import-isolation tests: RDKit only (OpenEye blocked by a meta-path finder), OpenEye only, neither (`ImportError` naming the extras), and a check that rendering one toolkit's molecule leaves the other out of `sys.modules`.
+- Subprocess import-isolation tests: RDKit only (OpenEye blocked by a meta-path finder), OpenEye only, neither (`ImportError` naming the extras). With both installed: `import cnotebook` imports neither toolkit; displaying, rendering, highlighting or aligning one toolkit's molecule (and importing the DataFrame packages of that toolkit and calling `.chem` on its columns) leaves the other toolkit out of `sys.modules`. Creating a molecule from text under `engine="auto"` is the one path allowed to import OpenEye for the licence check (A4), and it has its own test.
 - rdpandas and rdpolars get CI copied from oepandas and oepolars without the licence step.
 
 ### I4. Release order
 
 1. oepandas 3.4.0 and oepolars 0.6.0.
-2. rdpandas 1.0.0 and rdpolars 1.0.0. Assumption: the names `rdpandas` and `rdpolars` are free on PyPI, validate with a name lookup before the first rd release.
+2. rdpandas 1.0.0 and rdpolars 1.0.0. Both packages carry version 0.1.0 from repository creation until this step and are not published before it; once F (or G) and H acceptance pass, `vrzn -y set 1.0.0` sets the release version. Assumption: the names `rdpandas` and `rdpolars` are free on PyPI, validate with a name lookup before the first rd release.
 3. cnotebook 5.0.0 (`vrzn -y set 5.0.0`).
 
 ## 13. Capabilities on RDKit at 5.0
@@ -469,7 +542,7 @@ Policy:
 1. Same feature, results differ by nature (2D coordinates, fingerprint bits, MCS results, 3D conformers): runs without a warning; listed in the capability matrix.
 2. A default that names an OpenEye-only choice adapts per engine as documented (`fptype=None`: `tree` on OpenEye, `path` on RDKit; fingerprint aligner as the default for a molecule reference becomes MCS on RDKit).
 3. A rendering option with no exact RDKit equivalent falls back to the nearest look with one `CNotebookWarning` per option per session.
-4. An explicit request for an OpenEye-only computation, format or type raises `EngineCapabilityError`.
+4. An explicit request for an OpenEye-only computation, format or type raises `EngineCapabilityError` when it reaches the RDKit engine, and `EngineUnavailableError` when only OpenEye could serve it and OpenEye is not installed (D6).
 
 | Capability | RDKit at 5.0 |
 |---|---|
@@ -477,8 +550,8 @@ Policy:
 | SMARTS highlighting: stick, ball-and-stick, color, overlay ball-and-stick, lasso | equivalent |
 | Cogwheel highlight | ball-and-stick with a warning (policy 3) |
 | Fingerprint-overlap bond colouring | `path` and `circular`; `maccs` not attributable |
-| Substructure and MCS alignment | equivalent; MCS is exact with a 2 s default timeout |
-| Approximate MCS | not available; exact search used |
+| Substructure and MCS alignment | equivalent; MCS is RDKit's search with a 2 s default timeout, using the best result found if the timeout expires (D2) |
+| Approximate MCS | not available; RDKit's search with the timeout rule above is used |
 | Fingerprint aligner | `EngineCapabilityError` when requested; MCS is the default for a molecule reference |
 | Fingerprints `path`, `circular` | available; bits differ from OpenEye |
 | Fingerprint `maccs` | available; RDKit 167-bit keys |
