@@ -105,7 +105,7 @@ Part A moves every OpenEye call in cnotebook behind the engine protocol with no 
 - `Color`: frozen dataclass `(r, g, b, a=255)`. `Color.parse(value)` accepts a `Color`, `#RRGGBB` or `#RRGGBBAA`, a CSS colour name, an `(r, g, b)` or `(r, g, b, a)` tuple of ints, and, when OpenEye is installed, an `oechem.OEColor`. Anything else raises `ValueError`.
 - `Palette`: an immutable sequence of `Color`. `Palette.parse` accepts a `Palette`, a sequence of colour values, and, when OpenEye is installed, an `oechem.OEColorIter`. Named palettes `LIGHT_COLORS` and `CONTRAST_COLORS` hold the colours of `oechem.OEGetLightColors()` and `oechem.OEGetContrastColors()` as constants, so both engines use the same colours.
 - `HighlightStyle` (string enum): `default`, `stick`, `ball_and_stick`, `color`, `cogwheel`, `lasso`, `overlay_ball_and_stick`. `HighlightStyle.parse` accepts these strings and the OpenEye `OEHighlightStyle_*` ints, plus the 4.x strings `overlay_default` (maps to `overlay_ball_and_stick`).
-- `Orientation` (string enum): `default`, `horizontal`, `vertical`. `Orientation.parse` accepts these strings and the OpenEye `OEDepictOrientation_*` ints. `BEST_FIT_ORIENTATION` keeps its 4.x meaning in MolGrid.
+- `Orientation` (string enum): `default`, `horizontal`, `vertical`, `square`. `Orientation.parse` accepts these strings and the OpenEye `OEDepictOrientation_*` ints (`Original` is an alias of `Default`). RDKit treats `square` as `default` with one `CNotebookWarning` per session (section 13, policy 3). `BEST_FIT_ORIENTATION` keeps its 4.x meaning in MolGrid.
 - `Match`: frozen dataclass `(atoms: tuple[int, ...], bonds: tuple[tuple[int, int], ...])`, atom indices in the molecule's own numbering.
 - `FingerprintSpec`: frozen dataclass `(type: str, num_bits: int, min_distance: int, max_distance: int, atom_type: str | None, bond_type: str | None, options: Mapping[str, Any])`. `type` is one of `path`, `circular`, `tree`, `maccs`, `lingo`, or `None` for the engine default (`tree` on OpenEye, `path` on RDKit). `atom_type`/`bond_type` take the 4.x OpenEye names (`"DefaultTreeAtom"`, `"|"`-delimited masks). `options` passes engine-specific arguments through unchanged.
 - `RenderedImage`: frozen dataclass `(data: bytes, mime_type: str, logical_width: float, logical_height: float)`. It replaces the `OEImage` plus `_cnotebook_logical_size` attribute that 4.x passes around.
@@ -122,8 +122,8 @@ Part A moves every OpenEye call in cnotebook behind the engine protocol with no 
 
 - Objects: `kind(obj) -> ObjectKind | None`.
 - Molecules: `copy(mol)`, `is_valid(mol)`, `num_atoms(mol)`, `heavy_atom_count(mol)`, `title(mol)`, `sd_data(mol) -> dict[str, str]`, `to_smiles(mol)`, `from_smiles(text)`, `from_smarts(text)`.
-- Depiction: `prepare_2d(mol, *, clear_coords: bool | None, orientation: Orientation = DEFAULT, add_depiction_hydrogens: bool = False, perceive_bond_stereo: bool = False, suppress_hydrogens: bool = False)` returning a prepared copy; `make_display(depiction, ctx, style, *, width=None, height=None)` returning the native display; `apply_rule(display, rule)` applying one display rule to a native display; `display_size(display) -> tuple[float, float]`; `copy_display(display)`; `render_display(display, ctx) -> RenderedImage`; `canvas(width, height, image_format, *, scale=1.0) -> Canvas`.
-- Matching and alignment: `substructure_matches(mol, query, *, unique=True, max_matches=None) -> list[Match]`; `is_valid_query(query)`; `mcs(ref, mol, *, scoring, min_atoms, timeout) -> Match | None`; `align_to_substructure(mol, query) -> bool`; `align_to_mcs(mol, ref, mcs_options) -> bool`; `align_to_fingerprint(mol, ref, spec, threshold) -> bool`.
+- Depiction: `prepare_2d(mol, *, clear_coords: bool | None, orientation: Orientation = DEFAULT, add_depiction_hydrogens: bool = True, perceive_bond_stereo: bool = True, suppress_hydrogens: bool = True)` returning a prepared copy (the `True` defaults are those of `OEPrepareDepiction(mol, clearcoords)`, which 4.x uses); `make_display(depiction, ctx, style, *, width=None, height=None)` returning the native display; `apply_rule(display, rule)` applying one display rule to a native display; `display_size(display) -> tuple[float, float]`; `copy_display(display)`; `render_display(display, ctx) -> RenderedImage`; `canvas(width, height, image_format, *, scale=1.0) -> Canvas`.
+- Matching and alignment: `substructure_matches(mol, query, *, unique=True, max_matches=None) -> list[Match]`; `is_valid_query(query)`; `mcs(ref, mol, *, func, min_atoms, timeout) -> Match | None`; `align_to_substructure(mol, query) -> bool`; `align_to_mcs(mol, ref, mcs_options) -> bool`; `align_to_fingerprint(mol, ref, spec, threshold) -> bool`.
 - Fingerprints: `fingerprint(mol, spec)`; `tanimoto(fp_a, fp_b) -> float`; `fingerprint_overlap(ref, mol, spec) -> dict[tuple[int, int], int] | None` (per-bond feature counts in `mol`, or `None` when the type cannot be attributed to bonds).
 - 3D and I/O: `ensure_3d(mol, *, generate) -> tuple[mol, bool]` (copy and whether coordinates were generated); `conformers(mol) -> list[mol]`; `to_sdf(mol)`, `to_pdb(mol)`, `has_residue_info(mol)`; `read(text_or_bytes, fmt) -> Iterator[mol]`.
 - Engines raise `EngineCapabilityError` for operations outside their capabilities.
@@ -132,7 +132,7 @@ Part A moves every OpenEye call in cnotebook behind the engine protocol with no 
 
 ### A4. Registry (`engines/__init__.py`)
 
-- `engine_for(obj) -> tuple[Engine, ObjectKind] | None`. It first checks `type(obj).__module__` (prefix `openeye` or `rdkit`, or `cnotebook.engines.rdkit` for `RDKitDisplay`) and only then imports the matching engine module, so an object of one toolkit never imports the other.
+- `engine_for(obj) -> tuple[Engine, ObjectKind] | None`. It first checks `type(obj).__module__` (OpenEye classes report the bare SWIG module names `oechem`, `oedepict`, `oegrid` and so on, so the OpenEye test is the first dotted component starting with `oe` or the prefix `openeye`; RDKit classes report `rdkit.*`; `cnotebook.engines.rdkit` marks `RDKitDisplay`) and only then imports the matching engine module, so an object of one toolkit never imports the other.
 - `get_engine(name) -> Engine` raises `EngineUnavailableError` when that toolkit is missing or (OpenEye) unlicensed.
 - `available_engines() -> tuple[str, ...]` probes with `importlib.util.find_spec` and does not import the toolkits.
 - `engine_preference() -> str` returns the `engine` setting without importing anything: `configure(engine=...)`, then `CNOTEBOOK_ENGINE`, then `[render] engine` in the config file, then `"auto"`. Valid values: `"auto"`, `"openeye"`, `"rdkit"`; an invalid value produces one `CNotebookWarning` and `"auto"` (same handling as other config keys).
@@ -150,7 +150,7 @@ Part A moves every OpenEye call in cnotebook behind the engine protocol with no 
 
 ### A6. Rendering (`core/render.py`)
 
-- `Depiction(engine, mol, rules)`: `mol` is the prepared copy, `rules` a tuple of display rules. `Depiction.display(ctx)` builds the native display (cached per context identity), applies rules in order, then the context's callback entries for that engine. `Depiction.render(ctx) -> RenderedImage` and `Depiction.to_html(ctx) -> str`.
+- `Depiction(engine, mol, ctx, rules, apply_callbacks=True)`: `mol` is the prepared copy, `ctx` the context it was made for, `rules` a tuple of display rules. The `Depiction.display` property builds the native display once and caches it, applying rules in order, then (when `apply_callbacks`) the context's callback entries for that engine. `Depiction.render(ctx=None) -> RenderedImage` and `Depiction.to_html(ctx=None) -> str`; a context passed there overrides rendering options only.
 - `make_depiction(mol, *, ctx, rules=(), apply_callbacks=True)` replaces the 4.x function of the same name and accepts either engine's molecules.
 - Public API accepts objects from either engine: `render_molecule`, `render_display`, `render_design_unit` (OpenEye only by nature), `save_image`, and `display`.
 - New neutral names: `molecule_to_html(mol, *, ctx)`, `display_to_html(disp, *, ctx)`, `image_to_html(image: RenderedImage, *, ctx)`. The 4.x names `oemol_to_html`, `oedisp_to_html`, `oemol_to_disp`, `oedu_to_html`, `oedu_to_disp`, `oeimage_to_html` remain, accept OpenEye objects only, and are implemented through the neutral functions.
@@ -194,9 +194,9 @@ Frozen dataclass. Fields and their `openeye` preset values:
 | `bond_width` | `float` | default bond pen width (2.0) |
 | `bond_width_scaling` | `bool` | `False` |
 | `double_bond_offset` | `float` | measured from OpenEye SVG output when the preset is written, as a fraction of `bond_length` |
-| `wedge_style` | `"solid" \| "hashed"` | OpenEye default |
+| `wedge_style` | `"standard" \| "fancy"` (OpenEye's hashed-wedge drawing style, `OEAtomStereoStyle_HashWedgeStyle_*`) | OpenEye default (`fancy`) |
 | `aromatic_style` | `"kekule" \| "circle"` | OpenEye default (`GetAromaticStyle()`) |
-| `hydrogen_style` | `str` | OpenEye default (`GetHydrogenStyle()`) |
+| `hydrogen_style` | `str`, a `+`-joined set of hydrogen flag names | OpenEye default (`GetHydrogenStyle()`, `"implicit_hetero+explicit_all"`) |
 | `margin` | `float` | `OE2DMolDisplayOptions` default margin (5.0 px) |
 | `highlight_color` | `Color` | `OELightBlue` |
 | `highlight_palette` | `Palette` | `LIGHT_COLORS` |
@@ -248,7 +248,7 @@ Frozen dataclass. Fields and their `openeye` preset values:
 
 ### C4. Parity measurement
 
-- `scripts/parity_gallery.py` renders the A1 corpus on both engines and writes a side-by-side HTML gallery (PNG and SVG, with and without highlights). The user reviews it before Part C is accepted.
+- `scripts/parity_gallery.py` renders the A1 corpus on both engines and writes a side-by-side HTML gallery (PNG and SVG, with and without highlights). The user reviews the unhighlighted gallery before Part C is accepted; RDKit highlighting is built in Part D, so the user reviews the highlighted gallery before Part D is accepted (D10).
 - Automated tests give both engines the same 2D coordinates (OpenEye's prepared coordinates transferred through a molblock) and assert, per corpus molecule under the `openeye` style:
   - canvas logical size within 5%
   - mean drawn bond length within 3%
@@ -282,7 +282,7 @@ Frozen dataclass. Fields and their `openeye` preset values:
 ### D2. Alignment (`core/align.py`)
 
 - Substructure aligner: `GenerateDepictionMatching2DStructure` with the query's 2D coordinates.
-- MCS aligner: `rdFMCS.FindMCS` with `MCSParameters.Timeout` (default 2 s, overridable through `create_aligner(..., timeout=)`); scoring `max_atoms` is the default, `max_bonds` sets `MaximizeBonds`, the complete-cycles variants set `CompleteRingsOnly` and `RingMatchesRingOnly`; `min_atoms` is honoured; the MCS is then used as a substructure template. When the timeout expires, RDKit returns the best MCS found so far with `canceled=True`; the aligner uses it if it has at least `min_atoms` atoms and otherwise treats the molecule as not aligned (`False`, counted in `AlignmentReport.failed`). A canceled search logs one DEBUG message and emits no warning. A test forces cancellation with a very small timeout.
+- MCS aligner: `rdFMCS.FindMCS` with `MCSParameters.Timeout` (default 2 s, overridable through `create_aligner(..., timeout=)`); the 4.x `func` parameter keeps its values and its default (`"bonds_and_cycles"`): `atoms` uses RDKit's default atom maximisation, `bonds` sets `MaximizeBonds`, and `atoms_and_cycles` / `bonds_and_cycles` add `CompleteRingsOnly` and `RingMatchesRingOnly`; `min_atoms` is honoured; the MCS is then used as a substructure template. When the timeout expires, RDKit returns the best MCS found so far with `canceled=True`; the aligner uses it if it has at least `min_atoms` atoms and otherwise treats the molecule as not aligned (`False`, counted in `AlignmentReport.failed`). A canceled search logs one DEBUG message and emits no warning. A test forces cancellation with a very small timeout.
 - Fingerprint aligner: raises `EngineCapabilityError` on RDKit when requested explicitly (`method="fingerprint"`). For a molecule reference with `method=None`, RDKit uses the MCS aligner.
 - `AlignmentReport` semantics are unchanged.
 
@@ -330,6 +330,7 @@ Frozen dataclass. Fields and their `openeye` preset values:
 
 - Every engine-neutral feature test passes on both engines.
 - Every row of the capability table in section 13 has a test asserting the documented behaviour on RDKit.
+- The user has reviewed the highlighted half of the C4 gallery.
 
 ## 8. Part E: `.chem` provider registry in oepandas and oepolars
 
@@ -408,7 +409,7 @@ General rules:
 | `flavor` on `to_smiles`, `smiles_flavor` on `write_molecule_csv` | Default `None`, meaning canonical isomeric SMILES; other values raise; use `smiles_options`. |
 | `cx` (`read_smi`) | Supported through `SmilesParserParams.allowCXSMILES`. |
 | `add_smiles`, `add_inchi_key` | RDKit canonical isomeric SMILES and `MolToInchiKey`. Strings differ from OpenEye's; documented. |
-| `conformer_test` (`read_sdf`) | Consecutive records merge into one multi-conformer `Chem.Mol` when they match: `default`, same title and the same atoms and bonds in the same order (element, formal charge, isotope, bond order); `absolute`, the same atoms and bonds in order, title ignored; `absolute_canonical`, the same canonical non-isomeric SMILES; `isomeric`, the same canonical isomeric SMILES; `omega`, like `default` after removing an Omega `_N` title suffix. The first record's properties are kept. |
+| `conformer_test` (`read_sdf`) | Follows what oepandas 3.3.2 does (probed with OpenEye 2026.1 on three ethanol records titled `eth`, `eth`, `other`: `default` gives 3 molecules, `absolute` [2, 1], `absolute_canonical` [3], `isomeric` [2, 1], `omega` [2, 1]). Consecutive records merge into one multi-conformer `Chem.Mol` when they match: `default`, never; `absolute`, same title and the same atoms and bonds in the same order (element, formal charge, isotope, bond order); `absolute_canonical`, the same canonical non-isomeric SMILES, title ignored; `isomeric`, as `absolute` and the same canonical isomeric SMILES; `omega`, as `isomeric` after removing an Omega `_N` title suffix. The first record's properties are kept. |
 | `read_sd_data`, `sd_data`, `usecols` | SD tags become molecule properties and columns; same filtering. |
 | `title_column`, `no_title` | The `_Name` property; `no_title` clears `_Name` (RDKit conformers carry no titles). |
 | `molecule_type`, `MoleculeType`, `MoleculeTypeKind` | `DEFAULT`, `"mol"` (`Chem.Mol`), `"rwmol"` (`Chem.RWMol`), or the class. OpenEye names (`"oemol"`, `"oegraphmol"`, `"oeqmol"`) raise. |
