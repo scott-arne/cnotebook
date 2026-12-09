@@ -57,7 +57,7 @@ class MCSOptions:
 
     func: MCSFunc = "bonds_and_cycles"
     min_atoms: int = 1
-    timeout: float = 2.0  # seconds; RDKit rounds up to a whole second, minimum 1; OpenEye ignores it
+    timeout: float = 2.0
 
     def __post_init__(self) -> None:
         if self.func not in MCS_FUNCS:
