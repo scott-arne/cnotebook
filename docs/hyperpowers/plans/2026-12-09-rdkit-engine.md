@@ -5278,7 +5278,7 @@ git commit -m "refactor: render molecules and keep context callbacks through the
 
 **Risk tier:** standard — new engine methods plus a rewrite of the aligners every highlight and alignment path uses; aligned goldens enforce byte identity
 
-**Depends on:** Task 4
+**Depends on:** Task 4, Task 5
 
 **Repository:** cnotebook (working directory: the SDD worktree root)
 
