@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 180.00 139.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="180.00" height="139.00" fill="white" />
+<polygon points="131.35,59.46 133.98,36.95 128.58,36.97 " fill="black" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="131.35" y1="59.46" x2="131.32" y2="82.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="131.35" y1="59.46" x2="150.92" y2="47.99" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="131.35" y1="59.46" x2="111.67" y2="48.09" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="111.67" y1="48.09" x2="91.92" y2="59.43" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="91.92" y1="59.43" x2="92.02" y2="82.10" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="91.36" y1="86.09" x2="92.71" y2="86.08" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="90.70" y1="90.07" x2="93.40" y2="90.07" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="90.03" y1="94.06" x2="94.08" y2="94.05" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="89.37" y1="98.05" x2="94.77" y2="98.04" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="92.02" y1="82.10" x2="72.55" y2="93.50" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="92.02" y1="82.10" x2="111.70" y2="93.46" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polygon points="111.70,93.46 114.42,77.52 109.02,77.51 " fill="#8c8c8c" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polygon points="111.70,93.46 113.06,85.49 110.36,85.49 " fill="black" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="111.70" y1="93.46" x2="111.68" y2="116.07" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="111.68" y1="116.07" x2="92.08" y2="127.35" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="92.08" y1="127.35" x2="72.58" y2="116.12" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="72.58" y1="116.12" x2="72.55" y2="93.50" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="72.58" y1="116.12" x2="53.02" y2="127.32" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="67.17" y1="113.92" x2="53.87" y2="121.54" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="53.02" y1="127.32" x2="33.50" y2="116.12" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="22.61" y1="119.77" x2="32.34" y2="114.13" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="22.61" y1="119.77" x2="19.27" y2="121.70" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="24.91" y1="123.75" x2="34.65" y2="118.11" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="24.91" y1="123.75" x2="21.58" y2="125.68" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="33.50" y1="116.12" x2="33.50" y2="93.50" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="33.50" y1="93.50" x2="53.02" y2="82.07" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="53.02" y1="82.07" x2="72.55" y2="93.50" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polygon points="72.55,93.50 75.25,71.00 69.85,71.00 " fill="black" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="111.70" y1="93.46" x2="131.32" y2="82.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="131.69" y1="86.21" x2="133.00" y2="85.86" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="132.07" y1="90.24" x2="134.68" y2="89.54" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="132.44" y1="94.26" x2="136.35" y2="93.22" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="132.81" y1="98.29" x2="138.03" y2="96.90" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="131.32" y1="82.18" x2="170.55" y2="82.24" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="170.55" y1="82.24" x2="170.58" y2="59.51" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="170.58" y1="59.51" x2="150.92" y2="47.99" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polygon points="150.92,47.99 153.61,32.89 148.21,32.89 " fill="red" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polygon points="150.92,47.99 152.27,40.44 149.57,40.44 " fill="black" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="92.09" y="107.90" fill="#8c8c8c" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="111.73" y="74.26" fill="#8c8c8c" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="14.03" y="130.70" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="137.11" y="107.23" fill="#8c8c8c" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="150.91" y="28.79" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="158.56" y="28.79" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="90.00" y="14.76" fill="black" font-family="Arial" font-size="13" font-style="normal" font-weight="normal" text-anchor="middle">  testosterone </text>
+</svg>

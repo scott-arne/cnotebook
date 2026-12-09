@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 385.00 387.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="385.00" height="387.00" fill="white" />
+<line x1="265.30" y1="187.12" x2="264.85" y2="187.90" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="262.27" y1="184.86" x2="261.37" y2="186.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="259.25" y1="182.59" x2="257.90" y2="184.93" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="256.23" y1="180.33" x2="254.43" y2="183.45" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="253.20" y1="178.06" x2="250.95" y2="181.96" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="250.18" y1="175.80" x2="247.48" y2="180.48" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="247.16" y1="173.53" x2="244.01" y2="178.99" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="244.13" y1="171.27" x2="240.54" y2="177.51" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="241.11" y1="169.01" x2="237.06" y2="176.02" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="238.09" y1="166.74" x2="233.59" y2="174.54" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="268.32" y1="189.38" x2="300.79" y2="170.63" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="300.79" y1="170.63" x2="300.79" y2="133.13" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="300.79" y1="133.13" x2="333.26" y2="114.37" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="333.26" y1="114.37" x2="333.25" y2="76.87" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="333.25" y1="76.87" x2="300.77" y2="58.13" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="333.25" y1="76.87" x2="365.73" y2="58.12" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="268.32" y1="189.38" x2="268.32" y2="226.88" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="268.32" y1="226.88" x2="235.71" y2="245.99" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polygon points="268.32,226.88 301.10,246.07 301.09,255.07 " fill="black" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="301.10" y1="246.07" x2="301.05" y2="283.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="301.05" y1="283.95" x2="235.66" y2="283.87" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="236.04" y1="287.80" x2="237.29" y2="287.47" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="236.43" y1="291.74" x2="238.91" y2="291.07" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="236.81" y1="295.67" x2="240.54" y2="294.68" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="237.19" y1="299.61" x2="242.16" y2="298.28" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="237.58" y1="303.54" x2="243.79" y2="301.89" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="237.96" y1="307.48" x2="245.41" y2="305.49" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="238.34" y1="311.41" x2="247.04" y2="309.10" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="235.66" y1="283.87" x2="202.97" y2="302.66" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="235.66" y1="283.87" x2="235.71" y2="245.99" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="235.71" y1="245.99" x2="202.91" y2="227.04" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="202.91" y1="227.04" x2="170.00" y2="245.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="170.00" y1="245.95" x2="170.17" y2="283.72" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="169.54" y1="287.62" x2="170.82" y2="287.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="168.91" y1="291.53" x2="171.48" y2="291.52" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="168.27" y1="295.43" x2="172.13" y2="295.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="167.64" y1="299.33" x2="172.79" y2="299.32" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="167.01" y1="303.24" x2="173.44" y2="303.22" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="166.38" y1="307.14" x2="174.09" y2="307.12" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="165.75" y1="311.04" x2="174.75" y2="311.02" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="170.17" y1="283.72" x2="137.72" y2="302.72" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="170.17" y1="283.72" x2="202.97" y2="302.66" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polygon points="202.97,302.66 207.50,275.36 198.50,275.35 " fill="#8c8c8c" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polygon points="202.97,302.66 205.23,289.01 200.73,289.01 " fill="black" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="202.97" y1="302.66" x2="202.93" y2="340.34" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="202.93" y1="340.34" x2="170.26" y2="359.14" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="170.26" y1="359.14" x2="137.76" y2="340.43" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="168.55" y1="350.08" x2="146.46" y2="337.36" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="137.76" y1="340.43" x2="105.17" y2="359.09" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="137.76" y1="340.43" x2="137.72" y2="302.72" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="137.72" y1="302.72" x2="105.17" y2="283.67" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="105.17" y1="283.67" x2="72.62" y2="302.72" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="72.62" y1="302.72" x2="72.62" y2="340.43" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="72.62" y1="340.43" x2="105.17" y2="359.09" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polygon points="72.62,340.43 48.05,349.46 52.56,357.25 " fill="red" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polygon points="72.62,340.43 60.34,344.95 62.59,348.84 " fill="black" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polygon points="137.72,302.72 142.21,265.22 133.21,265.22 " fill="black" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polygon points="235.71,245.99 240.10,208.48 231.10,208.50 " fill="black" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="245.31" y="326.04" fill="#8c8c8c" font-family="Arial" font-size="18" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="170.28" y="327.16" fill="#8c8c8c" font-family="Arial" font-size="18" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="203.01" y="271.10" fill="#8c8c8c" font-family="Arial" font-size="18" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="40.17" y="365.17" fill="red" font-family="Arial" font-size="18" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="26.40" y="365.17" fill="red" font-family="Arial" font-size="18" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="192.50" y="41.68" fill="black" font-family="Arial" font-size="38" font-style="normal" font-weight="normal" text-anchor="middle">  cholesterol </text>
+</svg>

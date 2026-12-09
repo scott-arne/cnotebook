@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 78.00 63.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="78.00" height="63.00" fill="white" />
+<line x1="52.71" y1="20.01" x2="56.06" y2="18.09" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="52.71" y1="20.01" x2="42.95" y2="25.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="42.95" y1="25.61" x2="23.44" y2="14.19" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="37.51" y1="27.75" x2="24.24" y2="19.99" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="42.95" y1="25.61" x2="42.95" y2="48.22" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="42.95" y1="48.22" x2="23.44" y2="59.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="37.54" y1="46.02" x2="24.27" y2="53.64" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="23.44" y1="59.42" x2="3.92" y2="48.22" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="3.92" y1="48.22" x2="3.92" y2="25.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="8.52" y1="44.60" x2="8.52" y2="29.23" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="3.92" y1="25.61" x2="23.44" y2="14.19" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="62.47" y="17.71" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="70.12" y="17.71" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="39.00" y="6.65" fill="black" font-family="Arial" font-size="3" font-style="normal" font-weight="normal" text-anchor="middle">  Title &lt;with&gt; &amp; "special" chars </text>
+</svg>

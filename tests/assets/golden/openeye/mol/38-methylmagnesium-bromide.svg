@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 56.00 63.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="56.00" height="63.00" fill="white" />
+<line x1="22.38" y1="44.37" x2="11.12" y2="44.37" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="22.38" y1="44.37" x2="22.33" y2="44.37" stroke="#5f5fbe" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="39.25" y1="34.62" x2="39.27" y2="34.59" stroke="#5f5fbe" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="39.25" y1="34.62" x2="40.43" y2="32.58" stroke="#a00" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="33.62" y="47.67" fill="#5f5fbe" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  Mg </text>
+<text x="44.88" y="28.18" fill="#a00" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  Br </text>
+<text x="28.00" y="6.35" fill="black" font-family="Arial" font-size="3" font-style="normal" font-weight="normal" text-anchor="middle">  methylmagnesium-bromide </text>
+</svg>

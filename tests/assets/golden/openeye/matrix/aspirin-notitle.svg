@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 100.00 123.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="100.00" height="123.00" fill="white" />
+<line x1="83.33" y1="10.92" x2="63.81" y2="22.11" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="55.24" y1="14.47" x2="64.96" y2="20.12" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="55.24" y1="14.47" x2="51.90" y2="12.53" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="52.93" y1="18.45" x2="62.65" y2="24.10" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="52.93" y1="18.45" x2="49.59" y2="16.51" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="63.78" y1="33.36" x2="63.81" y2="22.11" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="63.78" y1="33.36" x2="63.76" y2="37.22" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="53.98" y1="50.21" x2="57.33" y2="48.29" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="53.98" y1="50.21" x2="44.23" y2="55.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="44.23" y1="55.80" x2="44.23" y2="78.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="39.63" y1="59.42" x2="39.63" y2="74.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="44.23" y1="55.80" x2="24.71" y2="44.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="24.71" y1="44.39" x2="5.19" y2="55.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="23.91" y1="50.18" x2="10.64" y2="57.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="5.19" y1="55.80" x2="5.19" y2="78.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="5.19" y1="78.42" x2="24.71" y2="89.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="10.60" y1="76.22" x2="23.88" y2="83.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="24.71" y1="89.61" x2="44.23" y2="78.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="44.23" y1="78.42" x2="63.70" y2="89.70" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="61.38" y1="100.94" x2="61.40" y2="89.69" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="61.38" y1="100.94" x2="61.37" y2="104.80" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="65.98" y1="100.95" x2="66.00" y2="89.70" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="65.98" y1="100.95" x2="65.97" y2="104.80" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="73.45" y1="84.08" x2="63.70" y2="89.70" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="73.45" y1="84.08" x2="76.79" y2="82.16" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="44.36" y="14.10" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="63.74" y="47.91" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="63.66" y="115.50" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="83.20" y="81.77" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="90.85" y="81.77" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+</svg>

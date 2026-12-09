@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 135.00 137.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="135.00" height="137.00" fill="white" />
+<line x1="11.09" y1="116.32" x2="18.15" y2="94.82" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="11.09" y1="116.32" x2="29.35" y2="129.68" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="16.72" y1="114.74" x2="29.14" y2="123.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="29.35" y1="129.68" x2="47.70" y2="116.44" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="47.70" y1="116.44" x2="67.30" y2="127.77" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="44.24" y1="105.66" x2="47.70" y2="116.44" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="44.24" y1="105.66" x2="42.78" y2="101.13" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="39.86" y1="107.07" x2="42.21" y2="114.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="39.86" y1="107.07" x2="38.40" y2="102.53" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="29.46" y1="94.85" x2="34.23" y2="94.87" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="29.46" y1="94.85" x2="18.15" y2="94.82" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="18.15" y1="94.82" x2="7.02" y2="75.19" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="20.37" y1="89.41" x2="12.81" y2="76.06" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="7.02" y1="75.19" x2="18.27" y2="55.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="29.58" y1="55.71" x2="18.27" y2="55.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="29.58" y1="55.71" x2="34.34" y2="55.74" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="18.27" y1="55.62" x2="11.44" y2="34.07" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="21.57" y1="50.79" x2="16.92" y2="36.13" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="11.44" y1="34.07" x2="29.83" y2="20.91" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="29.83" y1="20.91" x2="48.03" y2="34.33" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="30.01" y1="26.76" x2="42.39" y2="35.89" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="44.46" y1="45.06" x2="48.03" y2="34.33" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="44.46" y1="45.06" x2="42.96" y2="49.57" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="48.03" y1="34.33" x2="67.64" y2="22.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="67.64" y1="22.83" x2="87.22" y2="34.30" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="68.45" y1="28.64" x2="81.76" y2="36.43" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="90.63" y1="45.08" x2="87.22" y2="34.30" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="90.63" y1="45.08" x2="92.07" y2="49.61" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="87.22" y1="34.30" x2="105.60" y2="21.14" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="105.60" y1="21.14" x2="123.80" y2="34.56" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="105.79" y1="26.99" x2="118.16" y2="36.12" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="123.80" y1="34.56" x2="116.66" y2="56.02" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="105.36" y1="55.94" x2="116.66" y2="56.02" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="105.36" y1="55.94" x2="100.60" y2="55.90" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="105.39" y1="51.34" x2="113.08" y2="51.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="105.39" y1="51.34" x2="100.63" y2="51.30" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="116.66" y1="56.02" x2="127.98" y2="75.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="127.98" y1="75.61" x2="116.55" y2="95.12" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="122.18" y1="76.41" x2="114.41" y2="89.68" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="105.30" y1="95.08" x2="116.55" y2="95.12" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="105.30" y1="95.08" x2="100.60" y2="95.07" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="116.55" y1="95.12" x2="123.43" y2="116.55" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="123.43" y1="116.55" x2="105.19" y2="129.71" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="117.82" y1="114.92" x2="105.42" y2="123.88" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="105.19" y1="129.71" x2="87.03" y2="116.43" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="87.03" y1="116.43" x2="67.30" y2="127.77" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="81.58" y1="114.25" x2="68.16" y2="121.97" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="90.54" y1="105.74" x2="87.03" y2="116.43" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="90.54" y1="105.74" x2="92.01" y2="101.27" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="40.78" y="98.19" fill="blue" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  N </text>
+<text x="40.89" y="59.09" fill="blue" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  N </text>
+<text x="40.89" y="67.09" fill="blue" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="94.05" y="59.16" fill="blue" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  N </text>
+<text x="94.05" y="98.35" fill="blue" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  N </text>
+<text x="94.05" y="90.35" fill="blue" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="67.50" y="14.55" fill="black" font-family="Arial" font-size="13" font-style="normal" font-weight="normal" text-anchor="middle">  porphine </text>
+</svg>

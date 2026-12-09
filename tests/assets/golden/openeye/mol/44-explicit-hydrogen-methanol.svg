@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 56.00 63.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="56.00" height="63.00" fill="white" />
+<line x1="28.00" y1="40.25" x2="16.75" y2="40.25" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="28.00" y1="40.25" x2="31.86" y2="40.25" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="39.25" y="43.55" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="46.90" y="43.55" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="28.00" y="6.35" fill="black" font-family="Arial" font-size="3" font-style="normal" font-weight="normal" text-anchor="middle">  explicit-hydrogen-methanol </text>
+</svg>

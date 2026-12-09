@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 56.00 63.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="56.00" height="63.00" fill="white" />
+<line x1="11.12" y1="34.62" x2="33.62" y2="34.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="37.26" y1="45.52" x2="31.63" y2="35.77" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="37.26" y1="45.52" x2="39.19" y2="48.86" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="41.24" y1="43.22" x2="35.62" y2="33.47" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="41.24" y1="43.22" x2="43.17" y2="46.56" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="39.25" y1="24.88" x2="33.62" y2="34.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="39.25" y1="24.88" x2="39.93" y2="23.70" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="44.87" y="57.41" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="44.88" y="18.44" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="50.83" y="15.14" fill="red" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">  - </text>
+<text x="28.00" y="6.35" fill="black" font-family="Arial" font-size="5" font-style="normal" font-weight="normal" text-anchor="middle">  acetate </text>
+</svg>

@@ -78,6 +78,19 @@ def build(c):
 
 
 @task
+def golden(c):
+    """Check that OpenEye output is deterministic, then regenerate the golden images.
+
+    Run this only on code whose output is the accepted reference (the 4.x code for the
+    first capture). Tests compare against the goldens and never write them.
+    """
+    script = shlex.quote(str(ROOT / "scripts" / "golden.py"))
+    c.run(f"{shlex.quote(sys.executable)} {script} determinism")
+    c.run(f"{shlex.quote(sys.executable)} {script} capture --replace "
+          f"--out {shlex.quote(str(ROOT / 'tests' / 'assets' / 'golden' / 'openeye'))}")
+
+
+@task
 def upload(c):
     """Upload package to PyPI (requires PyPI credentials configured)"""
     c.run("rm -rf dist")

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 300.00 200.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="300.00" height="200.00" fill="white" />
+<line x1="68.56" y1="105.94" x2="75.46" y2="127.35" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="74.04" y1="107.95" x2="78.73" y2="122.52" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="68.56" y1="105.94" x2="86.72" y2="92.65" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="86.72" y1="92.65" x2="105.00" y2="105.94" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="86.94" y1="98.49" x2="99.37" y2="107.53" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="105.00" y1="105.94" x2="100.86" y2="118.59" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="88.77" y1="127.35" x2="75.46" y2="127.35" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="150.00" y1="105.94" x2="156.90" y2="127.35" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="155.48" y1="107.95" x2="160.17" y2="122.52" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="150.00" y1="105.94" x2="168.16" y2="92.65" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="168.16" y1="92.65" x2="186.44" y2="105.94" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="168.38" y1="98.49" x2="180.81" y2="107.53" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="186.44" y1="105.94" x2="182.30" y2="118.59" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="170.21" y1="127.35" x2="156.90" y2="127.35" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="231.44" y="113.30" fill="#9614eb" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  Fe </text>
+<text x="241.34" y="110.00" fill="#9614eb" font-family="Arial" font-size="6" font-style="normal" font-weight="normal" text-anchor="middle">  +2 </text>
+<text x="97.99" y="130.65" fill="black" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  C </text>
+<text x="97.99" y="138.65" fill="black" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="103.59" y="126.73" fill="black" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">  - </text>
+<text x="179.43" y="130.65" fill="black" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  C </text>
+<text x="179.43" y="138.65" fill="black" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="185.03" y="126.73" fill="black" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">  - </text>
+<text x="150.00" y="21.67" fill="black" font-family="Arial" font-size="20" font-style="normal" font-weight="normal" text-anchor="middle">  ferrocene </text>
+</svg>

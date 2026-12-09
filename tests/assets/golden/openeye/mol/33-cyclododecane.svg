@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 87.00 98.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="87.00" height="98.00" fill="white" />
+<line x1="32.56" y1="92.57" x2="27.33" y2="70.09" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="32.56" y1="92.57" x2="55.34" y2="92.57" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="55.34" y1="92.57" x2="60.36" y2="70.27" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="60.36" y1="70.27" x2="82.34" y2="65.06" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="82.34" y1="65.06" x2="82.25" y2="42.31" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="82.25" y1="42.31" x2="59.93" y2="37.25" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="59.93" y1="37.25" x2="54.68" y2="15.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="54.68" y1="15.18" x2="31.68" y2="15.21" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="31.68" y1="15.21" x2="26.55" y2="37.28" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="26.55" y1="37.28" x2="4.66" y2="42.48" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="4.66" y1="42.48" x2="4.87" y2="65.21" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="4.87" y1="65.21" x2="27.33" y2="70.09" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="43.50" y="10.31" fill="black" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">  cyclododecane </text>
+</svg>

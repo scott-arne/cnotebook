@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 68.00 86.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="68.00" height="86.00" fill="white" />
+<line x1="3.57" y1="56.52" x2="26.07" y2="56.52" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polygon points="26.07,56.52 31.71,71.68 36.38,68.98 " fill="blue" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polygon points="26.07,56.52 28.89,64.10 31.23,62.75 " fill="black" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="26.07" y1="56.52" x2="37.32" y2="37.03" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="48.57" y1="39.33" x2="37.32" y2="39.33" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="48.57" y1="39.33" x2="52.42" y2="39.33" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="48.57" y1="34.73" x2="37.32" y2="34.73" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="48.57" y1="34.73" x2="52.42" y2="34.73" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="31.69" y1="27.29" x2="37.32" y2="37.03" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="31.69" y1="27.29" x2="29.77" y2="23.95" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="37.32" y="79.30" fill="blue" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  N </text>
+<text x="44.32" y="79.30" fill="blue" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="49.32" y="80.30" fill="blue" font-family="Arial" font-size="5" font-style="normal" font-weight="normal" text-anchor="middle">  2 </text>
+<text x="59.82" y="40.33" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="26.07" y="20.85" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="18.42" y="20.85" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="34.00" y="8.78" fill="black" font-family="Arial" font-size="7" font-style="normal" font-weight="normal" text-anchor="middle">  l-alanine </text>
+</svg>

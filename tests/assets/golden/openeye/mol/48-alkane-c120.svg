@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 200.00 200.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="200.00" height="200.00" fill="white" />
+<text x="100.00" y="90.00" fill="navy" font-family="Arial" font-size="14" font-style="normal" font-weight="normal" text-anchor="middle">  Exceeds Max Heavy Atoms </text>
+<text x="100.00" y="110.00" fill="navy" font-family="Arial" font-size="14" font-style="normal" font-weight="normal" text-anchor="middle">  for Rendering </text>
+<text x="100.00" y="135.00" fill="black" font-family="Arial" font-size="14" font-style="normal" font-weight="normal" text-anchor="middle">  alkane-c120 </text>
+</svg>

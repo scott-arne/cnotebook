@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 148.00 50.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="148.00" height="50.00" fill="white" />
+<line x1="112.65" y1="37.24" x2="109.64" y2="37.24" stroke="#82d700" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="112.65" y1="37.24" x2="115.27" y2="37.24" stroke="#9614eb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="129.53" y1="27.50" x2="128.22" y2="29.77" stroke="#9614eb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="129.53" y1="27.50" x2="131.03" y2="24.89" stroke="#82d700" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="11.40" y="30.80" fill="blue" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  N </text>
+<text x="18.40" y="30.80" fill="blue" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="23.40" y="31.80" fill="blue" font-family="Arial" font-size="5" font-style="normal" font-weight="normal" text-anchor="middle">  3 </text>
+<text x="56.40" y="30.80" fill="blue" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  N </text>
+<text x="63.40" y="30.80" fill="blue" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="68.40" y="31.80" fill="blue" font-family="Arial" font-size="5" font-style="normal" font-weight="normal" text-anchor="middle">  3 </text>
+<text x="101.40" y="40.54" fill="#82d700" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  Cl </text>
+<text x="123.90" y="40.54" fill="#9614eb" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  Pt </text>
+<text x="135.15" y="21.06" fill="#82d700" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  Cl </text>
+<text x="74.00" y="5.42" fill="black" font-family="Arial" font-size="5" font-style="normal" font-weight="normal" text-anchor="middle">  cisplatin </text>
+</svg>

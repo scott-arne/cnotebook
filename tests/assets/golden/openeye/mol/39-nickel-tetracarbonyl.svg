@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 311.00 50.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="311.00" height="50.00" fill="white" />
+<line x1="31.36" y1="27.50" x2="29.33" y2="27.50" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="31.36" y1="27.50" x2="32.73" y2="27.50" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="31.36" y1="23.80" x2="29.33" y2="23.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="31.36" y1="23.80" x2="32.73" y2="23.80" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="31.36" y1="31.20" x2="29.33" y2="31.20" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="31.36" y1="31.20" x2="32.73" y2="31.20" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="98.86" y1="27.50" x2="96.83" y2="27.50" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="98.86" y1="27.50" x2="100.23" y2="27.50" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="98.86" y1="23.80" x2="96.83" y2="23.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="98.86" y1="23.80" x2="100.23" y2="23.80" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="98.86" y1="31.20" x2="96.83" y2="31.20" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="98.86" y1="31.20" x2="100.23" y2="31.20" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="166.36" y1="27.50" x2="164.33" y2="27.50" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="166.36" y1="27.50" x2="167.73" y2="27.50" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="166.36" y1="23.80" x2="164.33" y2="23.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="166.36" y1="23.80" x2="167.73" y2="23.80" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="166.36" y1="31.20" x2="164.33" y2="31.20" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="166.36" y1="31.20" x2="167.73" y2="31.20" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="233.86" y1="27.50" x2="231.83" y2="27.50" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="233.86" y1="27.50" x2="235.23" y2="27.50" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="233.86" y1="23.80" x2="231.83" y2="23.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="233.86" y1="23.80" x2="235.23" y2="23.80" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="233.86" y1="31.20" x2="231.83" y2="31.20" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="233.86" y1="31.20" x2="235.23" y2="31.20" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="20.11" y="30.80" fill="black" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  C </text>
+<text x="25.71" y="27.50" fill="black" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">  - </text>
+<text x="42.61" y="30.80" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="48.56" y="27.50" fill="red" font-family="Arial" font-size="6" font-style="normal" font-weight="normal" text-anchor="middle">  + </text>
+<text x="87.61" y="30.80" fill="black" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  C </text>
+<text x="93.21" y="27.50" fill="black" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">  - </text>
+<text x="110.11" y="30.80" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="116.06" y="27.50" fill="red" font-family="Arial" font-size="6" font-style="normal" font-weight="normal" text-anchor="middle">  + </text>
+<text x="155.11" y="30.80" fill="black" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  C </text>
+<text x="160.71" y="27.50" fill="black" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">  - </text>
+<text x="177.61" y="30.80" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="183.56" y="27.50" fill="red" font-family="Arial" font-size="6" font-style="normal" font-weight="normal" text-anchor="middle">  + </text>
+<text x="222.61" y="30.80" fill="black" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  C </text>
+<text x="228.21" y="27.50" fill="black" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">  - </text>
+<text x="245.11" y="30.80" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="251.06" y="27.50" fill="red" font-family="Arial" font-size="6" font-style="normal" font-weight="normal" text-anchor="middle">  + </text>
+<text x="290.11" y="30.80" fill="#9614eb" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  Ni </text>
+<text x="155.50" y="5.42" fill="black" font-family="Arial" font-size="5" font-style="normal" font-weight="normal" text-anchor="middle">  nickel-tetracarbonyl </text>
+</svg>

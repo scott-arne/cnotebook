@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 153.00 99.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="153.00" height="99.00" fill="white" />
+<line x1="86.23" y1="60.09" x2="66.77" y2="48.78" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="80.80" y1="62.26" x2="67.57" y2="54.57" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="66.77" y1="48.78" x2="47.26" y2="59.98" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="47.26" y1="59.98" x2="27.74" y2="48.56" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="41.81" y1="62.12" x2="28.54" y2="54.36" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="47.26" y1="59.98" x2="47.26" y2="82.59" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="47.26" y1="82.59" x2="27.74" y2="93.79" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="41.84" y1="80.39" x2="28.57" y2="88.01" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="27.74" y1="93.79" x2="8.22" y2="82.59" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="8.22" y1="82.59" x2="8.22" y2="59.98" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="12.82" y1="78.97" x2="12.82" y2="63.60" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="8.22" y1="59.98" x2="27.74" y2="48.56" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="86.23" y1="60.09" x2="105.74" y2="48.90" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="105.74" y1="48.90" x2="125.26" y2="60.32" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="111.19" y1="46.75" x2="124.46" y2="54.52" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="105.74" y1="48.90" x2="105.74" y2="26.28" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="105.74" y1="26.28" x2="125.26" y2="15.09" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="111.16" y1="28.48" x2="124.43" y2="20.87" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="125.26" y1="15.09" x2="144.78" y2="26.28" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="144.78" y1="26.28" x2="144.78" y2="48.90" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="140.18" y1="29.90" x2="140.18" y2="45.28" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="144.78" y1="48.90" x2="125.26" y2="60.32" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="76.50" y="10.41" fill="black" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">  e-stilbene </text>
+</svg>

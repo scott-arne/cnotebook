@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 93.00 50.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="93.00" height="50.00" fill="white" />
+<line x1="4.82" y1="39.56" x2="27.32" y2="39.56" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="32.94" y1="29.81" x2="27.32" y2="39.56" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="32.94" y1="29.81" x2="34.87" y2="26.48" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="38.57" y="23.37" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="46.22" y="23.37" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="83.57" y="33.11" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="72.92" y="33.11" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="77.92" y="34.11" fill="red" font-family="Arial" font-size="5" font-style="normal" font-weight="normal" text-anchor="middle">  2 </text>
+<text x="46.50" y="5.42" fill="black" font-family="Arial" font-size="5" font-style="normal" font-weight="normal" text-anchor="middle">  ethanol-water </text>
+</svg>

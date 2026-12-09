@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 71.00 69.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="71.00" height="69.00" fill="white" />
+<line x1="45.26" y1="44.53" x2="45.26" y2="31.50" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=" 5 5 1 5 " />
+<line x1="41.10" y1="51.71" x2="29.90" y2="58.13" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=" 5 5 1 5 " />
+<line x1="21.58" y1="58.13" x2="10.38" y2="51.71" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=" 5 5 1 5 " />
+<line x1="6.22" y1="44.53" x2="6.22" y2="31.50" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=" 5 5 1 5 " />
+<line x1="10.36" y1="24.29" x2="21.60" y2="17.71" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=" 5 5 1 5 " />
+<line x1="29.88" y1="17.71" x2="41.12" y2="24.29" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=" 5 5 1 5 " />
+<line x1="49.42" y1="24.32" x2="60.62" y2="17.90" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=" 5 5 1 5 " />
+<text x="45.26" y="52.62" fill="#eb006c" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  * </text>
+<text x="25.74" y="63.82" fill="#eb006c" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  * </text>
+<text x="6.22" y="52.62" fill="#eb006c" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  * </text>
+<text x="6.22" y="30.01" fill="#eb006c" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  * </text>
+<text x="25.74" y="18.59" fill="#eb006c" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  * </text>
+<text x="45.26" y="30.01" fill="#eb006c" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  * </text>
+<text x="64.78" y="18.82" fill="#eb006c" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  * </text>
+<text x="35.50" y="7.11" fill="black" font-family="Arial" font-size="6" font-style="normal" font-weight="normal" text-anchor="middle">  c1ccccc1[#7,#8] </text>
+</svg>

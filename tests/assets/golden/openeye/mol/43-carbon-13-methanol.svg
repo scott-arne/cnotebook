@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"   viewBox="0.00 0.00 62.00 50.00">
+<!-- Created by OpenEye Scientific Software -->
+<!-- Creation Date -->
+<rect width="62.00" height="50.00" fill="white" />
+<line x1="35.91" y1="26.98" x2="31.60" y2="26.98" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<line x1="35.91" y1="26.98" x2="39.76" y2="26.98" stroke="red" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<text x="24.66" y="30.28" fill="black" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  C </text>
+<text x="17.26" y="26.95" fill="black" font-family="Arial" font-size="6" font-style="normal" font-weight="normal" text-anchor="middle">  13 </text>
+<text x="10.16" y="30.28" fill="black" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="15.16" y="31.28" fill="black" font-family="Arial" font-size="5" font-style="normal" font-weight="normal" text-anchor="middle">  3 </text>
+<text x="47.16" y="30.28" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  O </text>
+<text x="54.81" y="30.28" fill="red" font-family="Arial" font-size="10" font-style="normal" font-weight="normal" text-anchor="middle">  H </text>
+<text x="31.00" y="5.42" fill="black" font-family="Arial" font-size="5" font-style="normal" font-weight="normal" text-anchor="middle">  carbon-13-methanol </text>
+</svg>
