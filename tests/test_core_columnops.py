@@ -255,7 +255,9 @@ def _stroke_colors(html):
 
 def _unglyphed_html(depiction, ctx):
     """Render the depiction's own molecule again with no glyph, so only the glyph can differ."""
-    return Depiction(depiction.mol, ctx.create_molecule_display(depiction.mol)).to_html(ctx)
+    return Depiction.from_display(
+        depiction.engine, depiction.mol, ctx.create_molecule_display(depiction.mol), ctx
+    ).to_html(ctx)
 
 
 def test_align_depictions_preserves_conformer_ensembles():

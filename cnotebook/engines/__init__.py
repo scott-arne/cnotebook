@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import os
+import sys
 import threading
 from typing import Any
 
@@ -49,10 +50,16 @@ def available_engines() -> tuple[str, ...]:
     """Engines whose toolkit is importable, probed with ``find_spec`` without importing it."""
     found = []
     for name in ENGINE_NAMES:
+        package = _TOOLKIT_PACKAGES[name]
         try:
-            if importlib.util.find_spec(_TOOLKIT_PACKAGES[name]) is not None:
+            if importlib.util.find_spec(package) is not None:
                 found.append(name)
-        except (ImportError, ValueError):
+        except ValueError:
+            # find_spec raises this for a module already imported with ``__spec__`` unset
+            # (a pytest plugin preloads openeye that way); that module is importable.
+            if package in sys.modules:
+                found.append(name)
+        except ImportError:
             continue
     return tuple(found)
 

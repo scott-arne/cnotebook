@@ -22,6 +22,7 @@ from cnotebook.core.context import DEFERRED, CNotebookContext, create_local_cont
 from cnotebook.core.errors import warn
 from cnotebook.core.helpers import create_structure_highlighter
 from cnotebook.core.render import Depiction, make_depiction
+from cnotebook.engines import get_engine
 
 # Cell values may hold several SMARTS patterns separated by pipes, newlines or tabs. Commas are
 # not delimiters: they are valid SMARTS, as in the atom list [C,N].
@@ -132,7 +133,13 @@ def _detached_context(col: ColumnAdapter) -> CNotebookContext:
     for name in _CONTEXT_OPTIONS:
         # Options that are not deferred values at all simply carry their resolved value over
         deferred = getattr(getattr(ctx, f"_{name}", None), "is_deferred", False)
-        values[name] = DEFERRED if deferred else getattr(ctx, name)
+        if deferred:
+            values[name] = DEFERRED
+        elif name == "callbacks":
+            # Entries, not bare callables, so engine restrictions survive the copy
+            values[name] = ctx.callback_entries
+        else:
+            values[name] = getattr(ctx, name)
     return CNotebookContext(scope=ctx.scope, **values)
 
 
@@ -606,8 +613,9 @@ def fingerprint_similarity(
             oedepict.OEPrepareMultiAlignedDepiction(target_mol, ref_mol, overlaps)
 
         # Displays are built without context callbacks; the formatters apply those per render
-        ref_dep = Depiction(ref_mol, ctx.create_molecule_display(ref_mol))
-        target_dep = Depiction(target_mol, ctx.create_molecule_display(target_mol))
+        engine = get_engine("openeye")
+        ref_dep = Depiction.from_display(engine, ref_mol, ctx.create_molecule_display(ref_mol), ctx)
+        target_dep = Depiction.from_display(engine, target_mol, ctx.create_molecule_display(target_mol), ctx)
         if glyph is not None:
             oegrapheme.OEAddGlyph(ref_dep.display, glyph, oechem.IsTrueBond())
             oegrapheme.OEAddGlyph(target_dep.display, glyph, oechem.IsTrueBond())

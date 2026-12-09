@@ -7,9 +7,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from enum import Enum
 from functools import wraps
-from typing import Any, ClassVar, Generic, Literal, TypeVar
-
-from openeye import oechem, oedepict
+from typing import Any, ClassVar, Generic, Literal, NamedTuple, TypeVar
 
 from cnotebook.core.errors import warn
 from cnotebook.core.vocabulary import IMAGE_FORMATS
@@ -27,6 +25,24 @@ class _Deferred(Enum):
 
 
 DEFERRED = _Deferred.DEFERRED
+
+
+class CallbackEntry(NamedTuple):
+    """One display callback and the engine it is restricted to (``None``: every engine)."""
+
+    func: Callable[[Any], None]
+    engine: str | None
+
+
+def _callback_entry(item: Callable[[Any], None] | CallbackEntry) -> CallbackEntry:
+    """Normalise a callable or an entry; a callable keeps its ``cnotebook_engine`` restriction.
+
+    Reading the attribute here is what lets a restricted highlighter survive the legacy
+    ``callbacks`` setter, which only ever sees bare callables.
+    """
+    if isinstance(item, CallbackEntry):
+        return item
+    return CallbackEntry(item, getattr(item, "cnotebook_engine", None))
 
 
 def _validate(name: str, value: Any) -> None:
@@ -186,7 +202,7 @@ class CNotebookContext:
             title_font_scale: float | _Deferred = 1.0,
             image_format: str | _Deferred = "png",
             bond_width_scaling: bool | _Deferred = False,
-            callbacks: Iterable[Callable[[oedepict.OE2DMolDisplay], None]] | None | _Deferred = None,
+            callbacks: Iterable[Callable[[Any], None] | CallbackEntry] | None | _Deferred = None,
             scope: Literal["local", "global"] = "global",
             title: bool | _Deferred = True,
             max_heavy_atoms: int | None | _Deferred = 100,
@@ -214,7 +230,7 @@ class CNotebookContext:
             0.5 to 2.0 is a recommended range, not a limit.
         :param image_format: Output image format ("png" or "svg").
         :param bond_width_scaling: Whether to scale bond widths with structure scale.
-        :param callbacks: List of callables to invoke on OE2DMolDisplay before rendering.
+        :param callbacks: List of callables (or `CallbackEntry` items) invoked on the native display before rendering.
             Each callback receives a per-render copy of the display, so annotations it
             adds never reach the caller's own display object. That copy shares the
             caller's underlying molecule, so a callback must annotate the display
@@ -252,10 +268,11 @@ class CNotebookContext:
         self._device_pixel_ratio = DeferredValue[float]("device_pixel_ratio", device_pixel_ratio)
         self._scope: Literal["local", "global"] = scope
 
-        # Set the callbacks (and do some type checking)
+        # Set the callbacks (and do some type checking). Entries are stored, not bare
+        # callables, so an engine restriction travels with copies and clones.
         if callbacks is None:
-            self._callbacks = DeferredValue[list[Callable[[oedepict.OE2DMolDisplay], None]]](
-                "callbacks",
+            self._callbacks = DeferredValue[list[CallbackEntry]](
+                "callback_entries",
                 DEFERRED if scope == "local" else []
             )
         elif isinstance(callbacks, (str, bytes)):
@@ -267,17 +284,17 @@ class CNotebookContext:
             # before checking the elements; the list below is the only copy that exists.
             _callbacks = list(callbacks)
             for _index, _callback in enumerate(_callbacks):
-                if not callable(_callback):
+                if not isinstance(_callback, CallbackEntry) and not callable(_callback):
                     raise TypeError(
                         f'Invalid type for display callback at index {_index}: {type(_callback).__name__}'
                     )
-            self._callbacks = DeferredValue[list[Callable[[oedepict.OE2DMolDisplay], None]]](
-                "callbacks",
-                _callbacks
+            self._callbacks = DeferredValue[list[CallbackEntry]](
+                "callback_entries",
+                [_callback_entry(c) for c in _callbacks]
             )
         elif callbacks is DEFERRED:
-            self._callbacks = DeferredValue[list[Callable[[oedepict.OE2DMolDisplay], None]]](
-                "callbacks",
+            self._callbacks = DeferredValue[list[CallbackEntry]](
+                "callback_entries",
                 DEFERRED
             )
         else:
@@ -368,15 +385,19 @@ class CNotebookContext:
 
     @property
     def effective_scale(self) -> float:
-        """Resolved OpenEye display scale for the current settings.
+        """Resolved OpenEye display scale for the current settings (OpenEye only).
 
-        :returns: ``oedepict.OEScale_AutoScale`` when :attr:`auto_scale` is
-            enabled, otherwise ``structure_scale`` multiplied by OpenEye's
-            default structure scale (``oedepict.OEScale_Default``).
+        :returns: ``oedepict.OEScale_AutoScale`` when :attr:`auto_scale` is enabled, otherwise
+            ``structure_scale`` multiplied by OpenEye's default structure scale
+            (``oedepict.OEScale_Default``).
+        :raises EngineUnavailableError: When the OpenEye Toolkits are not installed or licensed.
         """
-        if self.auto_scale:
-            return oedepict.OEScale_AutoScale
-        return self.structure_scale * oedepict.OEScale_Default
+        from cnotebook import engines
+
+        engines.get_engine("openeye")
+        from cnotebook.engines.openeye.depict import effective_scale
+
+        return effective_scale(self)
 
     @property
     def atom_label_font_scale(self) -> float:
@@ -428,20 +449,18 @@ class CNotebookContext:
         return self._scope
 
     @property
-    def callbacks(self) -> tuple[Callable[[oedepict.OE2DMolDisplay], None], ...]:
-        """Callables invoked on the OE2DMolDisplay before each render.
+    def callbacks(self) -> tuple[Callable[[Any], None], ...]:
+        """Callables invoked on the native display before each render.
 
-        Each callback receives a per-render copy of the display, so annotations it adds
-        never reach the caller's own display object. That copy shares the caller's
-        underlying molecule, so a callback must annotate the display (labels, highlights,
-        colours) and must not mutate the molecule; mutating it breaks the M05 guarantee
-        that displaying a molecule never changes it.
+        Each callback receives the display that is about to be rendered. That display shares
+        the depiction's molecule copy, so a callback must annotate the display (labels,
+        highlights, colours) and must not mutate the molecule. Engine restrictions are kept
+        in :attr:`callback_entries`.
         """
-        # noinspection PyTypeChecker
-        return tuple(self._callbacks.get())
+        return tuple(entry.func for entry in self._callbacks.get())
 
     @callbacks.setter
-    def callbacks(self, value: Iterable[Callable[[oedepict.OE2DMolDisplay], None]]) -> None:
+    def callbacks(self, value: Iterable[Callable[[Any], None]]) -> None:
         # str and bytes are iterable, so the Iterable check alone would accept "foo" and
         # store three single-character "callbacks" that only fail inside a later render.
         if isinstance(value, (str, bytes)):
@@ -452,12 +471,17 @@ class CNotebookContext:
         # before checking the elements; the list below is the only copy that exists.
         callbacks = list(value)
         for index, callback in enumerate(callbacks):
-            if not callable(callback):
+            if not isinstance(callback, CallbackEntry) and not callable(callback):
                 raise TypeError(
                     f"callbacks must be an iterable of callables "
                     f"(got {type(callback).__name__} at index {index})"
                 )
-        self._callbacks.set(callbacks)
+        self._callbacks.set([_callback_entry(c) for c in callbacks])
+
+    @property
+    def callback_entries(self) -> tuple[CallbackEntry, ...]:
+        """Every callback with the engine it is restricted to (``None``: every engine)."""
+        return tuple(self._callbacks.get())
 
     def reset_callbacks(self) -> None:
         self._callbacks.set([])
@@ -487,114 +511,75 @@ class CNotebookContext:
         return mime_type
 
     @property
-    def display_options(self) -> oedepict.OE2DMolDisplayOptions:
-        opts = oedepict.OE2DMolDisplayOptions()
-        opts.SetHeight(self.height)
-        opts.SetWidth(self.width)
-        opts.SetScale(self.effective_scale)
-        opts.SetTitleFontScale(self.title_font_scale)
-        opts.SetBondWidthScaling(self.bond_width_scaling)
-        opts.SetAtomLabelFontScale(self.atom_label_font_scale)
+    def display_options(self) -> Any:
+        """The ``oedepict.OE2DMolDisplayOptions`` for these settings (OpenEye only).
 
-        if not self.title:
-            opts.SetTitleLocation(oedepict.OETitleLocation_Hidden)
-
-        return opts
-
-    def add_callback(self, callback: Callable[[oedepict.OE2DMolDisplay], None]):
+        :raises EngineUnavailableError: When the OpenEye Toolkits are not installed or licensed.
         """
-        Add a callback that modifies an oedepict.OE2DMolDisplay to the current context
-        :param callback: Callback to add
+        from cnotebook import engines
+
+        engines.get_engine("openeye")
+        from cnotebook.engines.openeye.depict import display_options
+
+        return display_options(self)
+
+    def add_callback(self, callback: Callable[[Any], None], engine: str | None = None) -> None:
+        """Add a callback that annotates the native display before rendering.
+
+        :param callback: Called with the native display.
+        :param engine: ``"openeye"`` or ``"rdkit"`` restricts the callback to that engine;
+            ``None`` takes the callable's ``cnotebook_engine`` attribute when it has one,
+            otherwise the callback runs on every engine.
+        :raises ValueError: For an unknown engine name.
         """
+        from cnotebook.engines import ENGINE_NAMES
+
+        if engine is not None and engine not in ENGINE_NAMES:
+            raise ValueError(f"engine must be one of {ENGINE_NAMES} or None (got {engine!r})")
+        entry = _callback_entry(callback) if engine is None else CallbackEntry(callback, engine)
         if self._callbacks.is_deferred:
             self._callbacks.set([])
-        callbacks = list(self._callbacks.get())
-        callbacks.append(callback)
-        self._callbacks.set(callbacks)
+        entries = list(self._callbacks.get())
+        entries.append(entry)
+        self._callbacks.set(entries)
 
     def create_molecule_display(
             self,
-            mol: oechem.OEMolBase,
+            mol: Any,
             min_height: float | None = None,
             min_width: float | None = None
-    ) -> oedepict.OE2DMolDisplay:
+    ) -> Any:
+        """Create a native display for an already prepared molecule.
+
+        On OpenEye this is the 4.x algorithm (``cnotebook.engines.openeye.depict.create_display``):
+        min/max width/height are only enforced when :attr:`auto_scale` is enabled, because in
+        fixed-scale mode the structure decides the canvas and clamping would only pad or crop.
+        Other engines build the display through ``engine.make_display`` with the explicit
+        minimums written into a context copy.
+
+        :param mol: Prepared molecule; it is displayed as given, not copied.
+        :param min_height: Minimum image height (only applied under auto_scale).
+        :param min_width: Minimum image width (only applied under auto_scale).
+        :returns: The engine's native display.
+        :raises TypeError: When *mol* is not a molecule of an installed engine.
         """
-        Create a molecule display.
+        from cnotebook.engines import molecule_engine
 
-        Min/max width/height are only enforced when :attr:`auto_scale` is
-        enabled. In that mode, the canvas determines the scale, so clamping the
-        canvas to min/max bounds is meaningful. In fixed-scale mode, the
-        structure determines the canvas, so clamping would add whitespace
-        padding (for min) or crop (for max) without changing the drawn
-        structure — users who want bounded sizes should enable ``auto_scale``.
+        engine = molecule_engine(mol)
+        if engine.name == "openeye":
+            from cnotebook.engines.openeye.depict import create_display
 
-        :param mol: Molecule
-        :param min_height: Minimum image height (only applied under auto_scale)
-        :param min_width: Minimum image width (only applied under auto_scale)
-        :return: Molecule display
-        """
-        disp = oedepict.OE2DMolDisplay(mol, self.display_options)
+            return create_display(mol, self, min_width=min_width, min_height=min_height)
+        from cnotebook.core.render import Depiction
 
-        # Min/max enforcement only applies in auto_scale mode; in fixed-scale
-        # mode the intrinsic canvas matches the drawn structure.
-        if not self.auto_scale:
-            return disp
-
-        # If the image was too small, and we're not enforcing a specific image size
-        context_min_width = self.min_width
-        context_min_height = self.min_height
-        needs_min_width = (
-            self.width == 0.0
-            and context_min_width is not None
-            and disp.GetWidth() < context_min_width
-        )
-        needs_min_height = (
-            self.height == 0.0
-            and context_min_height is not None
-            and disp.GetHeight() < context_min_height
-        )
-        if needs_min_width or needs_min_height:
-
-            min_height = min_height or context_min_height
-            min_width = min_width or context_min_width
-
-            # Create a new display context
-            new_ctx = self.copy()
-
-            # If width was not enforced already, then enforce the minimum width
-            if needs_min_width and min_width is not None:
-                new_ctx.width = min_width
-
-            # If height was not enforced already, then enforce the minimum height
-            if needs_min_height and min_height is not None:
-                new_ctx.height = min_height
-
-            # Create the display object
-            disp = oedepict.OE2DMolDisplay(mol, new_ctx.display_options)
-
-        # We need to scale down the image if it exceeds the max_width or max_height
-        if ((self.max_width is not None and disp.GetWidth() > self.max_width) or
-                (self.max_height is not None and disp.GetHeight() > self.max_height)):
-
-            # Create a new display context
-            new_ctx = self.copy()
-
-            # Set whatever parameter exceeded the maximum and let the other scale
-            if self.max_width is not None and disp.GetWidth() > self.max_width:
-                new_ctx.width = self.max_width
-                new_ctx.height = 0
-
-            elif self.max_height is not None and disp.GetHeight() > self.max_height:
-                new_ctx.width = 0
-                new_ctx.height = self.max_height
-
-            # Create the display object
-            disp = oedepict.OE2DMolDisplay(mol, new_ctx.display_options)
-
-            # TODO: Check the display again and see if we've exceeded max width or height again and potentially
-            #       constrain both width and height
-
-        return disp
+        ctx = self
+        if min_width is not None or min_height is not None:
+            ctx = self.copy()
+            if min_width is not None:
+                ctx.min_width = min_width
+            if min_height is not None:
+                ctx.min_height = min_height
+        return engine.make_display(Depiction(engine, mol, ctx, apply_callbacks=False), ctx, None)
 
     def reset(self) -> None:
         """
@@ -636,7 +621,7 @@ class CNotebookContext:
             title=self.title,
             image_format=self.image_format,
             bond_width_scaling=self.bond_width_scaling,
-            callbacks=self.callbacks,
+            callbacks=self.callback_entries,
             max_heavy_atoms=self.max_heavy_atoms,
             device_pixel_ratio=self.device_pixel_ratio,
         )
@@ -741,7 +726,7 @@ def create_local_context(
         title_font_scale: float | _Deferred = DEFERRED,
         image_format: str | _Deferred = DEFERRED,
         bond_width_scaling: bool | _Deferred = DEFERRED,
-        callbacks: Iterable[Callable[[oedepict.OE2DMolDisplay], None]] | None | _Deferred = DEFERRED,
+        callbacks: Iterable[Callable[[Any], None] | CallbackEntry] | None | _Deferred = DEFERRED,
         title: bool | _Deferred = DEFERRED,
         max_heavy_atoms: int | None | _Deferred = DEFERRED,
         device_pixel_ratio: float | _Deferred = DEFERRED

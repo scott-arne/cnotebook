@@ -259,7 +259,7 @@ class TestRenderEmptyMessage:
 class TestRenderExceedsMaxHeavyAtoms:
     """Test render_exceeds_max_heavy_atoms and _create_exceeds_heavy_atoms_image functions"""
 
-    @patch('cnotebook.core.render.oedepict.OEImage')
+    @patch('openeye.oedepict.OEImage')
     def test_create_image_draws_two_lines(self, mock_oeimage):
         """Test that the helper draws error text on two lines"""
         mock_image = MagicMock()
@@ -280,7 +280,7 @@ class TestRenderExceedsMaxHeavyAtoms:
         assert draw_calls[0][0][1] == "Exceeds Max Heavy Atoms"
         assert draw_calls[1][0][1] == "for Rendering"
 
-    @patch('cnotebook.core.render.oedepict.OEImage')
+    @patch('openeye.oedepict.OEImage')
     def test_create_image_with_title(self, mock_oeimage):
         """Test that the helper draws the molecule title when ctx.title is True"""
         mock_image = MagicMock()
@@ -299,7 +299,7 @@ class TestRenderExceedsMaxHeavyAtoms:
         assert draw_calls[1][0][1] == "for Rendering"
         assert draw_calls[2][0][1] == "MyMolecule"
 
-    @patch('cnotebook.core.render.oedepict.OEImage')
+    @patch('openeye.oedepict.OEImage')
     def test_create_image_title_enabled_but_empty(self, mock_oeimage):
         """Test that no title is drawn when molecule title is empty"""
         mock_image = MagicMock()
@@ -337,65 +337,40 @@ class TestRenderExceedsMaxHeavyAtoms:
 class TestOemolToDisp:
     """Test the oemol_to_disp function - basic functionality"""
 
-    @patch('openeye.oechem.OEGraphMol')
-    @patch('openeye.oedepict.OEPrepareDepiction')
-    def test_oemol_to_disp_2d_molecule(self, mock_prepare, mock_graphmol_cls):
-        """Test converting 2D molecule to display"""
-        mock_mol = MagicMock(spec=oechem.OEMolBase)
-        mock_mol.GetDimension.return_value = 2
+    def test_oemol_to_disp_2d_molecule(self):
+        """A 2D molecule keeps its coordinates on the copy; the source is untouched."""
+        mol = oechem.OEGraphMol()
+        oechem.OESmilesToMol(mol, "c1ccccc1O")
+        oedepict.OEPrepareDepiction(mol)
+        before = [tuple(mol.GetCoords(atom)) for atom in mol.GetAtoms()]
 
-        mock_copy = MagicMock()
-        mock_copy.GetDimension.return_value = 2
-        mock_graphmol_cls.return_value = mock_copy
+        disp = oemol_to_disp(mol, ctx=CNotebookContext())
 
-        ctx = MagicMock(spec=CNotebookContext)
-        mock_disp = MagicMock()
-        ctx.create_molecule_display.return_value = mock_disp
+        shown = disp.GetMolecule()
+        assert [tuple(shown.GetCoords(atom)) for atom in shown.GetAtoms()] == before
+        assert [tuple(mol.GetCoords(atom)) for atom in mol.GetAtoms()] == before
+        assert disp._cnotebook_owner is not mol
 
-        result = oemol_to_disp(mock_mol, ctx=ctx)
+    def test_oemol_to_disp_3d_molecule(self):
+        """A 3D molecule is depicted from a 2D copy; the source keeps its 3D coordinates."""
+        mol = oechem.OEGraphMol()
+        oechem.OESmilesToMol(mol, "CCO")
+        for index, atom in enumerate(mol.GetAtoms()):
+            mol.SetCoords(atom, oechem.OEFloatArray([float(index), 0.5 * index, 1.0 + index]))
+        mol.SetDimension(3)
 
-        # Should create a copy
-        mock_graphmol_cls.assert_called_once_with(mock_mol)
-        # Should call OEPrepareDepiction with False for 2D molecules on the copy
-        mock_prepare.assert_called_once()
-        assert mock_prepare.call_args[0][1] is False
-        assert mock_prepare.call_args[0][0] is not mock_mol
-        # Should call create_molecule_display on the copy
-        assert result == mock_disp
+        disp = oemol_to_disp(mol, ctx=CNotebookContext())
 
-    @patch('openeye.oechem.OEGraphMol')
-    @patch('openeye.oedepict.OEPrepareDepiction')
-    def test_oemol_to_disp_3d_molecule(self, mock_prepare, mock_graphmol_cls):
-        """Test converting 3D molecule to display"""
-        mock_mol = MagicMock(spec=oechem.OEMolBase)
-        mock_mol.GetDimension.return_value = 3
-
-        mock_copy = MagicMock()
-        mock_copy.GetDimension.return_value = 3
-        mock_graphmol_cls.return_value = mock_copy
-
-        ctx = MagicMock(spec=CNotebookContext)
-        mock_disp = MagicMock()
-        ctx.create_molecule_display.return_value = mock_disp
-
-        result = oemol_to_disp(mock_mol, ctx=ctx)
-
-        # Should create a copy
-        mock_graphmol_cls.assert_called_once_with(mock_mol)
-        # Should call OEPrepareDepiction with True for 3D molecules on the copy
-        mock_prepare.assert_called_once()
-        assert mock_prepare.call_args[0][1] is True
-        assert mock_prepare.call_args[0][0] is not mock_mol
-        # Should call create_molecule_display on the copy
-        assert result == mock_disp
+        assert disp.GetMolecule().GetDimension() == 2
+        assert mol.GetDimension() == 3
 
 
 class TestOemolToImage:
     """Test the oemol_to_image function"""
 
-    @patch('cnotebook.core.render.oechem.OECount')
-    @patch('cnotebook.core.render.oedepict.OERenderMolecule')
-    @patch('cnotebook.core.render.oedepict.OEImage')
+    @patch('openeye.oechem.OECount')
+    @patch('openeye.oedepict.OERenderMolecule')
+    @patch('openeye.oedepict.OEImage')
     @patch('cnotebook.core.render.oemol_to_disp')
     def test_valid_molecule(self, mock_to_disp, mock_oeimage, mock_render, mock_oecount):
         """Test converting valid molecule to OEImage"""
@@ -420,7 +395,7 @@ class TestOemolToImage:
         mock_render.assert_called_once_with(mock_image, mock_disp)
         assert result == mock_image
 
-    @patch('cnotebook.core.render.oedepict.OEImage')
+    @patch('openeye.oedepict.OEImage')
     def test_empty_molecule(self, mock_oeimage):
         """Test converting empty molecule to OEImage with placeholder text"""
         mock_mol = MagicMock(spec=oechem.OEMolBase)
@@ -440,7 +415,7 @@ class TestOemolToImage:
         assert draw_text_args[1] == "Empty Molecule"
         assert result == mock_image
 
-    @patch('cnotebook.core.render.oedepict.OEImage')
+    @patch('openeye.oedepict.OEImage')
     def test_invalid_molecule(self, mock_oeimage):
         """Test converting invalid molecule (with atoms) to OEImage"""
         mock_mol = MagicMock(spec=oechem.OEMolBase)
@@ -461,7 +436,7 @@ class TestOemolToImage:
         assert result == mock_image
 
     @patch('cnotebook.core.render._create_exceeds_heavy_atoms_image')
-    @patch('cnotebook.core.render.oechem.OECount')
+    @patch('openeye.oechem.OECount')
     def test_exceeds_max_heavy_atoms(self, mock_oecount, mock_create_image):
         """Test that valid molecule exceeding heavy atom limit shows placeholder"""
         mock_mol = MagicMock(spec=oechem.OEMolBase)
@@ -478,10 +453,10 @@ class TestOemolToImage:
         mock_create_image.assert_called_once_with(mock_mol, ctx=ctx)
         assert result == mock_image
 
-    @patch('cnotebook.core.render.oedepict.OERenderMolecule')
-    @patch('cnotebook.core.render.oedepict.OEImage')
+    @patch('openeye.oedepict.OERenderMolecule')
+    @patch('openeye.oedepict.OEImage')
     @patch('cnotebook.core.render.oemol_to_disp')
-    @patch('cnotebook.core.render.oechem.OECount')
+    @patch('openeye.oechem.OECount')
     def test_within_max_heavy_atoms(self, mock_oecount, mock_to_disp, mock_oeimage, mock_render):
         """Test that valid molecule within heavy atom limit renders normally"""
         mock_mol = MagicMock(spec=oechem.OEMolBase)
@@ -503,8 +478,8 @@ class TestOemolToImage:
         mock_to_disp.assert_called_once_with(mock_mol, ctx=ctx)
         assert result == mock_image
 
-    @patch('cnotebook.core.render.oedepict.OERenderMolecule')
-    @patch('cnotebook.core.render.oedepict.OEImage')
+    @patch('openeye.oedepict.OERenderMolecule')
+    @patch('openeye.oedepict.OEImage')
     @patch('cnotebook.core.render.oemol_to_disp')
     def test_max_heavy_atoms_none_disables_check(self, mock_to_disp, mock_oeimage, mock_render):
         """Test that max_heavy_atoms=None disables the heavy atom check"""
@@ -555,14 +530,15 @@ class TestOemolToHtml:
 class TestOeduToImage:
     """Test the oedu_to_image function"""
 
-    @patch('cnotebook.core.render._draw_du_label')
-    @patch('cnotebook.core.render.oedepict.OERenderMolecule')
-    @patch('cnotebook.core.render.oedepict.OEImage')
+    @patch('cnotebook.engines.openeye.design_units._draw_label')
+    @patch('openeye.oedepict.OERenderMolecule')
+    @patch('openeye.oedepict.OEImage')
     @patch('cnotebook.core.render.oedu_to_disp')
     def test_with_ligand(self, mock_oedu_to_disp, mock_oeimage, mock_render,
                          mock_draw_label):
         """Test DU with ligand renders to OEImage with label"""
         from cnotebook.core.render import Depiction
+        from cnotebook.engines import get_engine
 
         mock_du = MagicMock(spec=oechem.OEDesignUnit)
 
@@ -572,12 +548,11 @@ class TestOeduToImage:
         mock_disp.GetWidth.return_value = 400.0
         mock_disp.GetHeight.return_value = 300.0
 
-        mock_oedu_to_disp.return_value = Depiction(mol, mock_disp)
+        ctx = CNotebookContext(device_pixel_ratio=1.0)
+        mock_oedu_to_disp.return_value = Depiction.from_display(get_engine("openeye"), mol, mock_disp, ctx)
 
         mock_image = MagicMock()
         mock_oeimage.return_value = mock_image
-
-        ctx = CNotebookContext(device_pixel_ratio=1.0)
 
         result = oedu_to_image(mock_du, ctx=ctx)
 
@@ -587,10 +562,9 @@ class TestOeduToImage:
         mock_draw_label.assert_called_once_with(mock_image, scale=1.0)
         assert result == mock_image
 
-    @patch('cnotebook.core.render._draw_du_label')
-    @patch('cnotebook.core.render.oedepict.OEImage')
+    @patch('openeye.oedepict.OEImage')
     @patch('cnotebook.core.render.oedu_to_disp')
-    def test_apo_no_ligand(self, mock_oedu_to_disp, mock_oeimage, mock_draw_label):
+    def test_apo_no_ligand(self, mock_oedu_to_disp, mock_oeimage):
         """Test apo DU creates OEImage with label and Apo text"""
         mock_oedu_to_disp.return_value = None
 
@@ -599,21 +573,16 @@ class TestOeduToImage:
 
         ctx = CNotebookContext(min_width=200, min_height=150)
 
-        mock_du = MagicMock(spec=oechem.OEDesignUnit)
-        result = oedu_to_image(mock_du, ctx=ctx)
+        result = oedu_to_image(MagicMock(spec=oechem.OEDesignUnit), ctx=ctx)
 
         mock_oeimage.assert_called_once_with(200, 150)
-        mock_draw_label.assert_called_once_with(mock_image)
-        mock_image.DrawText.assert_called_once()
-        draw_text_args = mock_image.DrawText.call_args[0]
-        assert draw_text_args[1] == "Apo DesignUnit"
+        texts = [call[0][1] for call in mock_image.DrawText.call_args_list]
+        assert texts == ["OEDesignUnit", "Apo DesignUnit"]
         assert result == mock_image
 
-    @patch('cnotebook.core.render._draw_du_label')
-    @patch('cnotebook.core.render.oedepict.OEImage')
+    @patch('openeye.oedepict.OEImage')
     @patch('cnotebook.core.render.oedu_to_disp')
-    def test_apo_uses_context_dimensions(self, mock_oedu_to_disp, mock_oeimage,
-                                         mock_draw_label):
+    def test_apo_uses_context_dimensions(self, mock_oedu_to_disp, mock_oeimage):
         """Test apo image uses context min_width and min_height"""
         mock_oedu_to_disp.return_value = None
 

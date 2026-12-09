@@ -1,89 +1,147 @@
+"""Engine-neutral rendering: depictions, placeholders, HTML and image bytes (spec A6).
+
+The 4.x OpenEye names (``oemol_to_image`` and the rest) stay as thin wrappers. Those that take
+or return ``OEImage`` objects import their helpers from ``cnotebook.engines.openeye`` when
+called, so importing this module imports no toolkit.
+"""
+
+from __future__ import annotations
+
 import base64
 import logging
 import os
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
-
-from openeye import oechem, oedepict
+from typing import TYPE_CHECKING, Any, Literal
 
 from cnotebook.core.context import (
     CNotebookContext,
     cnotebook_context,
     pass_cnotebook_context,
 )
+from cnotebook.core.errors import EngineCapabilityError
+from cnotebook.core.types import Color, DisplayRule, ObjectKind, RenderedImage
 from cnotebook.core.vocabulary import IMAGE_FORMATS
+from cnotebook.engines import default_engine, engine_for, get_engine, molecule_engine
+from cnotebook.engines.base import Capability, PrepareOptions
+
+if TYPE_CHECKING:
+    from cnotebook.engines.base import Canvas, Engine
 
 log = logging.getLogger("cnotebook")
 
-@dataclass
-class Depiction:
-    """A depiction-ready molecule copy and the display built from it.
+PlaceholderKind = Literal["empty", "invalid", "exceeds", "apo"]
 
-    The display keeps a reference to ``mol`` through its ``_cnotebook_owner``
-    attribute, so the molecule lives exactly as long as the display.
+# 4.x placeholder text: OpenEye's Arial at 14 px in these colours (oechem.OEDarkBlue,
+# OERed, OEBlack and the translucent grey of the design-unit label).
+_PLACEHOLDER_FONT_SIZE = 14
+_DARK_BLUE = Color(0, 0, 128)
+_RED = Color(255, 0, 0)
+_BLACK = Color(0, 0, 0)
+_LABEL_GREY = Color(180, 180, 180, 128)
+
+
+def _resolve(ctx: CNotebookContext | None) -> CNotebookContext:
+    """*ctx*, or a copy of the current global context, as ``pass_cnotebook_context`` gives."""
+    return ctx if ctx is not None else cnotebook_context.get().copy()
+
+
+@dataclass(eq=False)
+class Depiction:
+    """A depiction-ready molecule copy, its display rules and the display built from them.
+
+    The display is built on first access to :attr:`display` and cached, so code that
+    annotates ``depiction.display`` before rendering annotates the display that is drawn.
+
+    :param engine: Engine that owns ``mol``.
+    :param mol: The prepared copy; never the caller's molecule.
+    :param ctx: Context the display is built with.
+    :param rules: Display rules applied in order after the display is built.
+    :param apply_callbacks: Run the context's callbacks for this engine after the rules.
+        ``False`` for sizing passes and for formatters that apply callbacks themselves.
     """
 
-    mol: oechem.OEMolBase
-    display: oedepict.OE2DMolDisplay
+    engine: Engine
+    mol: Any
+    ctx: CNotebookContext
+    rules: tuple[DisplayRule, ...] = ()
+    apply_callbacks: bool = True
+    _display: Any = field(default=None, init=False, repr=False)
 
-    def __post_init__(self) -> None:
-        self.display._cnotebook_owner = self.mol  # type: ignore[attr-defined]
+    @classmethod
+    def from_display(cls, engine: Engine, mol: Any, display: Any, ctx: CNotebookContext) -> Depiction:
+        """Wrap a display built elsewhere; no rules or callbacks are applied to it.
 
-    def render_image(self, ctx: CNotebookContext) -> oedepict.OEImage:
-        """Rasterise the display into an image at the display's own size.
-
-        :param ctx: Render context (image format decides nothing here yet; Task 4 adds oversampling).
-        :returns: The rendered image.
+        :param engine: Engine that built *display*.
+        :param mol: The molecule copy *display* shows; the display keeps it alive.
+        :param display: Native display.
+        :param ctx: Context used when rendering.
         """
-        return _render_display_image(self.display, ctx)
+        depiction = cls(engine, mol, ctx, apply_callbacks=False)
+        display._cnotebook_owner = mol
+        depiction._display = display
+        return depiction
 
-    def to_html(self, ctx: CNotebookContext) -> str:
-        """Render the display to an HTML image tag.
+    @property
+    def display(self) -> Any:
+        """The native display, built once: rules first, then this engine's callbacks."""
+        if self._display is None:
+            display = self.engine.make_display(self, self.ctx, None)
+            for rule in self.rules:
+                self.engine.apply_rule(display, rule)
+            if self.apply_callbacks:
+                for entry in self.ctx.callback_entries:
+                    if entry.engine in (None, self.engine.name):
+                        entry.func(display)
+            self._display = display
+        return self._display
 
-        :param ctx: Render context.
-        :returns: HTML fragment.
+    def render(self, ctx: CNotebookContext | None = None) -> RenderedImage:
+        """Render the display; PNG is oversampled by the context's ``device_pixel_ratio``.
+
+        :param ctx: Render context; the depiction's own when ``None``.
         """
-        return oeimage_to_html(self.render_image(ctx), ctx=ctx, logical_width=self.display.GetWidth(), logical_height=self.display.GetHeight())
+        return self.engine.render_display(self.display, self.ctx if ctx is None else ctx)
+
+    render_image = render
+
+    def to_html(self, ctx: CNotebookContext | None = None) -> str:
+        """Render to an HTML image tag sized from the display's logical size.
+
+        :param ctx: Render context; the depiction's own when ``None``.
+        """
+        resolved = self.ctx if ctx is None else ctx
+        image = self.render(resolved)
+        return image_to_html(image, ctx=resolved, logical_width=image.logical_width,
+                             logical_height=image.logical_height)
 
 
-def prepare_depiction_copy(
-    mol: oechem.OEMolBase, *, clear_coords: bool | None = None
-) -> oechem.OEMolBase:
+def prepare_depiction_copy(mol: Any, *, clear_coords: bool | None = None) -> Any:
     """Return a copy of *mol* with 2D depiction coordinates; *mol* is never modified.
 
-    :param mol: Source molecule (concrete or query).
+    :param mol: Source molecule (concrete or query) of any installed engine.
     :param clear_coords: Recompute coordinates when ``True``; keep existing ones when
         ``False``; ``None`` keeps them only when the source already has 2D coordinates.
     :returns: The prepared copy.
+    :raises TypeError: When *mol* is not a molecule.
     """
-    work: oechem.OEMolBase = (
-        oechem.OEQMol(mol) if isinstance(mol, oechem.OEQMolBase) else oechem.OEGraphMol(mol)
-    )
-    if clear_coords is None:
-        clear_coords = work.GetDimension() != 2
-    oedepict.OEPrepareDepiction(work, clear_coords)
-    return work
+    return molecule_engine(mol).prepare_2d(mol, PrepareOptions(clear_coords=clear_coords))
 
 
-def make_depiction(mol: oechem.OEMolBase, *, ctx: CNotebookContext, apply_callbacks: bool = True) -> Depiction:
-    """Prepare a copy of *mol* and build its display with *ctx*.
+def make_depiction(mol: Any, *, ctx: CNotebookContext, rules: Sequence[DisplayRule] = (),
+                   apply_callbacks: bool = True) -> Depiction:
+    """Prepare a copy of *mol* for depiction with *ctx*.
 
-    :param mol: Source molecule.
+    :param mol: Source molecule of any installed engine.
     :param ctx: Render context.
-    :param apply_callbacks: Whether to apply context callbacks to the display. Set to ``False`` for sizing passes that measure without rendering.
-    :returns: The depiction handle.
+    :param rules: Display rules, applied in order when the display is built.
+    :param apply_callbacks: Whether the context's callbacks run on the display.
+    :returns: The depiction; its display is built on first use.
+    :raises TypeError: When *mol* is not a molecule.
     """
-    work = prepare_depiction_copy(mol)
-    disp = ctx.create_molecule_display(work)
-
-    # Apply context callbacks to the display before rendering (unless this is a sizing pass)
-    if apply_callbacks:
-        for callback in ctx.callbacks:
-            callback(disp)
-
-    return Depiction(work, disp)
-
+    engine = molecule_engine(mol)
+    return Depiction(engine, engine.prepare_2d(mol), ctx, tuple(rules), apply_callbacks)
 
 
 def placeholder_size(ctx: CNotebookContext) -> tuple[int, int]:
@@ -98,22 +156,88 @@ def placeholder_size(ctx: CNotebookContext) -> tuple[int, int]:
     return max(1, width), max(1, height)
 
 
-def _render_display_image(disp: oedepict.OE2DMolDisplay, ctx: CNotebookContext) -> oedepict.OEImage:
-    """Rasterise *disp*, oversampling PNG output by the context's device pixel ratio."""
-    scale = ctx.device_pixel_ratio if ctx.image_format == "png" else 1.0
-    logical_width = disp.GetWidth()
-    logical_height = disp.GetHeight()
-    image = oedepict.OEImage(
-        max(1, int(logical_width * scale)), max(1, int(logical_height * scale))
-    )
-    oedepict.OERenderMolecule(image, disp)
-    # Attach logical size for callers that don't explicitly pass it
-    image._cnotebook_logical_size = (logical_width, logical_height)  # type: ignore[attr-defined]
-    return image
+def _draw_placeholder(canvas: Canvas, kind: str, ctx: CNotebookContext, title: str = "") -> None:
+    """Draw the 4.x placeholder text for *kind* on *canvas*.
+
+    :param canvas: Any engine's canvas.
+    :param kind: ``"empty"``, ``"invalid"``, ``"exceeds"`` or ``"apo"``.
+    :param ctx: Render context; ``ctx.title`` decides whether *title* is drawn.
+    :param title: Molecule title for the ``"exceeds"`` placeholder.
+    :raises ValueError: For an unknown kind.
+    """
+    size = _PLACEHOLDER_FONT_SIZE
+    cx, cy = canvas.width / 2, canvas.height / 2
+    if kind == "empty":
+        canvas.draw_text(cx, cy, "Empty Molecule", size=size, color=_DARK_BLUE)
+    elif kind == "invalid":
+        canvas.draw_text(cx, cy, "Invalid Molecule", size=size, color=_RED)
+    elif kind == "exceeds":
+        canvas.draw_text(cx, cy - 10, "Exceeds Max Heavy Atoms", size=size, color=_DARK_BLUE)
+        canvas.draw_text(cx, cy + 10, "for Rendering", size=size, color=_DARK_BLUE)
+        if ctx.title and title:
+            canvas.draw_text(cx, cy + 35, title, size=size, color=_BLACK)
+    elif kind == "apo":
+        canvas.draw_text(canvas.width - 4, canvas.height - 4, "OEDesignUnit", size=size,
+                         color=_LABEL_GREY, align="right", bold=True)
+        canvas.draw_text(cx, cy, "Apo DesignUnit", size=size, color=_DARK_BLUE, bold=True)
+    else:
+        raise ValueError(f"unknown placeholder kind {kind!r} (valid: empty, invalid, exceeds, apo)")
+
+
+def placeholder_image(kind: PlaceholderKind, *, ctx: CNotebookContext, engine: Engine | None = None,
+                      title: str = "") -> RenderedImage:
+    """A placeholder image at :func:`placeholder_size`, not oversampled.
+
+    :param kind: ``"empty"``, ``"invalid"``, ``"exceeds"`` or ``"apo"``.
+    :param ctx: Render context.
+    :param engine: Engine that draws it; the default engine when ``None``.
+    :param title: Molecule title for ``"exceeds"``.
+    """
+    engine = engine if engine is not None else default_engine()
+    width, height = placeholder_size(ctx)
+    canvas = engine.canvas(width, height, ctx.image_format)
+    _draw_placeholder(canvas, kind, ctx, title)
+    return canvas.finish()
+
+
+def _exceeds(engine: Engine, mol: Any, ctx: CNotebookContext) -> bool:
+    return ctx.max_heavy_atoms is not None and engine.heavy_atom_count(mol) > ctx.max_heavy_atoms
+
+
+def molecule_image(mol: Any, *, ctx: CNotebookContext) -> RenderedImage:
+    """Render a molecule, or the placeholder for an empty, invalid or over-limit one.
+
+    :raises TypeError: When *mol* is not a molecule.
+    """
+    engine = molecule_engine(mol)
+    if not engine.is_valid(mol):
+        return placeholder_image("empty" if engine.num_atoms(mol) == 0 else "invalid", ctx=ctx, engine=engine)
+    if _exceeds(engine, mol, ctx):
+        return placeholder_image("exceeds", ctx=ctx, engine=engine, title=engine.title(mol))
+    return make_depiction(mol, ctx=ctx).render(ctx)
+
+
+def design_unit_image(du: Any, *, ctx: CNotebookContext) -> RenderedImage:
+    """Render a design unit's ligand with its label, or the apo or exceeds placeholder.
+
+    :raises TypeError: When *du* is not a design unit.
+    :raises EngineCapabilityError: When *du*'s engine has no design units.
+    """
+    found = engine_for(du)
+    if found is None:
+        raise TypeError(f"expected a design unit, got {type(du).__name__}")
+    engine, kind = found
+    if Capability.DESIGN_UNITS not in engine.capabilities:
+        raise EngineCapabilityError("design units", engine.name)
+    if kind is not ObjectKind.DESIGN_UNIT:
+        raise TypeError(f"expected a design unit, got {type(du).__name__}")
+    from cnotebook.engines.openeye.design_units import design_unit_image as _openeye_design_unit_image
+
+    return _openeye_design_unit_image(du, ctx=ctx)
 
 
 ########################################################################################################################
-# Renderers for specific types
+# HTML
 ########################################################################################################################
 
 def create_img_tag(
@@ -168,381 +292,23 @@ def create_img_tag(
         )
 
 
-@pass_cnotebook_context
-def oedisp_to_html(
-        disp: oedepict.OE2DMolDisplay,
-        *,
-        ctx: CNotebookContext
-) -> str:
+def image_to_html(image: RenderedImage, *, ctx: CNotebookContext | None = None,
+                  logical_width: float | None = None, logical_height: float | None = None) -> str:
+    """HTML for a rendered image, sized by the 4.x rules.
+
+    The CSS size starts from the logical size (*logical_width*/*logical_height* when given,
+    otherwise the image's own), is replaced or scaled by the context's width and height, then
+    clamped to ``max_width``/``max_height``. An explicit CSS height is emitted when both
+    logical dimensions were passed or clamping changed the size, otherwise ``height:auto``.
+
+    :param image: Encoded image.
+    :param ctx: Render context; a copy of the global context when ``None``.
+    :param logical_width: Logical width to size from.
+    :param logical_height: Logical height to size from.
     """
-    Convert an OpenEye 2D molecule display object to HTML
-    :param ctx: Current molecule render context
-    :param disp: OpenEye 2D molecule display object
-    :return: HTML image tag
-    """
-    return oeimage_to_html(_render_display_image(disp, ctx), ctx=ctx, logical_width=disp.GetWidth(), logical_height=disp.GetHeight())
-
-
-def render_empty_molecule(*, ctx: CNotebookContext) -> str:
-    """
-    Render an image that says Empty Molecule
-    :param ctx: Render context
-    :return: Image tag
-    """
-    min_width, min_height = placeholder_size(ctx)
-
-    image = oedepict.OEImage(min_width, min_height)
-    image.DrawText(
-        oedepict.OE2DPoint(min_width / 2, min_height / 2),
-        "Empty Molecule",
-        oedepict.OEFont(
-            oedepict.OEFontFamily_Arial,
-            oedepict.OEFontStyle_Normal,
-            14,
-            oedepict.OEAlignment_Center,
-            oechem.OEDarkBlue
-        )
-    )
-
-    return oeimage_to_html(image, ctx=ctx, logical_width=min_width, logical_height=min_height)
-
-
-def render_invalid_molecule(*, ctx: CNotebookContext) -> str:
-    """
-    Render an image that says Empty Molecule
-    :param ctx: Render context
-    :return: Image tag
-    """
-    min_width, min_height = placeholder_size(ctx)
-
-    image = oedepict.OEImage(min_width, min_height)
-    image.DrawText(
-        oedepict.OE2DPoint(min_width / 2, min_height / 2),
-        "Invalid Molecule",
-        oedepict.OEFont(
-            oedepict.OEFontFamily_Arial,
-            oedepict.OEFontStyle_Normal,
-            14,
-            oedepict.OEAlignment_Center,
-            oechem.OERed
-        )
-    )
-
-    return oeimage_to_html(image, ctx=ctx, logical_width=min_width, logical_height=min_height)
-
-
-def _create_exceeds_heavy_atoms_image(
-        mol: oechem.OEMolBase,
-        *,
-        ctx: CNotebookContext
-) -> oedepict.OEImage:
-    """Create a placeholder OEImage for molecules that exceed the heavy atom limit.
-
-    Draws "Exceeds Max Heavy Atoms" and "for Rendering" centered on two lines,
-    and optionally the molecule title below if ``ctx.title`` is enabled.
-
-    :param mol: Molecule (used to retrieve the title).
-    :param ctx: Render context.
-    :returns: Placeholder image.
-    """
-    min_width, min_height = placeholder_size(ctx)
-
-    image = oedepict.OEImage(min_width, min_height)
-
-    center_x = min_width / 2
-    center_y = min_height / 2
-
-    font = oedepict.OEFont(
-        oedepict.OEFontFamily_Arial,
-        oedepict.OEFontStyle_Normal,
-        14,
-        oedepict.OEAlignment_Center,
-        oechem.OEDarkBlue
-    )
-
-    image.DrawText(
-        oedepict.OE2DPoint(center_x, center_y - 10),
-        "Exceeds Max Heavy Atoms",
-        font
-    )
-    image.DrawText(
-        oedepict.OE2DPoint(center_x, center_y + 10),
-        "for Rendering",
-        font
-    )
-
-    if ctx.title:
-        mol_title = mol.GetTitle()
-        if mol_title:
-            title_font = oedepict.OEFont(
-                oedepict.OEFontFamily_Arial,
-                oedepict.OEFontStyle_Normal,
-                14,
-                oedepict.OEAlignment_Center,
-                oechem.OEBlack
-            )
-            image.DrawText(
-                oedepict.OE2DPoint(center_x, center_y + 35),
-                mol_title,
-                title_font
-            )
-
-    return image
-
-
-def render_exceeds_max_heavy_atoms(
-        mol: oechem.OEMolBase,
-        *,
-        ctx: CNotebookContext
-) -> str:
-    """Render a placeholder image for molecules that exceed the heavy atom limit.
-
-    :param mol: Molecule (used to retrieve the title).
-    :param ctx: Render context.
-    :returns: HTML image tag.
-    """
-    image = _create_exceeds_heavy_atoms_image(mol, ctx=ctx)
-    return oeimage_to_html(image, ctx=ctx, logical_width=image.GetWidth(), logical_height=image.GetHeight())
-
-
-def oemol_to_disp(
-        mol: oechem.OEMolBase,
-        *,
-        ctx: CNotebookContext,
-        apply_callbacks: bool = True
-) -> oedepict.OE2DMolDisplay:
-    """Convert a valid OpenEye molecule object to a display object for depiction.
-
-    The returned display references a prepared copy of *mol*, kept alive through
-    the display's ``_cnotebook_owner`` attribute; *mol* is not modified.
-
-    :param ctx: Render context
-    :param mol: Molecule to convert
-    :param apply_callbacks: Whether to apply context callbacks. Set to ``False`` for sizing passes.
-    :return: Display object for depiction
-    """
-    return make_depiction(mol, ctx=ctx, apply_callbacks=apply_callbacks).display
-
-
-def oemol_to_image(
-        mol: oechem.OEMolBase,
-        *,
-        ctx: CNotebookContext
-) -> oedepict.OEImage:
-    """Convert an OpenEye molecule to an OEImage.
-
-    Handles valid, empty, and invalid molecules. For valid molecules the
-    molecule is rendered via :func:`oemol_to_disp`. Empty and invalid
-    molecules produce placeholder images with descriptive text.
-
-    :param mol: Molecule to convert.
-    :param ctx: Render context.
-    :returns: Rendered image.
-    """
-    if mol.IsValid():
-        if (ctx.max_heavy_atoms is not None
-                and oechem.OECount(mol, oechem.OEIsHeavy()) > ctx.max_heavy_atoms):
-            return _create_exceeds_heavy_atoms_image(mol, ctx=ctx)
-
-        disp = oemol_to_disp(mol, ctx=ctx)
-        image = oedepict.OEImage(disp.GetWidth(), disp.GetHeight())
-        oedepict.OERenderMolecule(image, disp)
-        return image
-
-    if mol.NumAtoms() == 0:
-        min_width, min_height = placeholder_size(ctx)
-
-        image = oedepict.OEImage(min_width, min_height)
-        image.DrawText(
-            oedepict.OE2DPoint(min_width / 2, min_height / 2),
-            "Empty Molecule",
-            oedepict.OEFont(
-                oedepict.OEFontFamily_Arial,
-                oedepict.OEFontStyle_Normal,
-                14,
-                oedepict.OEAlignment_Center,
-                oechem.OEDarkBlue
-            )
-        )
-        return image
-
-    # Invalid molecule with atoms
-    min_width, min_height = placeholder_size(ctx)
-
-    image = oedepict.OEImage(min_width, min_height)
-    image.DrawText(
-        oedepict.OE2DPoint(min_width / 2, min_height / 2),
-        "Invalid Molecule",
-        oedepict.OEFont(
-            oedepict.OEFontFamily_Arial,
-            oedepict.OEFontStyle_Normal,
-            14,
-            oedepict.OEAlignment_Center,
-            oechem.OERed
-        )
-    )
-    return image
-
-
-def _draw_du_label(image: oedepict.OEImageBase, scale: float = 1.0) -> None:
-    """Draw a small semi-transparent "OEDesignUnit" label in the upper right.
-
-    :param image: Image to draw the label on.
-    :param scale: Scaling factor for HiDPI rendering (font size is multiplied by this).
-    """
-    padding = int(4 * scale)
-    font = oedepict.OEFont(
-        oedepict.OEFontFamily_Arial,
-        oedepict.OEFontStyle_Bold,
-        int(14 * scale),
-        oedepict.OEAlignment_Right,
-        oechem.OEColor(180, 180, 180, 128)
-    )
-    image.DrawText(
-        oedepict.OE2DPoint(image.GetWidth() - padding, image.GetHeight() - padding),  # + 12
-        "OEDesignUnit",
-        font
-    )
-
-
-def oedu_to_disp(du: oechem.OEDesignUnit, *, ctx: CNotebookContext, apply_callbacks: bool = True) -> Depiction | None:
-    """Depict the ligand of a design unit.
-
-    :param du: Design unit.
-    :param ctx: Render context.
-    :param apply_callbacks: Whether to apply context callbacks. Set to ``False`` for sizing passes.
-    :returns: A :class:`Depiction` of the ligand, or ``None`` for an apo design unit or over-limit ligand.
-    """
-    lig = oechem.OEGraphMol()
-    du.GetLigand(lig)
-    if lig.NumAtoms() == 0:
-        return None
-    # Check heavy-atom limit
-    if (lig.IsValid() and ctx.max_heavy_atoms is not None
-            and oechem.OECount(lig, oechem.OEIsHeavy()) > ctx.max_heavy_atoms):
-        return None
-    return make_depiction(lig, ctx=ctx, apply_callbacks=apply_callbacks)
-
-
-def oedu_to_image(
-        du: oechem.OEDesignUnit,
-        *,
-        ctx: CNotebookContext,
-        dep: Depiction | None = None
-) -> oedepict.OEImage:
-    """Convert an OEDesignUnit to an OEImage.
-
-    If the design unit has a ligand, renders the ligand with a small
-    "OEDesignUnit" label. If no ligand is present (apo structure),
-    renders a placeholder image with "Apo DesignUnit" text. If the
-    ligand exceeds the heavy-atom limit, renders the exceeds placeholder.
-
-    :param du: Design unit to render.
-    :param ctx: Render context.
-    :param dep: Pre-built depiction to reuse (avoids duplicate callback invocations).
-    :returns: Rendered image.
-    """
-    # Extract ligand to check for apo vs. over-limit
-    lig = oechem.OEGraphMol()
-    du.GetLigand(lig)
-    is_apo = lig.NumAtoms() == 0
-    is_over_limit = (not is_apo and lig.IsValid() and ctx.max_heavy_atoms is not None
-                     and oechem.OECount(lig, oechem.OEIsHeavy()) > ctx.max_heavy_atoms)
-
-    # Use provided depiction or create one
-    if dep is None:
-        dep = oedu_to_disp(du, ctx=ctx)
-
-    if dep is not None:
-        # Render with DPR oversampling
-        image = _render_display_image(dep.display, ctx)
-        # Scale label font for oversampling
-        scale = ctx.device_pixel_ratio if ctx.image_format == "png" else 1.0
-        _draw_du_label(image, scale=scale)
-        return image
-
-    # Over-limit case: render the exceeds placeholder
-    if is_over_limit:
-        return _create_exceeds_heavy_atoms_image(lig, ctx=ctx)
-
-    # Apo case: no ligand
-    min_width, min_height = placeholder_size(ctx)
-
-    image = oedepict.OEImage(min_width, min_height)
-    _draw_du_label(image)
-    image.DrawText(
-        oedepict.OE2DPoint(min_width / 2, min_height / 2),
-        "Apo DesignUnit",
-        oedepict.OEFont(
-            oedepict.OEFontFamily_Arial,
-            oedepict.OEFontStyle_Bold,
-            14,
-            oedepict.OEAlignment_Center,
-            oechem.OEDarkBlue
-        )
-    )
-    return image
-
-
-@pass_cnotebook_context
-def oemol_to_html(mol: oechem.OEMolBase, *, ctx: CNotebookContext) -> str:
-    """Convert an OpenEye molecule to HTML.
-
-    :param mol: Molecule to convert.
-    :param ctx: Render context.
-    :returns: HTML image tag.
-    """
-    # Valid molecules within heavy-atom limit use depictions (oversampled)
-    if mol.IsValid() and (ctx.max_heavy_atoms is None or oechem.OECount(mol, oechem.OEIsHeavy()) <= ctx.max_heavy_atoms):
-        return make_depiction(mol, ctx=ctx).to_html(ctx)
-
-    # Placeholders (empty, invalid, exceeds limit) are not oversampled
-    return oeimage_to_html(oemol_to_image(mol, ctx=ctx), ctx=ctx)
-
-
-@pass_cnotebook_context
-def oedu_to_html(du: oechem.OEDesignUnit, *, ctx: CNotebookContext) -> str:
-    """Convert an OEDesignUnit to HTML.
-
-    If the design unit has a ligand, renders the ligand with a small
-    "OEDesignUnit" label. If no ligand is present (apo structure),
-    renders a placeholder image with "Apo DesignUnit" text.
-
-    :param du: Design unit to render.
-    :param ctx: Render context.
-    :returns: HTML image tag.
-    """
-    dep = oedu_to_disp(du, ctx=ctx)
-    if dep is not None:
-        # Ligand case: reuse the depiction to avoid duplicate callback invocations
-        image = oedu_to_image(du, ctx=ctx, dep=dep)
-        return oeimage_to_html(image, ctx=ctx, logical_width=dep.display.GetWidth(), logical_height=dep.display.GetHeight())
-    else:
-        # Apo case: placeholder (not oversampled)
-        return oeimage_to_html(oedu_to_image(du, ctx=ctx, dep=dep), ctx=ctx)
-
-
-@pass_cnotebook_context
-def oeimage_to_html(image: oedepict.OEImage, *, ctx: CNotebookContext, logical_width: int | None = None, logical_height: int | None = None) -> str:
-    """
-    Convert an OEImage to HTML
-    :param ctx: Render context
-    :param image: Image to render
-    :param logical_width: Logical display width (pre-oversampling), defaults to image width
-    :param logical_height: Logical display height (pre-oversampling), defaults to image height
-    :return: HTML string
-    """
-    # Convert the image to an <img> tag
-    image_bytes = oedepict.OEWriteImageToString(ctx.image_format, image)
-
-    # Resolve display dimensions: prefer ctx when set, else intrinsic
-    # Check for attached logical size first
-    if logical_width is None and logical_height is None:
-        attached_size = getattr(image, "_cnotebook_logical_size", None)
-        if attached_size is not None:
-            logical_width, logical_height = attached_size
-
-    intrinsic_w, intrinsic_h = (logical_width or image.GetWidth()), (logical_height or image.GetHeight())
+    ctx = _resolve(ctx)
+    intrinsic_w = logical_width or image.logical_width
+    intrinsic_h = logical_height or image.logical_height
     if ctx.width > 0 and ctx.height > 0:
         display_width, display_height = ctx.width, ctx.height
     elif ctx.width > 0:
@@ -554,10 +320,7 @@ def oeimage_to_html(image: oedepict.OEImage, *, ctx: CNotebookContext, logical_w
     else:
         display_width, display_height = intrinsic_w, intrinsic_h
 
-    # Track original dimensions before clamping
     unclamped_width, unclamped_height = display_width, display_height
-
-    # Clamp to max dimensions
     if ctx.max_width is not None and display_width > ctx.max_width:
         display_height = display_height * (ctx.max_width / display_width) if display_width else display_height
         display_width = ctx.max_width
@@ -565,21 +328,212 @@ def oeimage_to_html(image: oedepict.OEImage, *, ctx: CNotebookContext, logical_w
         display_width = display_width * (ctx.max_height / display_height) if display_height else display_width
         display_height = ctx.max_height
 
-    # Emit explicit height if clamping changed dimensions or both logical dimensions were provided
     clamping_changed = (display_width != unclamped_width or display_height != unclamped_height)
     both_logical_dims = (logical_width is not None and logical_height is not None)
-    explicit_height = clamping_changed or both_logical_dims
-
     return create_img_tag(
         display_width,
         display_height,
-        image_mime_type=ctx.image_mime_type,
-        image_bytes=image_bytes,
+        image_mime_type=image.mime_type,
+        image_bytes=image.data,
         wrap_svg=not ctx.auto_scale,
-        explicit_height=explicit_height
+        explicit_height=clamping_changed or both_logical_dims
     )
 
 
+def molecule_to_html(mol: Any, *, ctx: CNotebookContext | None = None) -> str:
+    """HTML for a molecule of any installed engine; placeholders are not oversampled.
+
+    :raises TypeError: When *mol* is not a molecule.
+    """
+    ctx = _resolve(ctx)
+    engine = molecule_engine(mol)
+    if engine.is_valid(mol) and not _exceeds(engine, mol, ctx):
+        return make_depiction(mol, ctx=ctx).to_html(ctx)
+    return image_to_html(molecule_image(mol, ctx=ctx), ctx=ctx)
+
+
+def display_to_html(disp: Any, *, ctx: CNotebookContext | None = None) -> str:
+    """HTML for an existing native display, rendered as it is.
+
+    :raises TypeError: When *disp* is not a display.
+    """
+    ctx = _resolve(ctx)
+    found = engine_for(disp)
+    if found is None or found[1] is not ObjectKind.DISPLAY:
+        raise TypeError(f"expected a display, got {type(disp).__name__}")
+    image = found[0].render_display(disp, ctx)
+    return image_to_html(image, ctx=ctx, logical_width=image.logical_width, logical_height=image.logical_height)
+
+
+########################################################################################################################
+# 4.x OpenEye names
+########################################################################################################################
+
+def _openeye() -> Engine:
+    return get_engine("openeye")
+
+
+def _render_display_image(disp: Any, ctx: CNotebookContext) -> Any:
+    """Rasterise an ``OE2DMolDisplay`` to an ``OEImage``, PNG oversampled (4.x helper)."""
+    from cnotebook.engines.openeye.legacy import display_oeimage
+
+    return display_oeimage(disp, ctx)
+
+
+@pass_cnotebook_context
+def oedisp_to_html(disp: Any, *, ctx: CNotebookContext) -> str:
+    """Convert an OpenEye ``OE2DMolDisplay`` to HTML.
+
+    :param disp: OpenEye display.
+    :param ctx: Render context.
+    :returns: HTML image tag.
+    """
+    image = _openeye().render_display(disp, ctx)
+    return image_to_html(image, ctx=ctx, logical_width=image.logical_width, logical_height=image.logical_height)
+
+
+def render_empty_molecule(*, ctx: CNotebookContext) -> str:
+    """HTML for the OpenEye "Empty Molecule" placeholder.
+
+    :param ctx: Render context.
+    """
+    image = placeholder_image("empty", ctx=ctx, engine=_openeye())
+    return image_to_html(image, ctx=ctx, logical_width=image.logical_width, logical_height=image.logical_height)
+
+
+def render_invalid_molecule(*, ctx: CNotebookContext) -> str:
+    """HTML for the OpenEye "Invalid Molecule" placeholder.
+
+    :param ctx: Render context.
+    """
+    image = placeholder_image("invalid", ctx=ctx, engine=_openeye())
+    return image_to_html(image, ctx=ctx, logical_width=image.logical_width, logical_height=image.logical_height)
+
+
+def _create_exceeds_heavy_atoms_image(mol: Any, *, ctx: CNotebookContext) -> Any:
+    """The "Exceeds Max Heavy Atoms" placeholder as an ``OEImage`` (4.x helper).
+
+    :param mol: OpenEye molecule (its title is drawn when ``ctx.title`` is set).
+    :param ctx: Render context.
+    """
+    from cnotebook.engines.openeye.legacy import exceeds_oeimage
+
+    return exceeds_oeimage(mol, ctx=ctx)
+
+
+def render_exceeds_max_heavy_atoms(mol: Any, *, ctx: CNotebookContext) -> str:
+    """HTML for the "Exceeds Max Heavy Atoms" placeholder of an OpenEye molecule.
+
+    :param mol: Molecule (used to retrieve the title).
+    :param ctx: Render context.
+    """
+    image = _create_exceeds_heavy_atoms_image(mol, ctx=ctx)
+    return oeimage_to_html(image, ctx=ctx, logical_width=image.GetWidth(), logical_height=image.GetHeight())
+
+
+def oemol_to_disp(mol: Any, *, ctx: CNotebookContext, apply_callbacks: bool = True) -> Any:
+    """Build the display for a prepared copy of an OpenEye molecule; *mol* is not modified.
+
+    :param mol: Molecule.
+    :param ctx: Render context.
+    :param apply_callbacks: Whether to apply context callbacks (``False`` for sizing passes).
+    :returns: ``OE2DMolDisplay`` that keeps its molecule copy alive through ``_cnotebook_owner``.
+    """
+    return make_depiction(mol, ctx=ctx, apply_callbacks=apply_callbacks).display
+
+
+def oemol_to_image(mol: Any, *, ctx: CNotebookContext) -> Any:
+    """Convert an OpenEye molecule to an ``OEImage`` (placeholders included, not oversampled).
+
+    :param mol: Molecule.
+    :param ctx: Render context.
+    """
+    from cnotebook.engines.openeye.legacy import molecule_oeimage
+
+    return molecule_oeimage(mol, ctx=ctx)
+
+
+def _draw_du_label(image: Any, scale: float = 1.0) -> None:
+    """Draw the "OEDesignUnit" label on an ``OEImage`` (4.x helper)."""
+    from cnotebook.engines.openeye.design_units import _draw_label
+
+    _draw_label(image, scale=scale)
+
+
+def oedu_to_disp(du: Any, *, ctx: CNotebookContext, apply_callbacks: bool = True) -> Depiction | None:
+    """Depict the ligand of a design unit.
+
+    :returns: A :class:`Depiction` of the ligand, or ``None`` for an apo design unit or an
+        over-limit ligand.
+    """
+    from cnotebook.engines.openeye.design_units import ligand_depiction
+
+    return ligand_depiction(du, ctx=ctx, apply_callbacks=apply_callbacks)
+
+
+def oedu_to_image(du: Any, *, ctx: CNotebookContext, dep: Depiction | None = None) -> Any:
+    """Convert an ``OEDesignUnit`` to an ``OEImage``.
+
+    :param du: Design unit.
+    :param ctx: Render context.
+    :param dep: Pre-built ligand depiction to reuse (avoids running callbacks twice).
+    """
+    from cnotebook.engines.openeye.design_units import design_unit_oeimage
+
+    return design_unit_oeimage(du, ctx=ctx, dep=dep)
+
+
+@pass_cnotebook_context
+def oemol_to_html(mol: Any, *, ctx: CNotebookContext) -> str:
+    """Convert an OpenEye molecule to HTML.
+
+    :param mol: Molecule.
+    :param ctx: Render context.
+    """
+    return molecule_to_html(mol, ctx=ctx)
+
+
+@pass_cnotebook_context
+def oedu_to_html(du: Any, *, ctx: CNotebookContext) -> str:
+    """Convert an ``OEDesignUnit`` to HTML (ligand with label, or the apo placeholder).
+
+    :param du: Design unit.
+    :param ctx: Render context.
+    """
+    dep = oedu_to_disp(du, ctx=ctx)
+    if dep is not None:
+        # Ligand case: reuse the depiction to avoid duplicate callback invocations
+        image = oedu_to_image(du, ctx=ctx, dep=dep)
+        width, height = dep.engine.display_size(dep.display)
+        return oeimage_to_html(image, ctx=ctx, logical_width=width, logical_height=height)
+    # Apo case: placeholder (not oversampled)
+    return oeimage_to_html(oedu_to_image(du, ctx=ctx, dep=dep), ctx=ctx)
+
+
+@pass_cnotebook_context
+def oeimage_to_html(image: Any, *, ctx: CNotebookContext, logical_width: float | None = None,
+                    logical_height: float | None = None) -> str:
+    """Convert an ``OEImage`` to HTML.
+
+    :param image: Image to encode in ``ctx.image_format``.
+    :param ctx: Render context.
+    :param logical_width: Logical width (pre-oversampling); defaults to an attached
+        ``_cnotebook_logical_size``, then the image width.
+    :param logical_height: Logical height, resolved the same way.
+    """
+    if logical_width is None and logical_height is None:
+        attached_size = getattr(image, "_cnotebook_logical_size", None)
+        if attached_size is not None:
+            logical_width, logical_height = attached_size
+    from cnotebook.engines.openeye.legacy import rendered_from_oeimage
+
+    return image_to_html(rendered_from_oeimage(image, ctx), ctx=ctx,
+                         logical_width=logical_width, logical_height=logical_height)
+
+
+########################################################################################################################
+# Bytes and files
+########################################################################################################################
 
 def _check_format(fmt: str) -> None:
     if fmt not in IMAGE_FORMATS:
@@ -597,60 +551,38 @@ def _options_context(ctx: CNotebookContext | None, fmt: str, options: dict[str, 
     return resolved
 
 
-def render_molecule(
-    mol: oechem.OEMolBase, *, format: str = "png", ctx: CNotebookContext | None = None, **options: Any
-) -> bytes:
-    """Render a molecule to image bytes without touching the notebook display machinery.
+def render_molecule(mol: Any, *, format: str = "png", ctx: CNotebookContext | None = None, **options: Any) -> bytes:
+    """Render a molecule of any installed engine to image bytes.
 
     :param mol: Molecule (not modified).
     :param format: ``"png"`` or ``"svg"``.
     :param ctx: Base render context; the global context when ``None``.
     :param options: Context attributes applied on a copy of the base context.
-    :returns: Encoded image bytes.
     :raises ValueError: If *format* is not supported.
-    :raises TypeError: If an option name is not a context attribute.
+    :raises TypeError: If an option name is not a context attribute, or *mol* is not a molecule.
     """
     _check_format(format)
-    resolved = _options_context(ctx, format, options)
-    if mol.IsValid() and (
-        resolved.max_heavy_atoms is None
-        or oechem.OECount(mol, oechem.OEIsHeavy()) <= resolved.max_heavy_atoms
-    ):
-        image = make_depiction(mol, ctx=resolved).render_image(resolved)
-    else:
-        image = oemol_to_image(mol, ctx=resolved)
-    return bytes(oedepict.OEWriteImageToString(format, image))
+    return molecule_image(mol, ctx=_options_context(ctx, format, options)).data
 
 
-def render_display(
-    disp: oedepict.OE2DMolDisplay, *, format: str = "png", ctx: CNotebookContext | None = None
-) -> bytes:
-    """Render an existing display object to image bytes.
+def render_display(disp: Any, *, format: str = "png", ctx: CNotebookContext | None = None) -> bytes:
+    """Render an existing native display to image bytes.
 
-    :param disp: Display to render.
-    :param format: ``"png"`` or ``"svg"``.
-    :param ctx: Render context used for oversampling; the global context when ``None``.
-    :returns: Encoded image bytes.
+    :raises TypeError: When *disp* is not a display.
     """
     _check_format(format)
     resolved = _options_context(ctx, format, {})
-    return bytes(oedepict.OEWriteImageToString(format, _render_display_image(disp, resolved)))
+    found = engine_for(disp)
+    if found is None or found[1] is not ObjectKind.DISPLAY:
+        raise TypeError(f"expected a display, got {type(disp).__name__}")
+    return found[0].render_display(disp, resolved).data
 
 
-def render_design_unit(
-    du: oechem.OEDesignUnit, *, format: str = "png", ctx: CNotebookContext | None = None, **options: Any
-) -> bytes:
-    """Render a design unit's ligand (or the apo placeholder) to image bytes.
-
-    :param du: Design unit.
-    :param format: ``"png"`` or ``"svg"``.
-    :param ctx: Base render context.
-    :param options: Context attributes applied on a copy.
-    :returns: Encoded image bytes.
-    """
+def render_design_unit(du: Any, *, format: str = "png", ctx: CNotebookContext | None = None,
+                       **options: Any) -> bytes:
+    """Render a design unit's ligand (or the apo placeholder) to image bytes (OpenEye only)."""
     _check_format(format)
-    resolved = _options_context(ctx, format, options)
-    return bytes(oedepict.OEWriteImageToString(format, oedu_to_image(du, ctx=resolved)))
+    return design_unit_image(du, ctx=_options_context(ctx, format, options)).data
 
 
 def save_image(
@@ -659,11 +591,12 @@ def save_image(
 ) -> Path:
     """Write a molecule, display or design unit image to *path*.
 
-    :param obj: ``OEMolBase``, ``OE2DMolDisplay`` or ``OEDesignUnit``.
+    :param obj: Molecule, native display or ``OEDesignUnit``.
     :param path: Destination; the suffix selects the format when *format* is ``None``.
     :param format: Explicit image format.
     :param ctx: Base render context.
-    :param options: Context attributes applied on a copy for molecules and design units; a prepared ``OE2DMolDisplay`` carries its own settings and ignores them.
+    :param options: Context attributes applied on a copy for molecules and design units; a
+        display carries its own settings and ignores them.
     :returns: The written path.
     :raises ValueError: If the format cannot be determined or is unsupported.
     :raises TypeError: If *obj* is not a renderable type.
@@ -674,15 +607,16 @@ def save_image(
     # Only use suffix when format is None (not when it's an empty string)
     fmt = target.suffix.lstrip(".").lower() if format is None else format
     _check_format(fmt)
-    if isinstance(obj, oedepict.OE2DMolDisplay):
+    found = engine_for(obj)
+    kind = found[1] if found is not None else None
+    if kind is ObjectKind.DISPLAY:
         data = render_display(obj, format=fmt, ctx=ctx)
-    elif isinstance(obj, oechem.OEDesignUnit):
+    elif kind is ObjectKind.DESIGN_UNIT:
         data = render_design_unit(obj, format=fmt, ctx=ctx, **options)
-    elif isinstance(obj, oechem.OEMolBase):
+    elif kind in (ObjectKind.MOLECULE, ObjectKind.QUERY):
         data = render_molecule(obj, format=fmt, ctx=ctx, **options)
     else:
         raise TypeError(f"Cannot render object of type {type(obj).__name__}")
-
     # Write to temp file in same directory, then atomically replace
     target_dir = target.parent
     temp_fd, temp_path = tempfile.mkstemp(dir=target_dir, suffix=".tmp")

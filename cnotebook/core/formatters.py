@@ -112,7 +112,8 @@ def molecule_cell_image(value: Any, ctx: CNotebookContext) -> oedepict.OEImage |
     depiction = make_depiction(value, ctx=ctx, apply_callbacks=False)
     for callback in ctx.callbacks:
         callback(depiction.display)
-    return _tag(depiction.render_image(ctx), depiction.display.GetWidth(), depiction.display.GetHeight())
+    return _tag(_render_display_image(depiction.display, ctx), depiction.display.GetWidth(),
+                depiction.display.GetHeight())
 
 
 def display_cell_image(value: Any, ctx: CNotebookContext) -> oedepict.OEImage | None:
