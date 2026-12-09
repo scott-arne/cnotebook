@@ -156,9 +156,13 @@ OVERLAP_GRADIENT_STOPS: tuple[Color, Color, Color] = (
 class ColorGradient:
     """Piecewise-linear colour gradient with OpenEye's interpolation rule.
 
-    ``oechem.OELinearColorGradient`` truncates ``a * (1 - t) + b * t`` per channel and,
-    when two stops share a position, takes the first segment that contains the value.
-    Fingerprint-overlap colours must match it exactly so OpenEye output stays byte-identical.
+    ``oechem.OELinearColorGradient`` interpolates every channel (alpha included) from the
+    smaller endpoint value ``lo`` to the larger ``hi``, in double precision, and truncates:
+    ``int(lo + (hi - lo) * u)`` where ``u = t`` for a rising channel and ``u = 1 - t`` for a
+    falling one, with ``t = (value - x0) / (x1 - x0)``. When two stops share a position it
+    takes the first segment that contains the value. The rule was found by probing OpenEye
+    and reproduces it on every sampled channel; fingerprint-overlap colours must match it
+    so OpenEye output stays byte-identical.
     """
 
     stops: tuple[tuple[float, Color], ...]
@@ -175,9 +179,13 @@ class ColorGradient:
         for (x0, c0), (x1, c1) in itertools.pairwise(stops):
             if x0 <= value <= x1 and x1 > x0:
                 t = (value - x0) / (x1 - x0)
-                r, g, b = (int(p * (1 - t) + q * t) for p, q in zip(astuple(c0)[:3], astuple(c1)[:3]))
-                # Truncating alpha turns float error into 254 for opaque stops; OpenEye keeps 255.
-                return Color(r, g, b, round(c0.a * (1 - t) + c1.a * t))
+                # Anchoring on the smaller endpoint (rather than on the first stop) is what
+                # reproduces OpenEye's float rounding for falling channels.
+                channels = (
+                    int(p + (q - p) * t) if q >= p else int(q + (p - q) * (1 - t))
+                    for p, q in zip(astuple(c0), astuple(c1))
+                )
+                return Color(*channels)
         return stops[-1][1]
 
 

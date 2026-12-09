@@ -1,6 +1,7 @@
 """Neutral value types shared by both engines (spec A2)."""
 
 import importlib.util
+import random
 import warnings
 from types import MappingProxyType
 
@@ -230,6 +231,42 @@ class TestOpenEyeAgreement:
             ours = overlap_gradient(max_value)
             for value in range(max_value + 1):
                 assert ours.color_at(value) == Color.parse(native.GetColorAt(value)), (max_value, value)
+
+    @staticmethod
+    def _native_gradient(stops):
+        from openeye import oechem
+
+        native = oechem.OELinearColorGradient(oechem.OEColorStop(stops[0][0], oechem.OEColor(*stops[0][1])))
+        for position, rgba in stops[1:]:
+            native.AddStop(oechem.OEColorStop(position, oechem.OEColor(*rgba)))
+        return native
+
+    @pytest.mark.parametrize(
+        ("alpha0", "alpha1", "position", "expected"),
+        [(1, 2, 0.5, 1), (0, 255, 0.5, 127), (255, 255, 0.3, 255)],
+    )
+    def test_alpha_truncates_like_openeye(self, alpha0, alpha1, position, expected):
+        stops = [(0.0, (10, 20, 30, alpha0)), (1.0, (10, 20, 30, alpha1))]
+        native = self._native_gradient(stops)
+        ours = ColorGradient(tuple((x, Color(*rgba)) for x, rgba in stops))
+        assert Color.parse(native.GetColorAt(position)).a == expected
+        assert ours.color_at(position).a == expected
+
+    def test_random_gradients_match_openeye(self):
+        """Non-opaque stops, interior positions, and positions on stops agree on every channel."""
+        rng = random.Random(1)
+        for _ in range(60):
+            positions = sorted(rng.sample(range(40), rng.randint(2, 4)))
+            stops = [
+                (float(x), (rng.randint(0, 255), rng.randint(0, 255), rng.randint(0, 255),
+                            rng.choice([255, rng.randint(0, 255)])))
+                for x in positions
+            ]
+            native = self._native_gradient(stops)
+            ours = ColorGradient(tuple((x, Color(*rgba)) for x, rgba in stops))
+            for i in range(400):
+                value = i / 10
+                assert ours.color_at(value) == Color.parse(native.GetColorAt(value)), (stops, value)
 
     def test_enum_ints_match_openeye(self):
         from openeye import oedepict
