@@ -48,12 +48,12 @@ def _over_limit(lig: Any, ctx: CNotebookContext) -> bool:
 
 def ligand_depiction(du: Any, *, ctx: CNotebookContext, apply_callbacks: bool = True) -> Depiction | None:
     """The 4.x ``oedu_to_disp``: a depiction of the ligand, or ``None`` for apo or over-limit."""
-    from cnotebook.core.render import make_depiction
+    from cnotebook.core.render import _depiction_on, _openeye
 
     lig = _ligand(du)
     if lig.NumAtoms() == 0 or _over_limit(lig, ctx):
         return None
-    return make_depiction(lig, ctx=ctx, apply_callbacks=apply_callbacks)
+    return _depiction_on(_openeye(), lig, ctx, (), apply_callbacks)
 
 
 def design_unit_oeimage(du: Any, *, ctx: CNotebookContext, dep: Depiction | None = None) -> Any:

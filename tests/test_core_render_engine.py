@@ -3,6 +3,7 @@
 import ast
 import re
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -22,6 +23,7 @@ from cnotebook.core.render import (
     oedisp_to_html,
     oedu_to_image,
     oeimage_to_html,
+    oemol_to_disp,
     oemol_to_html,
     oemol_to_image,
     placeholder_image,
@@ -33,6 +35,7 @@ from cnotebook.core.render import (
 )
 from cnotebook.core.types import Color, Highlight, HighlightStyle, Match, RenderedImage
 from cnotebook.engines import get_engine
+from cnotebook.engines.openeye import OpenEyeEngine
 
 ROOT = Path(__file__).resolve().parent.parent
 DESIGN_UNIT = ROOT / "examples" / "assets" / "spruce_9Q03_ABC__DU__A1CM7_C-502.oedu"
@@ -271,6 +274,49 @@ class TestLegacyNames:
         image = placeholder_image("empty", ctx=ctx)
         assert _strip_date(render_empty_molecule(ctx=ctx)) == _strip_date(
             image_to_html(image, ctx=ctx, logical_width=200, logical_height=150))
+
+
+class TestLegacyDuckTyping:
+    """The 4.x oe* names hand duck-typed OpenEye objects to the OpenEye engine, not engine_for."""
+
+    @pytest.fixture
+    def boundary(self):
+        """Patch the OpenEye drawing boundary and make engine dispatch raise."""
+        display = MagicMock(spec=oedepict.OE2DMolDisplay)
+        display.GetWidth.return_value = 100
+        display.GetHeight.return_value = 80
+        image = RenderedImage(b"img", "image/png", 100, 80)
+        with patch.object(OpenEyeEngine, "prepare_2d", autospec=True) as prepare, \
+                patch.object(OpenEyeEngine, "make_display", autospec=True, return_value=display), \
+                patch.object(OpenEyeEngine, "render_display", autospec=True, return_value=image), \
+                patch("cnotebook.engines.engine_for", side_effect=AssertionError("engine_for used")), \
+                patch("cnotebook.core.render.engine_for", side_effect=AssertionError("engine_for used")), \
+                patch("cnotebook.core.render.molecule_engine", side_effect=AssertionError("molecule_engine used")):
+            prepare.side_effect = lambda self, mol, *args: mol
+            yield prepare, display
+
+    def test_oemol_to_disp(self, boundary):
+        prepare, display = boundary
+        mol = MagicMock(spec=oechem.OEMolBase)
+        assert oemol_to_disp(mol, ctx=CNotebookContext()) is display
+        assert prepare.call_args[0][1] is mol
+
+    def test_oemol_to_html(self, boundary):
+        prepare, _ = boundary
+        mol = MagicMock(spec=oechem.OEMolBase)
+        mol.IsValid.return_value = True
+        html = oemol_to_html(mol, ctx=CNotebookContext(max_heavy_atoms=None))
+        assert html.startswith("<img")
+        assert prepare.call_args[0][1] is mol
+
+    def test_oemol_to_image(self, boundary):
+        prepare, display = boundary
+        mol = MagicMock(spec=oechem.OEMolBase)
+        mol.IsValid.return_value = True
+        with patch("cnotebook.engines.openeye.legacy.render_oeimage", return_value="image") as draw:
+            assert oemol_to_image(mol, ctx=CNotebookContext(max_heavy_atoms=None)) == "image"
+        assert prepare.call_args[0][1] is mol
+        assert draw.call_args[0][0] is display
 
 
 class TestDesignUnits:

@@ -505,10 +505,12 @@ class TestOemolToImage:
 class TestOemolToHtml:
     """Test the oemol_to_html function"""
 
-    @patch('cnotebook.core.render.make_depiction')
+    @patch('cnotebook.core.render._depiction_on')
     def test_oemol_to_html_delegates(self, mock_make_depiction):
-        """Test that oemol_to_html delegates to make_depiction for valid molecules"""
+        """Test that oemol_to_html builds the depiction on the OpenEye engine for valid molecules"""
         # Use a real molecule to avoid issues with OECount
+        from cnotebook.engines import get_engine
+
         mol = oechem.OEGraphMol()
         oechem.OESmilesToMol(mol, "CCO")
 
@@ -521,7 +523,7 @@ class TestOemolToHtml:
 
         result = oemol_to_html(mol, ctx=ctx)
 
-        mock_make_depiction.assert_called_once_with(mol, ctx=ctx)
+        mock_make_depiction.assert_called_once_with(get_engine('openeye'), mol, ctx, (), True)
         mock_depiction.to_html.assert_called_once_with(ctx)
         assert result == '<img>'
 

@@ -140,7 +140,12 @@ def make_depiction(mol: Any, *, ctx: CNotebookContext, rules: Sequence[DisplayRu
     :returns: The depiction; its display is built on first use.
     :raises TypeError: When *mol* is not a molecule.
     """
-    engine = molecule_engine(mol)
+    return _depiction_on(molecule_engine(mol), mol, ctx, rules, apply_callbacks)
+
+
+def _depiction_on(engine: Engine, mol: Any, ctx: CNotebookContext, rules: Sequence[DisplayRule],
+                  apply_callbacks: bool) -> Depiction:
+    """:func:`make_depiction` on a given engine; the 4.x ``oe*`` names pass the OpenEye engine."""
     return Depiction(engine, engine.prepare_2d(mol), ctx, tuple(rules), apply_callbacks)
 
 
@@ -209,12 +214,16 @@ def molecule_image(mol: Any, *, ctx: CNotebookContext) -> RenderedImage:
 
     :raises TypeError: When *mol* is not a molecule.
     """
-    engine = molecule_engine(mol)
+    return _molecule_image_on(molecule_engine(mol), mol, ctx)
+
+
+def _molecule_image_on(engine: Engine, mol: Any, ctx: CNotebookContext) -> RenderedImage:
+    """:func:`molecule_image` on a given engine."""
     if not engine.is_valid(mol):
         return placeholder_image("empty" if engine.num_atoms(mol) == 0 else "invalid", ctx=ctx, engine=engine)
     if _exceeds(engine, mol, ctx):
         return placeholder_image("exceeds", ctx=ctx, engine=engine, title=engine.title(mol))
-    return make_depiction(mol, ctx=ctx).render(ctx)
+    return _depiction_on(engine, mol, ctx, (), True).render(ctx)
 
 
 def design_unit_image(du: Any, *, ctx: CNotebookContext) -> RenderedImage:
@@ -345,11 +354,14 @@ def molecule_to_html(mol: Any, *, ctx: CNotebookContext | None = None) -> str:
 
     :raises TypeError: When *mol* is not a molecule.
     """
-    ctx = _resolve(ctx)
-    engine = molecule_engine(mol)
+    return _molecule_html_on(molecule_engine(mol), mol, _resolve(ctx))
+
+
+def _molecule_html_on(engine: Engine, mol: Any, ctx: CNotebookContext) -> str:
+    """:func:`molecule_to_html` on a given engine."""
     if engine.is_valid(mol) and not _exceeds(engine, mol, ctx):
-        return make_depiction(mol, ctx=ctx).to_html(ctx)
-    return image_to_html(molecule_image(mol, ctx=ctx), ctx=ctx)
+        return _depiction_on(engine, mol, ctx, (), True).to_html(ctx)
+    return image_to_html(_molecule_image_on(engine, mol, ctx), ctx=ctx)
 
 
 def display_to_html(disp: Any, *, ctx: CNotebookContext | None = None) -> str:
@@ -439,7 +451,7 @@ def oemol_to_disp(mol: Any, *, ctx: CNotebookContext, apply_callbacks: bool = Tr
     :param apply_callbacks: Whether to apply context callbacks (``False`` for sizing passes).
     :returns: ``OE2DMolDisplay`` that keeps its molecule copy alive through ``_cnotebook_owner``.
     """
-    return make_depiction(mol, ctx=ctx, apply_callbacks=apply_callbacks).display
+    return _depiction_on(_openeye(), mol, ctx, (), apply_callbacks).display
 
 
 def oemol_to_image(mol: Any, *, ctx: CNotebookContext) -> Any:
@@ -490,7 +502,7 @@ def oemol_to_html(mol: Any, *, ctx: CNotebookContext) -> str:
     :param mol: Molecule.
     :param ctx: Render context.
     """
-    return molecule_to_html(mol, ctx=ctx)
+    return _molecule_html_on(_openeye(), mol, ctx)
 
 
 @pass_cnotebook_context
