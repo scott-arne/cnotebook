@@ -1,8 +1,13 @@
 import os
+import re
+import struct
 
 import pytest
-from openeye import oechem
 
+oechem = pytest.importorskip("openeye.oechem")
+from openeye import oedepict
+
+from cnotebook.core import formatters
 from cnotebook.core.context import CNotebookContext
 from cnotebook.core.formatters import (
     design_unit_cell_html,
@@ -13,8 +18,19 @@ from cnotebook.core.formatters import (
     molecule_cell_image,
 )
 from cnotebook.core.render import make_depiction, placeholder_size
+from cnotebook.core.types import RenderedImage
+from cnotebook.engines import get_engine
 
 _DU_PATH = os.path.join("examples", "assets", "spruce_9Q03_ABC__DU__A1CM7_C-502.oedu")
+
+
+def _strip_date(text: str) -> str:
+    """Drop OpenEye's creation-date comment so two renders can be compared."""
+    return re.sub(r"<!-- Creation Date.*?-->", "", text)
+
+
+def _png_size(data: bytes) -> tuple[int, int]:
+    return struct.unpack(">II", data[16:24])
 
 
 def _mol(smiles="c1ccccc1O"):
@@ -80,8 +96,8 @@ def test_display_cell_html_copies_display_and_applies_callbacks():
 def test_molecule_cell_image_logical_size():
     ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
     image = molecule_cell_image(_mol(), ctx)
-    width, height = image._cnotebook_logical_size
-    assert image.GetWidth() == 2 * width and image.GetHeight() == 2 * height
+    width, height = image.logical_width, image.logical_height
+    assert _png_size(image.data) == (2 * width, 2 * height)
     assert molecule_cell_image(None, ctx) is None
 
 
@@ -93,13 +109,13 @@ def test_molecule_cell_image_placeholders_have_logical_size():
     invalid = _invalid_mol()
     if not invalid.IsValid() and invalid.NumAtoms() > 0:
         image = molecule_cell_image(invalid, ctx)
-        assert image._cnotebook_logical_size == expected_size
+        assert (image.logical_width, image.logical_height) == expected_size
     
     # Over-limit molecule
     big = _mol("C" * 120)
     ctx.max_heavy_atoms = 10
     image = molecule_cell_image(big, ctx)
-    assert image._cnotebook_logical_size == expected_size
+    assert (image.logical_width, image.logical_height) == expected_size
 
 
 def test_display_cell_image_returns_image_and_applies_callbacks():
@@ -109,8 +125,7 @@ def test_display_cell_image_returns_image_and_applies_callbacks():
     touched = []
     ctx.add_callback(lambda disp: touched.append(disp))
     image = display_cell_image(original, ctx)
-    assert image.GetWidth() > 0
-    assert hasattr(image, "_cnotebook_logical_size")
+    assert image.logical_width > 0
     assert len(touched) == 1
     assert touched[0] is not original  # Callback received the copy
 
@@ -119,8 +134,8 @@ def test_display_cell_image_hidpi():
     ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
     dep = make_depiction(_mol(), ctx=ctx)
     image = display_cell_image(dep.display, ctx)
-    width, height = image._cnotebook_logical_size
-    assert image.GetWidth() == 2 * width and image.GetHeight() == 2 * height
+    width, height = image.logical_width, image.logical_height
+    assert _png_size(image.data) == (2 * width, 2 * height)
 
 
 @pytest.mark.skipif(not os.path.exists(_DU_PATH), reason="design unit asset missing")
@@ -139,8 +154,8 @@ def test_design_unit_cell_image_hidpi():
     assert oechem.OEReadDesignUnit(_DU_PATH, du)
     ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
     image = design_unit_cell_image(du, ctx)
-    width, height = image._cnotebook_logical_size
-    assert image.GetWidth() == 2 * width and image.GetHeight() == 2 * height
+    width, height = image.logical_width, image.logical_height
+    assert _png_size(image.data) == (2 * width, 2 * height)
 
 
 def test_design_unit_cell_image_apo():
@@ -148,7 +163,62 @@ def test_design_unit_cell_image_apo():
     du = oechem.OEDesignUnit()
     ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
     image = design_unit_cell_image(du, ctx)
-    assert hasattr(image, "_cnotebook_logical_size")
     # Apo placeholder is not oversampled
-    width, height = image._cnotebook_logical_size
-    assert image.GetWidth() == width and image.GetHeight() == height
+    assert _png_size(image.data) == (image.logical_width, image.logical_height)
+
+
+class TestCellImages:
+    """The marimo cell images are neutral RenderedImage objects with 4.x sizing."""
+
+    def test_molecule_cell_image_has_the_display_logical_size(self):
+        """A valid molecule renders oversampled with its display as the logical size."""
+        ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
+        image = formatters.molecule_cell_image(_mol("c1ccccc1O"), ctx)
+        assert isinstance(image, RenderedImage) and image.mime_type == "image/png"
+        display = make_depiction(_mol("c1ccccc1O"), ctx=ctx).display
+        assert (image.logical_width, image.logical_height) == get_engine("openeye").display_size(display)
+        assert _png_size(image.data)[0] == int(image.logical_width * 2)
+
+    def test_placeholder_cell_image_is_not_oversampled(self):
+        """An empty molecule gives the placeholder at its own pixel size."""
+        ctx = CNotebookContext(min_width=180, min_height=120)
+        image = formatters.molecule_cell_image(oechem.OEGraphMol(), ctx)
+        assert (image.logical_width, image.logical_height) == (180, 120)
+
+    def test_non_molecules_have_no_image(self):
+        """Strings and None are not depicted."""
+        ctx = CNotebookContext()
+        assert formatters.molecule_cell_image("CCO", ctx) is None
+        assert formatters.display_cell_image(None, ctx) is None
+
+
+class TestCallbackEngines:
+    """Display cells run only the callbacks registered for the display's engine."""
+
+    def test_display_cell_runs_matching_callbacks_once(self):
+        """Unrestricted and OpenEye callbacks run; RDKit-only ones do not."""
+        ctx = CNotebookContext(image_format="svg")
+        seen = []
+        ctx.add_callback(lambda display: seen.append("any"))
+        ctx.add_callback(lambda display: seen.append("rdkit"), engine="rdkit")
+        ctx.add_callback(lambda display: seen.append("openeye"), engine="openeye")
+        display = make_depiction(_mol("CCO"), ctx=ctx, apply_callbacks=False).display
+        formatters.display_cell_html(display, ctx)
+        assert seen == ["any", "openeye"]
+
+    def test_display_cell_leaves_the_stored_display_alone(self):
+        """Callbacks run on a copy, so rendering twice does not stack highlights."""
+        ctx = CNotebookContext(image_format="svg")
+        ctx.add_callback(lambda display: None)
+        display = make_depiction(_mol("CCO"), ctx=ctx, apply_callbacks=False).display
+        assert _strip_date(formatters.display_cell_html(display, ctx)) == _strip_date(
+            formatters.display_cell_html(display, ctx)
+        )
+
+    def test_invalid_display_is_escaped_text(self):
+        """An invalid display falls back to its escaped text."""
+        # OE2DMolDisplay() takes no empty constructor; a display of an empty molecule is invalid
+        invalid = oedepict.OE2DMolDisplay(oechem.OEGraphMol())
+        assert not invalid.IsValid()
+        html = formatters.display_cell_html(invalid, CNotebookContext())
+        assert "<img" not in html and "<svg" not in html

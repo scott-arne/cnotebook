@@ -23,6 +23,7 @@ from cnotebook.core import formatters as _fmt
 from cnotebook.core.context import CNotebookContext, cnotebook_context
 from cnotebook.core.errors import _report
 from cnotebook.core.render import (
+    image_to_html,
     make_depiction,
     oedisp_to_html,
     oedu_to_disp,
@@ -31,6 +32,7 @@ from cnotebook.core.render import (
     oemol_to_html,
 )
 from cnotebook.core.table import ColumnKind, FrameAdapter
+from cnotebook.core.types import RenderedImage
 from cnotebook.core.versions import at_least as _at_least
 
 log = logging.getLogger("cnotebook")
@@ -93,7 +95,7 @@ class _CtxBoundImage:
 
     __slots__ = ("_ctx", "_image")
 
-    def __init__(self, image: oedepict.OEImage, ctx: CNotebookContext):
+    def __init__(self, image: RenderedImage | oedepict.OEImage, ctx: CNotebookContext):
         self._image = image
         self._ctx = ctx
 
@@ -105,6 +107,11 @@ class _CtxBoundImage:
         """
         # The raster may be oversampled for HiDPI, so the CSS size has to come from the
         # logical size the formatter attached rather than from the pixel dimensions.
+        if isinstance(self._image, RenderedImage):
+            image = self._image
+            return "text/html", image_to_html(
+                image, ctx=self._ctx, logical_width=image.logical_width, logical_height=image.logical_height
+            )
         logical = getattr(self._image, "_cnotebook_logical_size", None)
         if logical:
             return "text/html", oeimage_to_html(

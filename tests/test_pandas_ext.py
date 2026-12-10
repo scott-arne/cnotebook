@@ -14,6 +14,7 @@ from cnotebook.context import CNotebookContext
 from cnotebook.core.columnops import AlignmentReport
 from cnotebook.core.errors import CNotebookWarning
 from cnotebook.core.types import Color
+from cnotebook.engines import get_engine
 from cnotebook.engines.openeye.glyphs import BondColorGlyph
 from cnotebook.pandas_ext import (
     SMARTS_DELIMITER_RE,
@@ -88,14 +89,13 @@ class TestRenderDataframe:
             "query": pd.Series([query], dtype=oepd.QueryDtype()),
         })
 
-        with patch("cnotebook.core.formatters.make_depiction") as mock_depict:
-            mock_depict.return_value.to_html.return_value = "<img>query</img>"
+        with patch("cnotebook.core.formatters.molecule_to_html", return_value="<img>query</img>") as mock_html:
             result = render_dataframe(df)
 
         assert "<img>query</img>" in result
-        mock_depict.assert_called_once()
-        assert isinstance(mock_depict.call_args.args[0], oechem.OEQMol)
-    
+        mock_html.assert_called_once()
+        assert isinstance(mock_html.call_args.args[0], oechem.OEQMol)
+
     def test_render_dataframe_custom_formatters(self):
         """Test rendering with custom formatters"""
         df = pd.DataFrame({
@@ -147,55 +147,39 @@ class TestCreateMolFormatter:
     def test_create_mol_formatter_valid_molecule(self):
         """Test formatter with valid molecule"""
         ctx = CNotebookContext()
+        mol = oechem.OEGraphMol()
+        assert oechem.OESmilesToMol(mol, "c1ccccc1")
 
-        mock_mol = MagicMock(spec=oechem.OEMolBase)
-        mock_mol.IsValid.return_value = True
-
-        with patch('cnotebook.core.formatters.oechem.OECount', return_value=10), \
-             patch('cnotebook.core.formatters.make_depiction') as mock_depict:
-            mock_depict.return_value.to_html.return_value = '<img>valid_mol</img>'
+        with patch('cnotebook.core.formatters.molecule_to_html') as mock_html:
+            mock_html.return_value = '<img>valid_mol</img>'
 
             formatter = create_mol_formatter(ctx=ctx)
-            result = formatter(mock_mol)
+            result = formatter(mol)
 
             assert result == '<img>valid_mol</img>'
-            mock_depict.assert_called_once_with(mock_mol, ctx=ctx, apply_callbacks=False)
-            mock_depict.return_value.to_html.assert_called_once_with(ctx)
-    
+            mock_html.assert_called_once_with(mol, ctx=ctx)
+
     def test_create_mol_formatter_empty_molecule(self):
         """Test formatter with empty molecule"""
-        ctx = CNotebookContext()
-        
-        mock_mol = MagicMock(spec=oechem.OEMolBase)
-        mock_mol.IsValid.return_value = False
-        mock_mol.NumAtoms.return_value = 0
-        
-        with patch('cnotebook.core.formatters.render_empty_molecule') as mock_render_empty:
-            mock_render_empty.return_value = '<img>empty</img>'
-            
-            formatter = create_mol_formatter(ctx=ctx)
-            result = formatter(mock_mol)
-            
-            assert result == '<img>empty</img>'
-            mock_render_empty.assert_called_once_with(ctx=ctx)
-    
+        ctx = CNotebookContext(image_format="svg")
+
+        formatter = create_mol_formatter(ctx=ctx)
+        result = formatter(oechem.OEGraphMol())
+
+        assert "Empty Molecule" in result
+
     def test_create_mol_formatter_invalid_molecule(self):
         """Test formatter with invalid molecule"""
-        ctx = CNotebookContext()
-        
-        mock_mol = MagicMock(spec=oechem.OEMolBase)
-        mock_mol.IsValid.return_value = False
-        mock_mol.NumAtoms.return_value = 5
-        
-        with patch('cnotebook.core.formatters.render_invalid_molecule') as mock_render_invalid:
-            mock_render_invalid.return_value = '<img>invalid</img>'
-            
-            formatter = create_mol_formatter(ctx=ctx)
-            result = formatter(mock_mol)
-            
-            assert result == '<img>invalid</img>'
-            mock_render_invalid.assert_called_once_with(ctx=ctx)
-    
+        ctx = CNotebookContext(image_format="svg")
+        mol = oechem.OEGraphMol()
+        assert oechem.OESmilesToMol(mol, "CCO")
+
+        # OpenEye offers no way to build an invalid molecule that still has atoms
+        with patch.object(get_engine("openeye"), "is_valid", return_value=False):
+            result = create_mol_formatter(ctx=ctx)(mol)
+
+        assert "Invalid Molecule" in result
+
     def test_create_mol_formatter_non_molecule(self):
         """Test formatter with non-molecule object"""
         ctx = CNotebookContext()
@@ -245,6 +229,7 @@ class TestCreateDispFormatter:
         """Test formatter with callbacks using real OpenEye objects"""
         ctx = CNotebookContext()
         mock_callback = MagicMock()
+        mock_callback.cnotebook_engine = None  # a MagicMock would invent a truthy engine affinity
         callbacks = [mock_callback]
 
         # Create a real molecule and display

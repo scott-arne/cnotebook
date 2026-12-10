@@ -18,6 +18,7 @@ import cnotebook.marimo_ext
 import cnotebook.marimo_ext as me
 import cnotebook.polars_ext as pe
 from cnotebook.core.errors import CNotebookWarning
+from cnotebook.core.types import RenderedImage
 from cnotebook.marimo_ext import _display_mol
 
 try:
@@ -426,7 +427,7 @@ class TestCreateMoleculeFormatter:
         assert len(callback_called) == 1
         assert isinstance(callback_called[0], oedepict.OE2DMolDisplay)
         assert isinstance(result, _CtxBoundImage)
-        assert isinstance(result._image, oedepict.OEImage)
+        assert isinstance(result._image, RenderedImage)
 
     def test_valid_molecule_without_callbacks(self):
         """Test that a valid molecule without callbacks still renders an image"""
@@ -442,7 +443,7 @@ class TestCreateMoleculeFormatter:
         result = formatter(mol)
 
         assert isinstance(result, _CtxBoundImage)
-        assert isinstance(result._image, oedepict.OEImage)
+        assert isinstance(result._image, RenderedImage)
 
 
 class TestCreateDisplayFormatter:
@@ -494,6 +495,7 @@ class TestCreateDisplayFormatter:
         from cnotebook.marimo_ext import _create_display_formatter, _CtxBoundImage
 
         callback = MagicMock()
+        callback.cnotebook_engine = None  # a MagicMock would invent a truthy engine affinity
         ctx = CNotebookContext(callbacks=[callback])
         formatter = _create_display_formatter(ctx)
 
@@ -509,7 +511,7 @@ class TestCreateDisplayFormatter:
         callback.assert_called_once()
         # Result should be a _CtxBoundImage wrapping an OEImage
         assert isinstance(result, _CtxBoundImage)
-        assert isinstance(result._image, oedepict.OEImage)
+        assert isinstance(result._image, RenderedImage)
 
 
 class TestCreateDuFormatter:
@@ -546,7 +548,7 @@ class TestCreateDuFormatter:
 
         result = formatter(du)
         assert isinstance(result, _CtxBoundImage)
-        assert isinstance(result._image, oedepict.OEImage)
+        assert isinstance(result._image, RenderedImage)
 
 
 class TestCtxBoundImage:
@@ -618,7 +620,7 @@ class TestCtxBoundImage:
         result = formatter(disp)
 
         assert isinstance(result, _CtxBoundImage)
-        assert isinstance(result._image, oedepict.OEImage)
+        assert isinstance(result._image, RenderedImage)
         assert result._ctx is col_ctx
 
     def test_du_formatter_returns_ctx_bound_image(self):
@@ -972,7 +974,7 @@ def test_ctx_bound_image_uses_logical_size():
     import re
 
     css = int(re.search(r"width:(\d+)px", html).group(1))
-    assert css == image._cnotebook_logical_size[0]
+    assert css == image.logical_width
 
 
 def _fake_marimo(*, version="0.12.9", running=None):

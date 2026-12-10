@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from openeye import oechem, oedepict
 
-from cnotebook.core.types import ObjectKind
+from cnotebook.core.types import Match, ObjectKind
 
 
 class MoleculeMixin:
@@ -91,6 +91,12 @@ class MoleculeMixin:
             for b in mol.GetBonds()
             if b.GetBgnIdx() in wanted and b.GetEndIdx() in wanted
         )
+
+    def match_from_atoms(self, mol: Any, atoms: Sequence[int]) -> Match:
+        """See :meth:`Engine.match_from_atoms`; mirrors 4.x ``_atom_bond_set``."""
+        wanted = set(atoms)
+        present = tuple(atom.GetIdx() for atom in mol.GetAtoms() if atom.GetIdx() in wanted)
+        return Match(atoms=present, bonds=self.induced_bonds(mol, present))
 
     @contextmanager
     def quiet(self) -> Iterator[None]:

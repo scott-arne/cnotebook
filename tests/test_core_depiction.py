@@ -1,8 +1,15 @@
-import pytest
-from openeye import oechem, oedepict
+import struct
 
+import pytest
+
+oechem = pytest.importorskip("openeye.oechem")
+from openeye import oedepict
+
+from cnotebook.core import depiction
 from cnotebook.core.context import CNotebookContext
 from cnotebook.core.depiction import highlight_alerts, render_path, render_summary
+from cnotebook.core.types import Match, RenderedImage
+from cnotebook.engines import get_engine
 
 
 def _mol(smiles):
@@ -15,21 +22,19 @@ def test_highlight_alerts_returns_oeimage_with_groups():
     mol = _mol("c1ccccc1CC(=O)O")  # 8 heavy atoms
     groups = [("acid", None, ((6, 7, 8),))]  # auto color, one 3-atom match
     image = highlight_alerts(mol, groups)
-    assert isinstance(image, oedepict.OEImage)
-    # renders to non-empty PNG bytes
-    data = oedepict.OEWriteImageToString("png", image)
-    assert len(data) > 0
+    assert isinstance(image, RenderedImage)
+    assert len(image.data) > 0
 
 
 def test_highlight_alerts_empty_groups_renders_bare_molecule():
     mol = _mol("c1ccccc1")
     image = highlight_alerts(mol, [])
-    assert isinstance(image, oedepict.OEImage)
+    assert isinstance(image, RenderedImage)
 
 
 def test_highlight_alerts_empty_molecule_returns_image_not_html():
     image = highlight_alerts(oechem.OEGraphMol(), [("x", None, ())])
-    assert isinstance(image, oedepict.OEImage)  # NOT an HTML str
+    assert isinstance(image, RenderedImage)  # NOT an HTML str
 
 
 def test_highlight_alerts_honors_max_heavy_atoms():
@@ -38,26 +43,9 @@ def test_highlight_alerts_honors_max_heavy_atoms():
     ctx = CNotebookContext(max_heavy_atoms=5, min_width=200, min_height=200)
     image = highlight_alerts(mol, groups, ctx=ctx)
     # Molecule exceeds limit → should return placeholder image (200x200) via oemol_to_image
-    assert isinstance(image, oedepict.OEImage)
-    assert image.GetWidth() == 200.0
-    assert image.GetHeight() == 200.0
-
-
-def test_atom_bond_set_includes_bonds():
-    from cnotebook.core.depiction import _atom_bond_set
-
-    mol = _mol("CC(=O)O")  # acetic acid: CH3-C(=O)-OH
-    # Atom indices: 0=C(methyl), 1=C(carbonyl), 2=O(=O), 3=O(-OH)
-    carbonyl_c = 1
-    o_double = 2
-    o_single = 3
-
-    abset = _atom_bond_set(mol, (carbonyl_c, o_double, o_single))
-
-    # Should have 3 atoms
-    assert abset.NumAtoms() == 3
-    # Should have 2 bonds: C=O and C-O
-    assert abset.NumBonds() > 0
+    assert isinstance(image, RenderedImage)
+    assert image.logical_width == 200.0
+    assert image.logical_height == 200.0
 
 
 def _steps():
@@ -283,3 +271,73 @@ def test_render_summary_png_honors_terminal_color():
     assert "img" in out or "svg" in out.lower()
     # Verify it produces non-empty bytes (practical assertion for the code path working)
     assert len(out) > 0
+
+
+def _abset(mol, atoms):
+    """The 4.x atom-bond set for a tuple of atom indices."""
+    abset = oechem.OEAtomBondSet()
+    for atom in mol.GetAtoms():
+        if atom.GetIdx() in atoms:
+            abset.AddAtom(atom)
+    for bond in mol.GetBonds():
+        if bond.GetBgnIdx() in atoms and bond.GetEndIdx() in atoms:
+            abset.AddBond(bond)
+    return abset
+
+
+class TestMatchFromAtoms:
+    """match_from_atoms reproduces the 4.x atom-bond sets."""
+
+    def test_adds_bonds_between_listed_atoms_and_skips_missing_atoms(self):
+        """Out-of-range atoms are dropped; bonds join listed atoms only."""
+        match = get_engine("openeye").match_from_atoms(_mol("CCO"), (0, 1, 7))
+        assert match == Match(atoms=(0, 1), bonds=((0, 1),))
+
+
+class TestHighlightAlerts:
+    """highlight_alerts keeps the 4.x image."""
+
+    def test_returns_an_image_at_display_size_without_oversampling(self):
+        """4.x drew alerts at the display's own pixel size, ignoring device_pixel_ratio."""
+        ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
+        image = depiction.highlight_alerts(_mol("c1ccccc1CC(=O)O"), [("acid", None, ((7, 8, 9),))], ctx=ctx)
+        assert isinstance(image, RenderedImage)
+        assert struct.unpack(">II", image.data[16:24]) == (int(image.logical_width), int(image.logical_height))
+
+    def test_matches_4x_bytes(self):
+        """Auto-assigned and explicit colours draw what 4.x drew."""
+        mol = _mol("c1ccccc1CC(=O)O")
+        ctx = CNotebookContext(image_format="svg")
+        groups = [("acid", None, ((7, 8, 9),)), ("ring", oechem.OEColor(oechem.OEPink), ((0, 1, 2, 3, 4, 5),))]
+        image = depiction.highlight_alerts(mol, groups, ctx=ctx)
+
+        work = oechem.OEGraphMol(mol)
+        oedepict.OEPrepareDepiction(work)
+        expected = oedepict.OE2DMolDisplay(work, ctx.display_options)
+        first_contrast = next(iter(oechem.OEGetContrastColors()))
+        for color, atoms in ((first_contrast, (7, 8, 9)), (oechem.OEColor(oechem.OEPink), (0, 1, 2, 3, 4, 5))):
+            oedepict.OEAddHighlighting(expected, oedepict.OEHighlightByBallAndStick(color), _abset(work, atoms))
+        raw = oedepict.OEImage(expected.GetWidth(), expected.GetHeight())
+        oedepict.OERenderMolecule(raw, expected)
+        assert image.data == oedepict.OEWriteImageToString("svg", raw)
+
+
+class TestSummaryImage:
+    """summary_image composes through Canvas."""
+
+    def test_returns_the_requested_format_and_4x_size(self):
+        """Default size is 720 wide and at least 300 high."""
+        steps = [("step one", True, ""), ("step two", False, "detail")]
+        image = depiction.summary_image(
+            _mol("c1ccccc1O"), [], [("tree", steps, ("PASS", None, "ok"))], format="svg",
+        )
+        assert image.mime_type == "image/svg+xml"
+        assert (image.logical_width, image.logical_height) == (720, 300)
+
+    def test_accepts_neutral_colours(self):
+        """Group and terminal colours may be hex strings."""
+        html = depiction.render_summary(
+            _mol("c1ccccc1O"), [("phenol", "#ff0000", ((6,),))],
+            [("tree", [("has OH", True, "")], ("FAIL", "#B71C1C", "alert"))], format="html",
+        )
+        assert "#FF0000" in html

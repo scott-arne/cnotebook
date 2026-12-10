@@ -11,76 +11,78 @@ from __future__ import annotations
 import html
 from typing import Any
 
-from openeye import oechem, oedepict
-
 from cnotebook.core.context import CNotebookContext
 from cnotebook.core.render import (
-    _render_display_image,
+    design_unit_image,
+    image_to_html,
     make_depiction,
-    oedu_to_disp,
-    oedu_to_image,
-    oeimage_to_html,
-    oemol_to_image,
-    render_empty_molecule,
-    render_exceeds_max_heavy_atoms,
-    render_invalid_molecule,
+    molecule_image,
+    molecule_to_html,
+    oedu_to_html,
 )
+from cnotebook.core.types import ObjectKind, RenderedImage
+from cnotebook.engines import Engine, engine_for, find_molecule_engine
 
 
-def _exceeds_limit(mol: oechem.OEMolBase, ctx: CNotebookContext) -> bool:
-    return ctx.max_heavy_atoms is not None and oechem.OECount(mol, oechem.OEIsHeavy()) > ctx.max_heavy_atoms
+def _exceeds_limit(engine: Engine, mol: Any, ctx: CNotebookContext) -> bool:
+    return ctx.max_heavy_atoms is not None and engine.heavy_atom_count(mol) > ctx.max_heavy_atoms
 
 
-def _tag(image: oedepict.OEImage, width: float, height: float) -> oedepict.OEImage:
-    image._cnotebook_logical_size = (int(width), int(height))  # type: ignore[attr-defined]
-    return image
+def _run_callbacks(engine: Engine, display: Any, ctx: CNotebookContext) -> None:
+    """Apply the context callbacks registered for *engine*, or for every engine, to *display*."""
+    for entry in ctx.callback_entries:
+        if entry.engine is None or entry.engine == engine.name:
+            entry.func(display)
+
+
+def _valid_display(value: Any) -> tuple[Engine, Any] | None:
+    found = engine_for(value)
+    if found is None or found[1] is not ObjectKind.DISPLAY or not found[0].is_valid(value):
+        return None
+    return found[0], value
 
 
 def molecule_cell_html(value: Any, ctx: CNotebookContext) -> str:
     """HTML for one molecule (or query molecule) cell.
 
-    :param value: ``OEMolBase``, ``None`` (empty cell) or any other object (escaped text).
-    :param ctx: Column render context; its callbacks run on the depiction copy.
+    :param value: A molecule of either engine, ``None`` (empty cell) or any other object
+        (escaped text).
+    :param ctx: Column render context; its callbacks run once on the depiction copy.
     :returns: HTML fragment.
     """
     if value is None:
         return ""
-    if not isinstance(value, oechem.OEMolBase):
+    engine = find_molecule_engine(value)
+    if engine is None:
         return html.escape(str(value))
-    if not value.IsValid():
-        return render_empty_molecule(ctx=ctx) if value.NumAtoms() == 0 else render_invalid_molecule(ctx=ctx)
-    if _exceeds_limit(value, ctx):
-        return render_exceeds_max_heavy_atoms(value, ctx=ctx)
-    depiction = make_depiction(value, ctx=ctx, apply_callbacks=False)
-    for callback in ctx.callbacks:
-        callback(depiction.display)
-    return depiction.to_html(ctx)
+    if not engine.is_valid(value) or _exceeds_limit(engine, value, ctx):
+        # Cell placeholders carry their logical size so the table cells get an explicit CSS height
+        image = molecule_image(value, ctx=ctx)
+        return image_to_html(image, ctx=ctx, logical_width=image.logical_width, logical_height=image.logical_height)
+    return molecule_to_html(value, ctx=ctx)
 
 
 def display_cell_html(value: Any, ctx: CNotebookContext) -> str:
     """HTML for one display-object cell.
 
-    Copies the display, preserves the original's ``_cnotebook_owner``, applies
-    context callbacks once per render on the copy, then renders. Stored displays
-    are expected to be created without pre-applied column callbacks.
+    Copies the display (the copy keeps the original's owner), applies the context callbacks
+    for its engine once on the copy, then renders. Stored displays are expected to be
+    created without pre-applied column callbacks.
 
-    :param value: ``OE2DMolDisplay``, ``None`` or any other object.
+    :param value: A native display of either engine, ``None`` or any other object.
     :param ctx: Column render context.
     :returns: HTML fragment.
     """
     if value is None:
         return ""
-    if not isinstance(value, oedepict.OE2DMolDisplay) or not value.IsValid():
+    valid = _valid_display(value)
+    if valid is None:
         return html.escape(str(value))
-    owner = getattr(value, "_cnotebook_owner", None)
-    copy = oedepict.OE2DMolDisplay(value)
-    copy._cnotebook_owner = owner  # type: ignore[attr-defined]
-    for callback in ctx.callbacks:
-        callback(copy)
-    return oeimage_to_html(
-        _render_display_image(copy, ctx), ctx=ctx,
-        logical_width=copy.GetWidth(), logical_height=copy.GetHeight(),
-    )
+    engine, display = valid
+    copy = engine.copy_display(display)
+    _run_callbacks(engine, copy, ctx)
+    width, height = engine.display_size(copy)
+    return image_to_html(engine.render_display(copy, ctx), ctx=ctx, logical_width=width, logical_height=height)
 
 
 def design_unit_cell_html(value: Any, ctx: CNotebookContext) -> str:
@@ -92,59 +94,54 @@ def design_unit_cell_html(value: Any, ctx: CNotebookContext) -> str:
     """
     if value is None:
         return ""
-    if not isinstance(value, oechem.OEDesignUnit):
+    found = engine_for(value)
+    if found is None or found[1] is not ObjectKind.DESIGN_UNIT:
         return html.escape(str(value))
-    return oeimage_to_html(oedu_to_image(value, ctx=ctx), ctx=ctx)
+    return oedu_to_html(value, ctx=ctx)
 
 
-def molecule_cell_image(value: Any, ctx: CNotebookContext) -> oedepict.OEImage | None:
+def molecule_cell_image(value: Any, ctx: CNotebookContext) -> RenderedImage | None:
     """Image for one molecule cell (marimo path); ``None`` for ``None`` or non-molecules.
 
-    :param value: ``OEMolBase`` or other.
+    :param value: A molecule of either engine, or anything else.
     :param ctx: Column render context.
-    :returns: Image tagged with ``_cnotebook_logical_size``.
+    :returns: The image; placeholders are not oversampled, depictions are.
     """
-    if value is None or not isinstance(value, oechem.OEMolBase):
+    engine = find_molecule_engine(value)
+    if engine is None:
         return None
-    if not value.IsValid() or _exceeds_limit(value, ctx):
-        image = oemol_to_image(value, ctx=ctx)
-        return _tag(image, image.GetWidth(), image.GetHeight())
-    depiction = make_depiction(value, ctx=ctx, apply_callbacks=False)
-    for callback in ctx.callbacks:
-        callback(depiction.display)
-    return _tag(_render_display_image(depiction.display, ctx), depiction.display.GetWidth(),
-                depiction.display.GetHeight())
+    if not engine.is_valid(value) or _exceeds_limit(engine, value, ctx):
+        return molecule_image(value, ctx=ctx)
+    return make_depiction(value, ctx=ctx).render(ctx)
 
 
-def display_cell_image(value: Any, ctx: CNotebookContext) -> oedepict.OEImage | None:
+def display_cell_image(value: Any, ctx: CNotebookContext) -> RenderedImage | None:
     """Image for one display cell (marimo path).
 
-    Copies the display, preserves ``_cnotebook_owner``, applies context callbacks
-    once per render on the copy, then renders. Stored displays are expected to
-    be created without pre-applied column callbacks.
+    Copies the display, applies the context callbacks for its engine once on the copy, then
+    renders. Stored displays are expected to be created without pre-applied column callbacks.
+
+    :param value: A native display, or anything else.
+    :param ctx: Column render context.
+    :returns: The image, or ``None`` for anything that is not a valid display.
     """
-    if value is None or not isinstance(value, oedepict.OE2DMolDisplay) or not value.IsValid():
+    valid = _valid_display(value)
+    if valid is None:
         return None
-    owner = getattr(value, "_cnotebook_owner", None)
-    copy = oedepict.OE2DMolDisplay(value)
-    copy._cnotebook_owner = owner  # type: ignore[attr-defined]
-    for callback in ctx.callbacks:
-        callback(copy)
-    return _tag(_render_display_image(copy, ctx), copy.GetWidth(), copy.GetHeight())
+    engine, display = valid
+    copy = engine.copy_display(display)
+    _run_callbacks(engine, copy, ctx)
+    return engine.render_display(copy, ctx)
 
 
-def design_unit_cell_image(value: Any, ctx: CNotebookContext) -> oedepict.OEImage | None:
-    """Image for one design-unit cell (marimo path)."""
-    if value is None or not isinstance(value, oechem.OEDesignUnit):
+def design_unit_cell_image(value: Any, ctx: CNotebookContext) -> RenderedImage | None:
+    """Image for one design-unit cell (marimo path).
+
+    :param value: ``OEDesignUnit`` or anything else.
+    :param ctx: Column render context.
+    :returns: The image, or ``None`` for anything that is not a design unit.
+    """
+    found = engine_for(value)
+    if found is None or found[1] is not ObjectKind.DESIGN_UNIT:
         return None
-    dep = oedu_to_disp(value, ctx=ctx, apply_callbacks=False)
-    if dep is not None:
-        # Ligand case: apply callbacks exactly once and reuse the depiction
-        for callback in ctx.callbacks:
-            callback(dep.display)
-        image = oedu_to_image(value, ctx=ctx, dep=dep)
-        return _tag(image, dep.display.GetWidth(), dep.display.GetHeight())
-    else:
-        # Apo case: placeholder (not oversampled)
-        image = oedu_to_image(value, ctx=ctx, dep=dep)
-        return _tag(image, image.GetWidth(), image.GetHeight())
+    return design_unit_image(value, ctx=ctx)

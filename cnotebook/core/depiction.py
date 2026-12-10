@@ -1,117 +1,119 @@
 """Generic depiction primitives for classification results.
 
-Domain-agnostic: these functions take only OpenEye molecules and plain-data
+Domain-agnostic: these functions take only molecules of either engine and plain-data
 tuples, never any consumer's domain types, so they are reusable across the whole
 filtering/alerting surface and testable with hand-built tuples.
 """
 from __future__ import annotations
 
 import logging
-
-from openeye import oechem, oedepict
+from typing import Any
 
 from cnotebook.core.context import CNotebookContext, cnotebook_context
 from cnotebook.core.helpers import escape_html
-from cnotebook.core.render import create_img_tag, oeimage_to_html, oemol_to_image
+from cnotebook.core.render import Depiction, create_img_tag, image_to_html, make_depiction, molecule_image
+from cnotebook.core.types import (
+    CONTRAST_COLORS,
+    LIGHT_BLUE,
+    Color,
+    Highlight,
+    HighlightStyle,
+    RenderedImage,
+)
+from cnotebook.engines import Engine, default_engine, find_molecule_engine
 
 log = logging.getLogger("cnotebook")
 
-#: (label, color-or-None, atom-index match tuples) for one highlightable alert.
-AlertGroup = tuple[str, "oechem.OEColor | None", tuple[tuple[int, ...], ...]]
+#: (label, colour-or-None, atom-index match tuples) for one highlightable alert. The colour
+#: is anything :meth:`Color.parse` accepts, including an ``oechem.OEColor``.
+AlertGroup = tuple[str, Any, tuple[tuple[int, ...], ...]]
 #: (label, YES/NO answer, detail) for one decision step.
 PathStep = tuple[str, bool, str]
-#: (name, color-or-None, description) for an outcome badge.
-Terminal = tuple[str, "oechem.OEColor | None", str]
+#: (name, colour-or-None, description) for an outcome badge.
+Terminal = tuple[str, Any, str]
+
+# oechem.OEBlack and oechem.OEDarkBlue, the 4.x text colours
+_BLACK = Color(0, 0, 0)
+_DARK_BLUE = Color(0, 0, 128)
 
 
 def _resolve_ctx(ctx: CNotebookContext | None) -> CNotebookContext:
     return ctx if ctx is not None else cnotebook_context.get()
 
 
-def _atom_bond_set(mol: oechem.OEMolBase, indices: tuple[int, ...]) -> oechem.OEAtomBondSet:
-    """Build an OEAtomBondSet from atom indices, skipping out-of-range ones."""
-    abset = oechem.OEAtomBondSet()
-    wanted = set(indices)
-    for atom in mol.GetAtoms():
-        if atom.GetIdx() in wanted:
-            abset.AddAtom(atom)
-    for bond in mol.GetBonds():
-        if bond.GetBgn().GetIdx() in wanted and bond.GetEnd().GetIdx() in wanted:
-            abset.AddBond(bond)
-    return abset
+def _require_engine(mol: Any) -> Engine:
+    engine = find_molecule_engine(mol)
+    if engine is None:
+        raise TypeError(f"Expected a molecule, got {type(mol).__name__}")
+    return engine
+
+
+def _alert_rules(engine: Engine, mol: Any, groups: list[AlertGroup], style: HighlightStyle) -> tuple[Highlight, ...]:
+    """One highlight per alert group with matches; ``None`` colours take the contrast colours in order."""
+    colors = iter(CONTRAST_COLORS)
+    rules = []
+    for _label, color, matches in groups:
+        if not matches:
+            continue
+        resolved = Color.parse(color) if color is not None else next(colors, LIGHT_BLUE)
+        rules.append(Highlight(
+            matches=tuple(engine.match_from_atoms(mol, match) for match in matches),
+            color=resolved, style=style,
+        ))
+    return tuple(rules)
+
+
+def _beyond_limit(engine: Engine, mol: Any, ctx: CNotebookContext) -> bool:
+    return ctx.max_heavy_atoms is not None and engine.heavy_atom_count(mol) > ctx.max_heavy_atoms
 
 
 def highlight_alerts(
-    mol: oechem.OEMolBase,
+    mol: Any,
     groups: list[AlertGroup],
     *,
     style: str = "ball_and_stick",
     ctx: CNotebookContext | None = None,
-) -> oedepict.OEImage:
+) -> RenderedImage:
     """Render a molecule with each alert group's atoms highlighted.
 
-    Each group is highlighted in its own color (auto-assigned from
-    :func:`oechem.OEGetContrastColors` when the group's color is ``None``).
-    Overlapping groups render correctly in ball-and-stick style. Groups with no
-    matches are skipped. This primitive returns a bare highlighted image; the
-    color -> label legend is an HTML concern owned by :func:`render_summary`.
+    Each group is highlighted in its own colour (taken in order from the contrast colours
+    when the group's colour is ``None``). Groups with no matches are skipped. This
+    primitive returns a bare highlighted image; the colour-to-label legend is an HTML
+    concern owned by :func:`render_summary`. When alert groups share atoms, later groups'
+    highlights are drawn over earlier ones.
 
-    When alert groups share atoms, later groups' highlights are drawn over earlier
-    ones; the legend still lists every group.
-
-    :param mol: Molecule to depict.
+    :param mol: Molecule of either engine.
     :param groups: ``(label, color | None, match-tuples)`` per alert.
     :param style: ``"ball_and_stick"`` (default) or ``"stick"``.
     :param ctx: Render context; the global context is used when ``None``.
-    :returns: The rendered image (empty/invalid molecules yield a placeholder image).
+    :returns: The image at the display's own size (empty, invalid and over-limit molecules
+        yield a placeholder image).
     """
     render_ctx = _resolve_ctx(ctx)
-    if not mol.IsValid() or mol.NumAtoms() == 0:
-        return oemol_to_image(mol, ctx=render_ctx)
+    engine = _require_engine(mol)
+    if not engine.is_valid(mol) or engine.num_atoms(mol) == 0 or _beyond_limit(engine, mol, render_ctx):
+        return molecule_image(mol, ctx=render_ctx)
 
-    # Honor max_heavy_atoms limit for valid molecules
-    if (render_ctx.max_heavy_atoms is not None
-            and oechem.OECount(mol, oechem.OEIsHeavy()) > render_ctx.max_heavy_atoms):
-        return oemol_to_image(mol, ctx=render_ctx)
-
-    work = oechem.OEGraphMol(mol)
-    oedepict.OEPrepareDepiction(work)
-    # create_molecule_display honors the context's sizing/scale rules (and is the
-    # same path oemol_to_disp uses). display_options is a PROPERTY (no parens).
-    disp = render_ctx.create_molecule_display(work)
-
-    colors = oechem.OEGetContrastColors()
-    color_iter = iter(colors)
-    style_int = (
-        oedepict.OEHighlightStyle_Stick if style == "stick"
-        else oedepict.OEHighlightStyle_BallAndStick
+    base = make_depiction(mol, ctx=render_ctx, apply_callbacks=False)
+    rule_style = HighlightStyle.STICK if style == "stick" else HighlightStyle.BALL_AND_STICK
+    depiction = Depiction(
+        engine, base.mol, render_ctx, rules=_alert_rules(engine, base.mol, groups, rule_style),
+        apply_callbacks=False,
     )
-    for label, color, matches in groups:
-        if not matches:
-            continue
-        if color is None:
-            color = next(color_iter, oechem.OEColor(oechem.OELightBlue))
-        if style == "ball_and_stick":
-            highlight = oedepict.OEHighlightByBallAndStick(color)
-            for match in matches:
-                oedepict.OEAddHighlighting(disp, highlight, _atom_bond_set(work, match))
-        else:
-            for match in matches:
-                oedepict.OEAddHighlighting(disp, color, style_int, _atom_bond_set(work, match))
-
-    image = oedepict.OEImage(disp.GetWidth(), disp.GetHeight())
-    oedepict.OERenderMolecule(image, disp)
-    return image
+    # 4.x drew this image at the display's own size, without HiDPI oversampling
+    flat = render_ctx.copy()
+    flat.device_pixel_ratio = 1.0
+    return depiction.render(flat)
 
 
 _VALID_FORMATS = ("html", "png", "svg")
 
 
-def _color_hex(color: oechem.OEColor | None, default: str = "#666666") -> str:
+def _color_hex(color: Any, default: str = "#666666") -> str:
     if color is None:
         return default
-    # OEColor channel accessors are GetR()/GetG()/GetB() (not R()/G()/B()).
-    return f"#{color.GetR():02X}{color.GetG():02X}{color.GetB():02X}"
+    parsed = Color.parse(color)
+    return f"#{parsed.r:02X}{parsed.g:02X}{parsed.b:02X}"
 
 
 def _path_html(steps: list[PathStep], terminal: Terminal) -> str:
@@ -149,30 +151,24 @@ def _path_html(steps: list[PathStep], terminal: Terminal) -> str:
 
 
 def _path_image(steps: list[PathStep], terminal: Terminal, fmt: str, ctx: CNotebookContext) -> str:
-    # A simple vertical breadcrumb drawn with OEImage text primitives.
+    # A simple vertical breadcrumb drawn with canvas text; no molecule, so the default engine draws it
     row_h = 22
     width = int(ctx.width) if ctx.width and ctx.width > 0 else 360
     default_height = max(row_h * (len(steps) + 2), row_h * 2)
     height = int(ctx.height) if ctx.height and ctx.height > 0 else default_height
-    image = oedepict.OEImage(width, height)
-    font = oedepict.OEFont(
-        oedepict.OEFontFamily_Arial, oedepict.OEFontStyle_Normal, 12,
-        oedepict.OEAlignment_Left, oechem.OEBlack,
-    )
+    canvas = default_engine().canvas(width, height, fmt)
     y = row_h
-    for label, answer, detail in steps:
+    for label, answer, _detail in steps:
         mark = "Y" if answer else "N"
-        image.DrawText(oedepict.OE2DPoint(8, y), f"[{mark}] {label}", font)
+        canvas.draw_text(8, y, f"[{mark}] {label}", size=12, color=_BLACK, align="left")
         y += row_h
     name, color, _description = terminal
-    badge_font = oedepict.OEFont(
-        oedepict.OEFontFamily_Arial, oedepict.OEFontStyle_Bold, 13,
-        oedepict.OEAlignment_Left, oechem.OEColor(oechem.OEBlack) if color is None else color,
+    canvas.draw_text(
+        8, y + 4, f"=> {name}", size=13, color=_BLACK if color is None else Color.parse(color),
+        align="left", bold=True,
     )
-    image.DrawText(oedepict.OE2DPoint(8, y + 4), f"=> {name}", badge_font)
-    image_bytes = oedepict.OEWriteImageToString(fmt, image)
-    return create_img_tag(width, height, image_mime_type=f"image/{fmt}" if fmt != "svg" else "image/svg+xml",
-                          image_bytes=image_bytes, wrap_svg=True)
+    image = canvas.finish()
+    return create_img_tag(width, height, image_mime_type=image.mime_type, image_bytes=image.data, wrap_svg=True)
 
 
 def render_path(
@@ -208,10 +204,10 @@ def _legend_html(groups: list[AlertGroup]) -> str:
     if not groups:
         return ""
     items = []
-    color_iter = iter(oechem.OEGetContrastColors())
+    colors = iter(CONTRAST_COLORS)
     for label, color, matches in groups:
         if matches:
-            swatch = _color_hex(color if color is not None else next(color_iter, oechem.OEColor(oechem.OELightBlue)))
+            swatch = _color_hex(color if color is not None else next(colors, LIGHT_BLUE))
             items.append(
                 f"<li><span style='display:inline-block;width:10px;height:10px;"
                 f"background:{swatch};margin-right:4px'></span>{escape_html(label)}</li>"
@@ -240,111 +236,81 @@ def _summary_html(mol_html, alert_groups, paths, render_ctx, legend) -> str:
 
 
 def summary_image(
-    mol: oechem.OEMolBase,
+    mol: Any,
     alert_groups: list[AlertGroup],
     paths: list[tuple[str, list[PathStep], Terminal]],
     *,
     ctx: CNotebookContext | None = None,
-) -> oedepict.OEImage:
-    """Compose the highlighted molecule + per-tree path breadcrumbs into one image.
+    format: str | None = None,
+) -> RenderedImage:
+    """Compose the highlighted molecule and per-tree path breadcrumbs into one image.
 
-    The molecule (with all alert groups highlighted) is rendered into the left
-    cell of a 1x2 :class:`OEImageGrid`; each path's steps and terminal are drawn as
-    text into the right cell. Shared by :func:`render_summary` (png/svg) and any
-    consumer needing the raw composed image.
+    The molecule (with all alert groups highlighted) fills the left half of the canvas;
+    each path's steps and terminal are drawn as text in the right half.
 
-    :param mol: The molecule.
+    :param mol: Molecule of either engine.
     :param alert_groups: Combined ``(label, color | None, matches)`` groups.
     :param paths: ``(source_label, steps, terminal)`` per tree.
     :param ctx: Render context; controls canvas size and heavy-atom limit.
+    :param format: ``"png"`` or ``"svg"``; the context's image format when ``None``.
     :returns: The composed image.
     """
     render_ctx = _resolve_ctx(ctx)
-    # Calculate default height matching actual y-advance the drawing code uses
-    path_text_height = 20  # initial top offset (y starts at 20)
+    fmt = format or render_ctx.image_format
+    # Default height matches the y-advance the drawing code below uses
+    path_text_height = 20
     for _src, steps, _term in paths:
-        path_text_height += 22          # source label row
-        path_text_height += 22 * len(steps)  # one row per step
-        path_text_height += 28          # terminal row + gap
-    path_text_height += 12  # bottom padding
-    default_width = 720
-    default_height = max(300, path_text_height)
-    width = int(render_ctx.width) if render_ctx.width and render_ctx.width > 0 else default_width
-    height = int(render_ctx.height) if render_ctx.height and render_ctx.height > 0 else default_height
-    image = oedepict.OEImage(width, height)
-    grid = oedepict.OEImageGrid(image, 1, 2)
-    mol_cell = grid.GetCell(1, 1)
-    if not mol.IsValid() or mol.NumAtoms() == 0:
-        # Empty/invalid: draw a placeholder label rather than a display on 0 atoms.
-        placeholder_font = oedepict.OEFont(
-            oedepict.OEFontFamily_Arial, oedepict.OEFontStyle_Normal, 14,
-            oedepict.OEAlignment_Center, oechem.OEDarkBlue,
-        )
-        label = "Empty Molecule" if mol.NumAtoms() == 0 else "Invalid Molecule"
-        mol_cell.DrawText(
-            oedepict.OE2DPoint(mol_cell.GetWidth() / 2, mol_cell.GetHeight() / 2),
-            label, placeholder_font,
+        path_text_height += 22 + 22 * len(steps) + 28
+    path_text_height += 12
+    width = int(render_ctx.width) if render_ctx.width and render_ctx.width > 0 else 720
+    height = int(render_ctx.height) if render_ctx.height and render_ctx.height > 0 else max(300, path_text_height)
+
+    engine = _require_engine(mol)
+    canvas = engine.canvas(width, height, fmt)
+    cell_width, cell_height = width / 2, height
+    if not engine.is_valid(mol) or engine.num_atoms(mol) == 0:
+        # Empty/invalid: draw a placeholder label rather than a display on 0 atoms
+        label = "Empty Molecule" if engine.num_atoms(mol) == 0 else "Invalid Molecule"
+        canvas.draw_text(cell_width / 2, cell_height / 2, label, size=14, color=_DARK_BLUE, align="center")
+    elif _beyond_limit(engine, mol, render_ctx):
+        canvas.draw_text(
+            cell_width / 2, cell_height / 2, "Exceeds Max Heavy Atoms", size=14, color=_DARK_BLUE, align="center",
         )
     else:
-        # Check heavy-atom limit BEFORE building the display
-        if (render_ctx.max_heavy_atoms is not None
-                and oechem.OECount(mol, oechem.OEIsHeavy()) > render_ctx.max_heavy_atoms):
-            # Over limit: draw placeholder into the molecule cell
-            placeholder_font = oedepict.OEFont(
-                oedepict.OEFontFamily_Arial, oedepict.OEFontStyle_Normal, 14,
-                oedepict.OEAlignment_Center, oechem.OEDarkBlue,
-            )
-            mol_cell.DrawText(
-                oedepict.OE2DPoint(mol_cell.GetWidth() / 2, mol_cell.GetHeight() / 2),
-                "Exceeds Max Heavy Atoms", placeholder_font,
-            )
-        else:
-            # Within limit: render the highlighted structure
-            work = oechem.OEGraphMol(mol)
-            oedepict.OEPrepareDepiction(work)
-            # Start from the context's display options (honors title/scale/font settings)
-            opts = render_ctx.display_options
-            opts.SetWidth(mol_cell.GetWidth())
-            opts.SetHeight(mol_cell.GetHeight())
-            opts.SetScale(oedepict.OEScale_AutoScale)
-            disp = oedepict.OE2DMolDisplay(work, opts)
-            color_iter = iter(oechem.OEGetContrastColors())
-            for _label, color, matches in alert_groups:
-                if not matches:
-                    continue
-                if color is None:
-                    color = next(color_iter, oechem.OEColor(oechem.OELightBlue))
-                highlight = oedepict.OEHighlightByBallAndStick(color)
-                for match in matches:
-                    oedepict.OEAddHighlighting(disp, highlight, _atom_bond_set(work, match))
-            oedepict.OERenderMolecule(mol_cell, disp)
+        # The molecule is fitted to its half of the canvas with the context's title and font settings
+        cell_ctx = render_ctx.copy()
+        cell_ctx.width = cell_width
+        cell_ctx.height = cell_height
+        cell_ctx.auto_scale = True
+        cell_ctx.min_width = None
+        cell_ctx.min_height = None
+        cell_ctx.max_width = None
+        cell_ctx.max_height = None
+        base = make_depiction(mol, ctx=cell_ctx, apply_callbacks=False)
+        depiction = Depiction(
+            engine, base.mol, cell_ctx,
+            rules=_alert_rules(engine, base.mol, alert_groups, HighlightStyle.BALL_AND_STICK),
+            apply_callbacks=False,
+        )
+        canvas.draw_display(depiction.display, 0, 0, cell_width, cell_height)
 
-    path_cell = grid.GetCell(1, 2)
-    font = oedepict.OEFont(
-        oedepict.OEFontFamily_Arial, oedepict.OEFontStyle_Normal, 12,
-        oedepict.OEAlignment_Left, oechem.OEBlack,
-    )
+    x = width / 2 + 8
     y = 20
     for source_label, steps, terminal in paths:
-        path_cell.DrawText(oedepict.OE2DPoint(8, y), source_label, font)
+        canvas.draw_text(x, y, source_label, size=12, color=_BLACK, align="left")
         y += 22
         for label, answer, _detail in steps:
             mark = "Y" if answer else "N"
-            path_cell.DrawText(oedepict.OE2DPoint(8, y), f"[{mark}] {label}", font)
+            canvas.draw_text(x, y, f"[{mark}] {label}", size=12, color=_BLACK, align="left")
             y += 22
-        # Honor terminal color when drawing the terminal line
-        terminal_color = terminal[1] if terminal[1] is not None else oechem.OEColor(oechem.OEBlack)
-        terminal_font = oedepict.OEFont(
-            oedepict.OEFontFamily_Arial, oedepict.OEFontStyle_Bold, 13,
-            oedepict.OEAlignment_Left, terminal_color,
-        )
-        path_cell.DrawText(oedepict.OE2DPoint(8, y), f"=> {terminal[0]}", terminal_font)
+        terminal_color = Color.parse(terminal[1]) if terminal[1] is not None else _BLACK
+        canvas.draw_text(x, y, f"=> {terminal[0]}", size=13, color=terminal_color, align="left", bold=True)
         y += 28
-    return image
+    return canvas.finish()
 
 
 def render_summary(
-    mol: oechem.OEMolBase,
+    mol: Any,
     alert_groups: list[AlertGroup],
     paths: list[tuple[str, list[PathStep], Terminal]],
     *,
@@ -354,14 +320,13 @@ def render_summary(
 ) -> str:
     """Render one molecule's combined alerts plus per-tree decision paths.
 
-    :param mol: The molecule (depicted once with all alert groups highlighted).
+    :param mol: Molecule of either engine (depicted once with all alert groups highlighted).
     :param alert_groups: Combined, source-qualified groups across all trees.
     :param paths: ``(source_label, steps, terminal)`` per tree.
     :param format: ``"html"`` (default), ``"png"``, or ``"svg"``.
-    :param legend: Whether to include the shared color -> label legend (HTML only).
+    :param legend: Whether to include the shared colour-to-label legend (HTML only).
     :param ctx: Render context; the global context is used when ``None``.
-    :returns: An HTML fragment (``format="html"``) or an embeddable ``<img>``/SVG
-        fragment composing molecule + paths (``format`` in ``{"png","svg"}``).
+    :returns: An HTML fragment (``format="html"``) or an embeddable ``<img>``/SVG fragment.
     :raises ValueError: If ``format`` is not one of html/png/svg.
     """
     if format not in _VALID_FORMATS:
@@ -369,10 +334,10 @@ def render_summary(
     render_ctx = _resolve_ctx(ctx)
     if format == "html":
         image = highlight_alerts(mol, alert_groups, ctx=render_ctx)
-        mol_html = oeimage_to_html(image, ctx=render_ctx)
+        mol_html = image_to_html(image, ctx=render_ctx)
         return _summary_html(mol_html, alert_groups, paths, render_ctx, legend)
-    composed = summary_image(mol, alert_groups, paths, ctx=render_ctx)
-    image_bytes = oedepict.OEWriteImageToString(format, composed)
-    mime = "image/svg+xml" if format == "svg" else f"image/{format}"
-    return create_img_tag(composed.GetWidth(), composed.GetHeight(),
-                          image_mime_type=mime, image_bytes=image_bytes, wrap_svg=True)
+    composed = summary_image(mol, alert_groups, paths, ctx=render_ctx, format=format)
+    return create_img_tag(
+        composed.logical_width, composed.logical_height,
+        image_mime_type=composed.mime_type, image_bytes=composed.data, wrap_svg=True,
+    )
