@@ -1,3 +1,9 @@
+import ast
+import subprocess
+import sys
+from pathlib import Path
+
+
 def test_core_context_exports_render_context():
     from cnotebook.core.context import CNotebookContext, RenderContext
     assert RenderContext is CNotebookContext
@@ -51,8 +57,8 @@ def test_old_convert_path_still_works():
 
 
 def test_core_never_imports_a_notebook_runtime():
-    # cnotebook.core is the layer that knows only the OpenEye Toolkits and the standard
-    # library; a module that reaches for IPython or marimo -- including the private
+    # cnotebook.core is the layer that knows only cnotebook.engines and the standard library;
+    # a module that reaches for IPython or marimo -- including the private
     # display helpers, whose whole job is to look for them -- does not belong in it.
     import ast
     from pathlib import Path
@@ -97,3 +103,72 @@ def test_core_imports_with_no_notebook_runtime_installed():
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip().endswith("False False")
+
+
+# Toolkit imports live only in the engine packages; every other module reaches toolkit
+# behaviour through cnotebook.engines. A module that must import a toolkit for another reason
+# is listed here with that reason as the value. The list is meant to stay empty.
+_TOOLKIT_ROOTS = {"openeye", "rdkit"}
+_ENGINE_PACKAGES = ("engines/openeye/", "engines/rdkit/")
+_ALLOWED_TOOLKIT_IMPORTS: dict[str, str] = {}
+
+
+def _toolkit_imports(path: Path) -> list[tuple[int, str]]:
+    """Every absolute import of a toolkit in *path*, including lazy ones inside functions."""
+    found = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            names = [node.module or ""]
+        else:
+            continue
+        found += [(node.lineno, name) for name in names if name.split(".")[0] in _TOOLKIT_ROOTS]
+    return found
+
+
+def _package_root() -> Path:
+    import cnotebook
+
+    return Path(cnotebook.__path__[0])
+
+
+def test_only_the_engine_packages_import_a_toolkit():
+    root = _package_root()
+    offenders = []
+    for path in sorted(root.rglob("*.py")):
+        relative = path.relative_to(root).as_posix()
+        if relative.startswith(_ENGINE_PACKAGES) or relative in _ALLOWED_TOOLKIT_IMPORTS:
+            continue
+        offenders += [f"{relative}:{line} {name}" for line, name in _toolkit_imports(path)]
+    assert offenders == []
+
+
+def test_every_allowlisted_module_still_imports_a_toolkit():
+    # An entry that no longer applies would hide a future toolkit import in that file
+    root = _package_root()
+    stale = [name for name in _ALLOWED_TOOLKIT_IMPORTS if not _toolkit_imports(root / name)]
+    assert stale == []
+
+
+def test_cnotebook_modules_import_with_both_toolkits_blocked():
+    # The AST check cannot see an import made through importlib or hidden in a dependency, so
+    # prove every module outside the engines loads without a toolkit. pandas_ext and polars_ext
+    # are skipped because oepandas and oepolars import OpenEye; Stage 9 makes them generic.
+    code = (
+        "import builtins, pkgutil, sys\n"
+        "real = builtins.__import__\n"
+        "def guard(name, *args, **kwargs):\n"
+        "    if name.split('.')[0] in ('openeye', 'rdkit'): raise ImportError(name)\n"
+        "    return real(name, *args, **kwargs)\n"
+        "builtins.__import__ = guard\n"
+        "import cnotebook\n"
+        "skip = ('cnotebook.engines.openeye', 'cnotebook.engines.rdkit', 'cnotebook.pandas_ext', 'cnotebook.polars_ext')\n"
+        "for info in pkgutil.walk_packages(cnotebook.__path__, 'cnotebook.'):\n"
+        "    if not info.name.startswith(skip):\n"
+        "        __import__(info.name)\n"
+        "print(sorted(m for m in sys.modules if m.split('.')[0] in ('openeye', 'rdkit')))\n"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip().endswith("[]")

@@ -99,12 +99,11 @@ def _validate(name: str, value: Any) -> None:
             raise ValueError(f"{name} must be finite (got {value!r})")
         if not value > 0:
             raise ValueError(f"{name} must be > 0 (got {value!r})")
-    elif name == "max_heavy_atoms":
-        if value is not None:
-            if not isinstance(value, int) or isinstance(value, bool):
-                raise ValueError(f"max_heavy_atoms must be an integer or None (got {type(value).__name__})")
-            if value < 1:
-                raise ValueError(f"max_heavy_atoms must be None or >= 1 (got {value!r})")
+    elif name == "max_heavy_atoms" and value is not None:
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise ValueError(f"max_heavy_atoms must be an integer or None (got {type(value).__name__})")
+        if value < 1:
+            raise ValueError(f"max_heavy_atoms must be None or >= 1 (got {value!r})")
 
 
 ########################################################################################################################
