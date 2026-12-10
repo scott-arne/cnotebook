@@ -102,7 +102,7 @@ class TestGetAtomMask:
         """Test error when atom mask is None/empty after processing"""
         # Mock the typemap to return None type initially
         with (
-            patch('cnotebook.core.align.oegraphsim.OEFPAtomType_None', 0),
+            patch('openeye.oegraphsim.OEFPAtomType_None', 0),
             patch.dict(atom_fp_typemap, {'none': 0}),
             pytest.raises(ValueError, match="No atom fingerprint types configured"),
         ):
@@ -145,7 +145,7 @@ class TestGetBondMask:
         """Test error when bond mask is None/empty after processing"""
         # Mock the typemap to return None type initially
         with (
-            patch('cnotebook.core.align.oegraphsim.OEFPBondType_None', 0),
+            patch('openeye.oegraphsim.OEFPBondType_None', 0),
             patch.dict(bond_fp_typemap, {'none': 0}),
             pytest.raises(ValueError, match="No bond fingerprint types configured"),
         ):
@@ -242,58 +242,62 @@ class TestFingerprintMaker:
 
 class TestAlignerBase:
     """Test the base Aligner class"""
-    
+
     def test_aligner_is_abstract(self):
         """Test that Aligner is abstract"""
         with pytest.raises(TypeError):
             Aligner()
-    
+
     def test_aligner_call_with_molecule(self):
-        """Test calling aligner with molecule"""
+        """Calling the aligner with a molecule validates and aligns that molecule"""
         class TestAligner(Aligner):
             def validate(self, mol):
                 return True
-            
+
             def align(self, mol):
                 return True
-        
-        aligner = TestAligner()
-        mock_mol = MagicMock(spec=oechem.OEMolBase)
-        
-        result = aligner(mock_mol)
-        assert result is True
-    
+
+        assert TestAligner()(_mol("c1ccccc1O")) is True
+
     def test_aligner_call_with_display(self):
-        """Test calling aligner with display object"""
+        """Calling the aligner with a display aligns the display's molecule"""
+        seen = []
+
         class TestAligner(Aligner):
             def validate(self, mol):
+                seen.append(mol.NumAtoms())
                 return True
-            
+
             def align(self, mol):
                 return True
-        
-        aligner = TestAligner()
-        mock_disp = MagicMock(spec=oedepict.OE2DMolDisplay)
-        mock_mol = MagicMock(spec=oechem.OEMolBase)
-        mock_disp.GetMolecule.return_value = mock_mol
-        
-        result = aligner(mock_disp)
-        assert result is True
-    
+
+        mol = _mol("c1ccccc1O")
+        oedepict.OEPrepareDepiction(mol)
+        disp = oedepict.OE2DMolDisplay(mol)
+        assert TestAligner()(disp) is True
+        assert seen == [mol.NumAtoms()]
+
     def test_aligner_call_validation_fails(self):
         """Test aligner when validation fails"""
         class TestAligner(Aligner):
             def validate(self, mol):
                 return False
-            
+
             def align(self, mol):
                 return True
-        
-        aligner = TestAligner()
-        mock_mol = MagicMock(spec=oechem.OEMolBase)
-        
-        result = aligner(mock_mol)
-        assert result is False
+
+        assert TestAligner()(_mol("c1ccccc1O")) is False
+
+    def test_aligner_call_with_unknown_object(self):
+        """Objects of no known toolkit are skipped"""
+        class TestAligner(Aligner):
+            def validate(self, mol):
+                raise AssertionError("not reached")
+
+            def align(self, mol):
+                raise AssertionError("not reached")
+
+        assert TestAligner()(object()) is False
 
 
 # FIXME: Bug reported OpenEye on 11/30/2025 regarding using OESubSearch matches in OEPrepareMultiAlignedDepiction
@@ -446,7 +450,7 @@ class TestCreateAligner:
     @patch('cnotebook.core.align.OESubSearchAligner')
     def test_create_aligner_subsearch(self, mock_aligner_class):
         """Test creating aligner with OESubSearch"""
-        mock_ss = MagicMock(spec=oechem.OESubSearch)
+        mock_ss = oechem.OESubSearch("c1ccccc1")
         mock_aligner = MagicMock()
         mock_aligner_class.return_value = mock_aligner
 
@@ -458,7 +462,7 @@ class TestCreateAligner:
     @patch('cnotebook.core.align.OEMCSSearchAligner')
     def test_create_aligner_mcssearch(self, mock_aligner_class):
         """Test creating aligner with OEMCSSearch"""
-        mock_mcss = MagicMock(spec=oechem.OEMCSSearch)
+        mock_mcss = oechem.OEMCSSearch(oechem.OEMCSType_Approximate)
         mock_aligner = MagicMock()
         mock_aligner_class.return_value = mock_aligner
 
@@ -481,7 +485,7 @@ class TestCreateAligner:
     @patch('cnotebook.core.align.OEFingerprintAligner')
     def test_create_aligner_molbase_default(self, mock_aligner_class):
         """Test creating aligner with OEMolBase (default method)"""
-        mock_mol = MagicMock(spec=oechem.OEMolBase)
+        mock_mol = _mol("c1ccccc1O")
         mock_aligner = MagicMock()
         mock_aligner_class.return_value = mock_aligner
 
@@ -495,7 +499,7 @@ class TestCreateAligner:
     @patch('cnotebook.core.align.OESubSearchAligner')
     def test_create_aligner_molbase_substructure(self, mock_aligner_class):
         """Test creating aligner with OEMolBase and substructure method"""
-        mock_mol = MagicMock(spec=oechem.OEMolBase)
+        mock_mol = _mol("c1ccccc1O")
         mock_aligner = MagicMock()
         mock_aligner_class.return_value = mock_aligner
 
@@ -507,7 +511,7 @@ class TestCreateAligner:
     @patch('cnotebook.core.align.OEMCSSearchAligner')
     def test_create_aligner_molbase_mcss(self, mock_aligner_class):
         """Test creating aligner with OEMolBase and mcss method"""
-        mock_mol = MagicMock(spec=oechem.OEMolBase)
+        mock_mol = _mol("c1ccccc1O")
         mock_aligner = MagicMock()
         mock_aligner_class.return_value = mock_aligner
 
@@ -588,8 +592,8 @@ class TestOEMCSSearchAlignerInit:
         oechem.OESmilesToMol(mol, "c1ccccc1")
         func = object()
 
-        with patch('cnotebook.core.align.oechem.OEMCSSearch', _RecordingMCS), \
-             patch('cnotebook.core.align.oechem.OEMCSMaxBondsCompleteCycles', return_value=func):
+        with patch('openeye.oechem.OEMCSSearch', _RecordingMCS), \
+             patch('openeye.oechem.OEMCSMaxBondsCompleteCycles', return_value=func):
             aligner = OEMCSSearchAligner(mol)
 
         assert aligner.refmol is not None
@@ -602,8 +606,8 @@ class TestOEMCSSearchAlignerInit:
         oechem.OESmilesToMol(mol, "c1ccccc1")
         func = object()
 
-        with patch('cnotebook.core.align.oechem.OEMCSSearch', _RecordingMCS), \
-             patch('cnotebook.core.align.oechem.OEMCSMaxAtoms', return_value=func):
+        with patch('openeye.oechem.OEMCSSearch', _RecordingMCS), \
+             patch('openeye.oechem.OEMCSMaxAtoms', return_value=func):
             aligner = OEMCSSearchAligner(mol, func="atoms")
 
         assert aligner.mcss.func is func
@@ -620,7 +624,7 @@ class TestOEMCSSearchAlignerInit:
         mol = oechem.OEGraphMol()
         oechem.OESmilesToMol(mol, "c1ccccc1")
 
-        with patch('cnotebook.core.align.oechem.OEMCSSearch', _RecordingMCS):
+        with patch('openeye.oechem.OEMCSSearch', _RecordingMCS):
             aligner = OEMCSSearchAligner(mol, min_atoms=6)
 
         assert aligner.mcss.min_atoms == 6
@@ -765,8 +769,8 @@ class TestOEMCSSearchAlignerFuncVariants:
         oechem.OESmilesToMol(mol, "c1ccccc1")
         func = object()
 
-        with patch('cnotebook.core.align.oechem.OEMCSSearch', _RecordingMCS), \
-             patch('cnotebook.core.align.oechem.OEMCSMaxBonds', return_value=func):
+        with patch('openeye.oechem.OEMCSSearch', _RecordingMCS), \
+             patch('openeye.oechem.OEMCSMaxBonds', return_value=func):
             aligner = OEMCSSearchAligner(mol, func="bonds")
 
         assert aligner.mcss.func is func
@@ -777,8 +781,8 @@ class TestOEMCSSearchAlignerFuncVariants:
         oechem.OESmilesToMol(mol, "c1ccccc1")
         func = object()
 
-        with patch('cnotebook.core.align.oechem.OEMCSSearch', _RecordingMCS), \
-             patch('cnotebook.core.align.oechem.OEMCSMaxAtomsCompleteCycles', return_value=func):
+        with patch('openeye.oechem.OEMCSSearch', _RecordingMCS), \
+             patch('openeye.oechem.OEMCSMaxAtomsCompleteCycles', return_value=func):
             aligner = OEMCSSearchAligner(mol, func="atoms_and_cycles")
 
         assert aligner.mcss.func is func
@@ -898,29 +902,26 @@ def test_report_dataclasses():
 
 
 def test_mcss_validate_never_calls_single_match():
-    """Prove OEMCSSearchAligner.validate uses Match iterator, never SingleMatch."""
+    """Prove OEMCSSearchAligner.validate uses the Match iterator, never SingleMatch."""
     class FakeMCSSearch:
+        def __init__(self, real):
+            self._real = real
+
         def SingleMatch(self, mol):
             raise AssertionError("SingleMatch must not be called")
-        
-        def Match(self, mol, exhaust):
-            # Return empty iterator for no match, one item for match
-            if mol.NumAtoms() > 5:
-                return iter([object()])
-            return iter([])
-    
-    fake_mcss = FakeMCSSearch()
-    aligner = OEMCSSearchAligner.__new__(OEMCSSearchAligner)
-    aligner.mcss = fake_mcss
-    aligner.refmol = None
-    
+
+        def Match(self, mol, exhaust=True):
+            return self._real.Match(mol, exhaust)
+
+    aligner = OEMCSSearchAligner(_mol("c1ccccc1O"), min_atoms=6)
+    aligner.mcss = FakeMCSSearch(aligner.mcss)
+
     # Small molecule - no match
-    small_mol = _mol("CC")
-    assert aligner.validate(small_mol) is False
-    
+    assert aligner.validate(_mol("CC")) is False
+
     # Large molecule - match
-    large_mol = _mol("c1ccccc1O")
-    assert aligner.validate(large_mol) is True
+    assert aligner.validate(_mol("c1ccccc1O")) is True
+
 
 
 def test_subsearch_reference_immutability():

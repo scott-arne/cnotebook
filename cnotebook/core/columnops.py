@@ -543,7 +543,7 @@ def fingerprint_similarity(
     make_fp = fingerprint_maker(fptype=fptype, num_bits=num_bits, min_distance=min_distance,
                                 max_distance=max_distance, atom_type=atom_type, bond_type=bond_type)
     ref_fp = make_fp(ref)
-    if not ref_fp.IsValid():
+    if ref_fp is None:
         warn("Fingerprint from reference molecule is invalid")
         return empty
 
@@ -569,7 +569,7 @@ def fingerprint_similarity(
         target_mol = oechem.OEMol(mol)
         ref_mol = oechem.OEMol(ref)
         target_fp = make_fp(target_mol)
-        if not target_fp.IsValid():
+        if target_fp is None:
             _append_skipped_row(result)
             continue
 
