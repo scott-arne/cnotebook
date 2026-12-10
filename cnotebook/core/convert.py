@@ -16,7 +16,7 @@ from cnotebook.core.moldata import MapData, MoleculeData
 from cnotebook.core.types import ObjectKind
 from cnotebook.core.vocabulary import BINARY_MAP_FORMATS as _BINARY_MAP_FORMATS
 from cnotebook.core.vocabulary import TEXT_MAP_FORMATS as _TEXT_MAP_FORMATS
-from cnotebook.engines import engine_for, find_molecule_engine, get_engine
+from cnotebook.engines import engine_for, find_molecule_engine, get_engine, toolkit_of
 
 log = logging.getLogger("cnotebook")
 
@@ -26,9 +26,6 @@ _SUPPORTED_MAP_FORMATS = _BINARY_MAP_FORMATS | _TEXT_MAP_FORMATS
 
 # The generator named in the "lacks 3D coordinates" warning
 _CONFORMER_GENERATOR = {"openeye": "OEOmega", "rdkit": "ETKDG"}
-
-# OpenEye's SWIG classes report the bare extension module, so a scalar grid says "oegrid"
-_OPENEYE_GRID_MODULES = ("oegrid", "openeye.oegrid")
 
 
 def convert_molecule(mol: Any, name: str | None = None, disabled: bool = False, *, generate_3d: bool = True) -> MoleculeData:
@@ -113,7 +110,8 @@ def convert_map(map_input: str | Path | Any, name: str | None = None, format: st
     """
     if isinstance(map_input, (str, Path)):
         return _convert_map_path(Path(map_input), name=name, format=format)
-    if type(map_input).__module__ in _OPENEYE_GRID_MODULES:
+    # MRO-aware so subclasses defined in user code count; the engine validates the grid type
+    if toolkit_of(map_input) == "openeye":
         data, title = get_engine("openeye").scalar_grid_to_ccp4(map_input)
         return MapData(
             name=name or title or "map", data=base64.b64encode(data).decode("ascii"),

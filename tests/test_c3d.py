@@ -839,6 +839,35 @@ class TestC3DMapConversion:
         assert data.encoding == "base64"
         assert len(data.data) > 0
 
+    def test_convert_map_accepts_oescalar_grid_subclass(self):
+        """A user-defined OEScalarGrid subclass should convert like the base class."""
+        from openeye import oegrid
+
+        from cnotebook.c3d.convert import convert_map
+
+        class UserGrid(oegrid.OEScalarGrid):
+            pass
+
+        grid = UserGrid()
+        assert grid.SetDim(2, 2, 2)
+        assert grid.SetMid(0.0, 0.0, 0.0)
+        assert grid.SetSpacing(1.0)
+        assert grid.SetTitle("sub-title")
+
+        data = convert_map(grid)
+
+        assert type(grid).__module__ == __name__
+        assert data.name == "sub-title"
+        assert data.format == "ccp4"
+        assert len(data.data) > 0
+
+    def test_convert_map_rejects_non_grid_object(self):
+        """An object that is neither a path nor an OpenEye grid should raise TypeError."""
+        from cnotebook.c3d.convert import convert_map
+
+        with pytest.raises(TypeError):
+            convert_map(object())
+
 
 # ---------------------------------------------------------------------------
 # TestC3DPayload
