@@ -90,6 +90,43 @@ class TestStyledOutput:
         svg = _svg(_mol(), OPENEYE.derive("roomy", margin=20.0, background="#EEEEEE"))
         assert re.search(r'<rect[^>]*fill="(#eee|#eeeeee)"', svg, re.IGNORECASE)
 
+    def test_sparse_atom_palette_uses_default_atom_color(self):
+        """Elements missing from atom_colors take default_atom_color, not OpenEye's own colour."""
+        import dataclasses
+
+        style = dataclasses.replace(
+            OPENEYE, name="sparse", atom_colors={6: OPENEYE.atom_colors[6]},
+            default_atom_color=OPENEYE.default_atom_color.parse("#00FF00"),
+        )
+        svg = _svg(_mol("CCON", ""), style)
+        assert re.search(r'fill="(lime|#00ff00)"', svg, re.IGNORECASE)
+        opts = oedepict.OE2DMolDisplayOptions()
+        apply_style(opts, style)
+        green = oechem.OEColor(0, 255, 0)
+        assert opts.GetAtomColor(7) == green
+        assert opts.GetAtomColor(8) == green
+        assert opts.GetAtomColor(6) != green
+
+    @pytest.mark.parametrize(("margin", "used"), [(0.0, 2.5), (1.0, 2.5), (2.4, 2.5), (2.5, 2.5), (8.0, 8.0)])
+    def test_unsupported_margin_clamps_with_warning(self, margin, used, capfd):
+        """OpenEye rejects margins below 2.5; the engine uses 2.5, warns, and stays quiet."""
+        from cnotebook.core import errors
+
+        errors._reset_warn_once()
+        style = OPENEYE.derive("tight", margin=margin)
+        opts = oedepict.OE2DMolDisplayOptions()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            apply_style(opts, style)
+        for side in (oedepict.OEMargin_Top, oedepict.OEMargin_Left):
+            assert opts.GetMargin(side) == used
+        cn = [w for w in caught if issubclass(w.category, CNotebookWarning)]
+        assert len(cn) == (1 if margin < 2.5 else 0)
+        if cn:
+            assert "tight" in str(cn[0].message) and str(margin) in str(cn[0].message)
+            assert "2.5" in str(cn[0].message)
+        assert "invalid margin" not in capfd.readouterr().err
+
     def test_unknown_font_family_warns_once(self):
         """A font family OpenEye cannot draw falls back to Arial with one warning per session."""
         from cnotebook.core import errors
@@ -107,3 +144,9 @@ class TestStyledOutput:
         ctx = CNotebookContext(structure_scale=0.5, style=OPENEYE.derive("big", bond_length=50.0))
         assert ctx.effective_scale == 25.0
         assert CNotebookContext(structure_scale=0.6).effective_scale == pytest.approx(22.5)
+
+
+def test_non_string_font_family_is_rejected():
+    """font_family must be a string, so apply_style never sees another type."""
+    with pytest.raises(ValueError, match="font_family"):
+        OPENEYE.derive("bad", font_family=123)

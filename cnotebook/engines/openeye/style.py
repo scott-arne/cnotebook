@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 from openeye import oechem, oedepict
@@ -17,6 +19,9 @@ if TYPE_CHECKING:
 
 __all__ = ["apply_style", "changed_fields", "oe_color", "structure_scale_px"]
 
+# OpenEye ignores SetMargins values below 2.5 percent (probed: 2.4 is rejected, 2.5 accepted).
+_MIN_MARGIN = 2.5
+_MAX_ATOMIC_NUMBER = 118
 _FONT_FAMILIES = {
     "sans": oedepict.OEFontFamily_Arial,
     "arial": oedepict.OEFontFamily_Arial,
@@ -41,6 +46,17 @@ _NOT_DISPLAY_OPTIONS = frozenset({
     "name", "description", "bond_length", "bond_width_scaling", "highlight_color", "highlight_palette",
     "contrast_palette", "highlight_style", "placeholder_font_size", "placeholder_colors", "engine_overrides",
 })
+
+
+@contextmanager
+def _quiet_toolkit() -> Iterator[None]:
+    """Silence OpenEye's own warnings for a call whose problems this module reports itself."""
+    level = oechem.OEThrow.GetLevel()
+    oechem.OEThrow.SetLevel(oechem.OEErrorLevel_Error)
+    try:
+        yield
+    finally:
+        oechem.OEThrow.SetLevel(level)
 
 
 def changed_fields(style: Style) -> frozenset[str]:
@@ -74,12 +90,11 @@ def apply_style(opts: oedepict.OE2DMolDisplayOptions, style: Style) -> None:
     changed = changed_fields(style) - _NOT_DISPLAY_OPTIONS
     if not changed:
         return
-    if "atom_colors" in changed:
-        for z, color in style.atom_colors.items():
-            if OPENEYE.atom_colors.get(z) != color:
-                opts.SetAtomColor(z, oe_color(color))
-    if "default_atom_color" in changed:
-        opts.SetAtomColor(0, oe_color(style.default_atom_color))
+    if changed & {"atom_colors", "default_atom_color"}:
+        # SetAtomColor(0, ...) does not override OpenEye's per-element defaults, so an
+        # element missing from a sparse palette must be set to the fallback explicitly.
+        for z in range(_MAX_ATOMIC_NUMBER + 1):
+            opts.SetAtomColor(z, oe_color(style.atom_colors.get(z, style.default_atom_color)))
     if changed & {"bond_color", "bond_width"}:
         pen = opts.GetDefaultBondPen()
         pen.SetForeColor(oe_color(style.bond_color))
@@ -126,4 +141,13 @@ def apply_style(opts: oedepict.OE2DMolDisplayOptions, style: Style) -> None:
     if "hydrogen_style" in changed:
         opts.SetHydrogenStyle(hydrogen_flags(style.hydrogen_style))
     if "margin" in changed:
-        opts.SetMargins(style.margin)
+        margin = style.margin
+        if margin < _MIN_MARGIN:
+            warn_once(
+                f"openeye-style-margin-{style.name}-{margin}",
+                f"Style {style.name!r}: margin {margin} is below the {_MIN_MARGIN} percent OpenEye "
+                f"supports; using {_MIN_MARGIN}",
+            )
+            margin = _MIN_MARGIN
+        with _quiet_toolkit():
+            opts.SetMargins(margin)

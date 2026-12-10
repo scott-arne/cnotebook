@@ -465,6 +465,7 @@ class TestStyleTables:
             ('[styles.x]\nbase = "missing"\n', "missing"),
             ('[styles.x]\nbase = "openeye"\nbond_widht = 3\n', "bond_widht"),
             ('[styles.x]\nbase = "openeye"\nbond_width = -1\n', "bond_width"),
+            ('[styles.x]\nbase = "openeye"\nfont_family = 123\n', "font_family"),
             ('[styles.x]\nbase = "openeye"\nname = "y"\n', "name"),
             ('[styles.openeye]\nbase = "openeye"\n', "openeye"),
         ],

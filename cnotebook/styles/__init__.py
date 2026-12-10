@@ -103,6 +103,10 @@ def coerce_field(name: str, value: Any) -> Any:
             return {str(k): Color.parse(v) for k, v in dict(value).items()}
         if name == "highlight_style":
             return HighlightStyle.parse(value)
+        if name == "font_family":
+            if not isinstance(value, str) or not value:
+                raise ValueError(f"font_family must be a non-empty string (got {value!r})")
+            return value
         if name in _POSITIVE_FIELDS or name in _NON_NEGATIVE_FIELDS:
             return _number(name, value)
         if name == "engine_overrides":
@@ -192,6 +196,8 @@ class Style:
             raise ValueError(f"wedge_style must be one of {WEDGE_STYLES} (got {self.wedge_style!r})")
         if self.aromatic_style not in AROMATIC_STYLES:
             raise ValueError(f"aromatic_style must be one of {AROMATIC_STYLES} (got {self.aromatic_style!r})")
+        if not isinstance(self.font_family, str) or not self.font_family:
+            raise ValueError(f"font_family must be a non-empty string (got {self.font_family!r})")
         hydrogen_flags(self.hydrogen_style)
         if not isinstance(self.bond_width_scaling, bool):
             raise ValueError(f"bond_width_scaling must be a bool (got {self.bond_width_scaling!r})")  # noqa: TRY004
