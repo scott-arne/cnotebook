@@ -19,8 +19,10 @@ if TYPE_CHECKING:
 
 __all__ = ["apply_style", "changed_fields", "oe_color", "structure_scale_px"]
 
-# OpenEye ignores SetMargins values below 2.5 percent (probed: 2.4 is rejected, 2.5 accepted).
+# OpenEye's SetMargins accepts 2.5 to 50 percent and silently keeps its default outside that
+# range (probed: 2.4 and 50.0001 are rejected, 2.5 and 50 accepted).
 _MIN_MARGIN = 2.5
+_MAX_MARGIN = 50.0
 _MAX_ATOMIC_NUMBER = 118
 _FONT_FAMILIES = {
     "sans": oedepict.OEFontFamily_Arial,
@@ -141,13 +143,12 @@ def apply_style(opts: oedepict.OE2DMolDisplayOptions, style: Style) -> None:
     if "hydrogen_style" in changed:
         opts.SetHydrogenStyle(hydrogen_flags(style.hydrogen_style))
     if "margin" in changed:
-        margin = style.margin
-        if margin < _MIN_MARGIN:
+        margin = min(max(style.margin, _MIN_MARGIN), _MAX_MARGIN)
+        if margin != style.margin:
             warn_once(
-                f"openeye-style-margin-{style.name}-{margin}",
-                f"Style {style.name!r}: margin {margin} is below the {_MIN_MARGIN} percent OpenEye "
-                f"supports; using {_MIN_MARGIN}",
+                f"openeye-style-margin-{style.name}-{style.margin}",
+                f"Style {style.name!r}: margin {style.margin} is outside the {_MIN_MARGIN} to "
+                f"{_MAX_MARGIN} percent range OpenEye supports; using {margin}",
             )
-            margin = _MIN_MARGIN
         with _quiet_toolkit():
             opts.SetMargins(margin)
