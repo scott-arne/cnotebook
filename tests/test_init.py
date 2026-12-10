@@ -1174,8 +1174,8 @@ def test_marimo_attach_import_orders(order):
 def test_marimo_alone_still_gets_the_adapter_and_its_openeye_hooks():
     """A marimo session with no frame library still has the marimo adapter and its hooks.
 
-    The adapter registers a ``_mime_`` method on four OpenEye types from its module body, so
-    rendering a bare molecule in marimo depends on ``cnotebook.marimo_ext`` being imported at
+    The adapter registers a post-import hook that attaches ``_mime_`` to four OpenEye types once
+    ``openeye`` is imported, so rendering a bare molecule in marimo depends on ``cnotebook.marimo_ext`` being imported at
     all. Nothing here imports it but the marimo post-import hook: the pandas and polars
     adapters, which would pull it in as a side effect, are never reached.
     """
