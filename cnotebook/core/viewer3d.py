@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from cnotebook.core.convert import MoleculeData
+from cnotebook.core.moldata import MoleculeData
 
 _STATIC_DIR = Path(__file__).parent / "static"
 _3DMOL_JS = (_STATIC_DIR / "3Dmol-min.js").read_text()

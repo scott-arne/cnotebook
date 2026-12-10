@@ -6,6 +6,8 @@ from openeye import oechem, oedepict
 
 from cnotebook.core.errors import EngineUnavailableError
 from cnotebook.engines.base import Capability
+from cnotebook.engines.openeye import io as _io
+from cnotebook.engines.openeye import threed as _threed
 from cnotebook.engines.openeye.depict import DepictMixin
 from cnotebook.engines.openeye.fingerprints import FingerprintMixin
 from cnotebook.engines.openeye.match import MatchMixin
@@ -19,6 +21,33 @@ class OpenEyeEngine(MoleculeMixin, DepictMixin, MatchMixin, FingerprintMixin):
 
     name = "openeye"
     capabilities: frozenset[Capability] = frozenset(Capability)
+
+    def ensure_3d(self, mol, *, generate):
+        return _threed.ensure_3d(mol, generate=generate)
+
+    def conformers(self, mol):
+        return _threed.conformers(mol)
+
+    def to_sdf(self, mol):
+        return _threed.to_sdf(mol)
+
+    def to_pdb(self, mol):
+        return _threed.to_pdb(mol)
+
+    def has_residue_info(self, mol):
+        return _threed.has_residue_info(mol)
+
+    def design_unit_to_pdb(self, du):
+        return _threed.design_unit_to_pdb(du)
+
+    def scalar_grid_to_ccp4(self, grid):
+        return _threed.scalar_grid_to_ccp4(grid)
+
+    def read(self, data, fmt):
+        return _io.read(data, fmt)
+
+    def read_design_unit(self, data):
+        return _io.read_design_unit(data)
 
 
 def create_engine() -> OpenEyeEngine:

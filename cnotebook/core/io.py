@@ -1,29 +1,18 @@
-"""Wire-format loader: parse HTTP-supplied structure strings into OE objects.
+"""Wire-format loader: parse HTTP-supplied structure strings into molecules of the default engine.
 
 This is the input boundary for the HTTP API. It keeps all chemistry parsing in
-the core (not the web layer) and never lets raw OpenEye errors escape: callers
+the core (not the web layer) and never lets raw toolkit errors escape: callers
 get a typed MoleculeParseError instead.
 """
 
 from __future__ import annotations
 
 import base64
+from typing import Any
 
-from openeye import oechem
-
-from cnotebook.core.vocabulary import (
-    BINARY_MOLECULE_FORMATS,
-    MOLECULE_FORMATS,
-)
-
-# Text molecule formats handled by oemolistream, mapped to their OEFormat code.
-_STREAM_FORMATS = {
-    "sdf": oechem.OEFormat_SDF,
-    "mol": oechem.OEFormat_MDL,
-    "mol2": oechem.OEFormat_MOL2,
-    "pdb": oechem.OEFormat_PDB,
-    "oeb": oechem.OEFormat_OEB,
-}
+from cnotebook.core.errors import MoleculeReadError
+from cnotebook.core.vocabulary import BINARY_MOLECULE_FORMATS, MOLECULE_FORMATS
+from cnotebook.engines import default_engine, get_engine
 
 
 class MoleculeParseError(ValueError):
@@ -66,24 +55,13 @@ def _decode(data: str, format: str, encoding: str) -> bytes | str:
     raise MoleculeParseError(f"Unknown encoding '{encoding}'.", format)
 
 
-def _parse_smiles_record(line: str, line_number: int) -> oechem.OEGraphMol | None:
-    """Parse a single SMILES record line.
-
-    :param line: SMILES string (may include whitespace or title).
-    :param line_number: Line number for error reporting.
-    :returns: Parsed molecule with title, or None if the line is blank.
-    :raises MoleculeParseError: If the SMILES cannot be parsed.
-    """
-    if not line.strip():
-        return None
-    mol = oechem.OEGraphMol()
-    if not oechem.OESmilesToMol(mol, line.strip()):
-        raise MoleculeParseError(f"Could not parse SMILES on line {line_number}.", "smiles")
-    return mol
+def _check_format(format: str) -> None:
+    if format not in MOLECULE_FORMATS or format == "oedu":
+        raise MoleculeParseError(f"Unsupported molecule format '{format}'.", format)
 
 
-def load_molecules(data: str, format: str, encoding: str = "utf8") -> list[oechem.OEGraphMol]:
-    """Parse every record in *data* into OE molecules.
+def load_molecules(data: str, format: str, encoding: str = "utf8") -> list[Any]:
+    """Parse every record in *data* into molecules of the default engine.
 
     :param data: Structure text (or base64 for binary formats).
     :param format: One of :data:`cnotebook.core.vocabulary.MOLECULE_FORMATS` (not ``oedu``).
@@ -91,82 +69,45 @@ def load_molecules(data: str, format: str, encoding: str = "utf8") -> list[oeche
     :returns: A list of parsed molecules (possibly length 1).
     :raises MoleculeParseError: On unknown format, decode failure, or unreadable input.
     """
-    if format not in MOLECULE_FORMATS or format == "oedu":
-        raise MoleculeParseError(f"Unsupported molecule format '{format}'.", format)
-
+    _check_format(format)
     decoded = _decode(data, format, encoding)
-
-    if format == "smiles":
-        mols: list[oechem.OEGraphMol] = []
-        for number, line in enumerate(str(decoded).splitlines(), start=1):
-            mol = _parse_smiles_record(line, number)
-            if mol is not None:
-                mols.append(mol)
-        if not mols:
-            raise MoleculeParseError("No molecules found in smiles input.", format)
-        return mols
-
-    if format == "inchi":
-        mol = oechem.OEGraphMol()
-        if not oechem.OEInChIToMol(mol, str(decoded).strip()):
-            raise MoleculeParseError("Could not parse InChI.", format)
-        return [mol]
-
-    oeformat = _STREAM_FORMATS[format]
-    ims = oechem.oemolistream()
-    ims.SetFormat(oeformat)
-    if isinstance(decoded, bytes):
-        if not ims.openstring(decoded):
-            raise MoleculeParseError(f"Could not open {format} input stream.", format)
-    else:
-        if not ims.openstring(decoded.encode("utf-8")):
-            raise MoleculeParseError(f"Could not open {format} input stream.", format)
-
-    mols = []
-    for mol in ims.GetOEGraphMols():
-        mols.append(oechem.OEGraphMol(mol))
+    try:
+        mols = list(default_engine().read(decoded, format))
+    except MoleculeReadError as exc:
+        raise MoleculeParseError(str(exc), format) from exc
     if not mols:
         raise MoleculeParseError(f"No molecules found in {format} input.", format)
     return mols
 
 
-def load_molecule(data: str, format: str, encoding: str = "utf8") -> oechem.OEGraphMol:
-    """Parse the FIRST record from *data*.
+def load_molecule(data: str, format: str, encoding: str = "utf8") -> Any:
+    """Parse the FIRST record from *data*; later records are not parsed.
 
     :raises MoleculeParseError: As in :func:`load_molecules`.
     """
-    if format not in MOLECULE_FORMATS or format == "oedu":
-        raise MoleculeParseError(f"Unsupported molecule format '{format}'.", format)
-
+    _check_format(format)
     decoded = _decode(data, format, encoding)
-
-    if format == "smiles":
-        # Parse only the first non-blank SMILES record
-        for number, line in enumerate(str(decoded).splitlines(), start=1):
-            mol = _parse_smiles_record(line, number)
-            if mol is not None:
-                return mol
-        raise MoleculeParseError("No molecules found in smiles input.", format)
-
-    # For other formats, use load_molecules and return first
-    return load_molecules(data, format, encoding)[0]
+    try:
+        first = next(iter(default_engine().read(decoded, format)), None)
+    except MoleculeReadError as exc:
+        raise MoleculeParseError(str(exc), format) from exc
+    if first is None:
+        raise MoleculeParseError(f"No molecules found in {format} input.", format)
+    return first
 
 
-def load_design_unit(data: str, encoding: str = "base64") -> oechem.OEDesignUnit:
+def load_design_unit(data: str, encoding: str = "base64") -> Any:
     """Parse an OpenEye design unit from base64-encoded ``.oedu`` bytes.
 
-    Uses ``oeisstream`` (an in-memory string stream) with the 3-arg
-    ``OEReadDesignUnit(ifs, du, type)`` overload — verified against the toolkit
-    (``oeistream`` has no ``openstring``; the reader is filename- or
-    ``oeisstream``-based).
+    Design units exist only in the OpenEye Toolkits, so this always uses the OpenEye engine.
 
     :raises MoleculeParseError: On decode failure or unreadable design unit.
+    :raises EngineUnavailableError: When the OpenEye Toolkits are not installed or licensed.
     """
     raw = _decode(data, "oedu", encoding)
     if not isinstance(raw, bytes):  # pragma: no cover - oedu is always binary
         raise MoleculeParseError("Design units require base64 encoding.", "oedu")
-    du = oechem.OEDesignUnit()
-    ifs = oechem.oeisstream(raw)
-    if not oechem.OEReadDesignUnit(ifs, du, oechem.OEDesignUnitFileType_OEDesignUnit):
-        raise MoleculeParseError("Could not read design unit.", "oedu")
-    return du
+    try:
+        return get_engine("openeye").read_design_unit(raw)
+    except MoleculeReadError as exc:
+        raise MoleculeParseError(str(exc), "oedu") from exc

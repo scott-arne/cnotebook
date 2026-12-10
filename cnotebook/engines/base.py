@@ -190,12 +190,71 @@ class Engine(Protocol):
     def fingerprint_overlap_detail(self, ref: Any, mol: Any, spec: FingerprintSpec) -> FingerprintOverlap | None: ...
 
     # 3D and I/O
-    def ensure_3d(self, mol: Any, *, generate: bool) -> tuple[Any, bool]: ...
-    def conformers(self, mol: Any) -> list[Any]: ...
+    def ensure_3d(self, mol: Any, *, generate: bool) -> tuple[Any, bool]:
+        """Make sure *mol* has 3D coordinates, generating one conformer when asked.
+
+        :param mol: Molecule.
+        :param generate: Generate coordinates when *mol* is not 3D.
+        :returns: ``(mol, False)`` when *mol* is already 3D or *generate* is false; otherwise
+            a copy with one generated conformer and ``True``.
+        :raises ValueError: ``"Failed to generate 3D coordinates for molecule '<title>'"``.
+        """
+        ...
+
+    def conformers(self, mol: Any) -> list[Any]:
+        """Single-conformer copies of *mol*, in the molecule's order.
+
+        :raises TypeError: OpenEye raises ``"Expected OEMCMolBase, got <type>"`` for a
+            molecule type that cannot hold conformers.
+        """
+        ...
+
     def to_sdf(self, mol: Any) -> str: ...
     def to_pdb(self, mol: Any) -> str: ...
-    def has_residue_info(self, mol: Any) -> bool: ...
-    def read(self, data: str | bytes, fmt: str) -> Iterator[Any]: ...
+    def has_residue_info(self, mol: Any) -> bool:
+        """True when *mol* holds more than one standard amino-acid residue."""
+        ...
+
+    def read(self, data: str | bytes, fmt: str) -> Iterator[Any]:
+        """Lazily parse molecules from text or bytes.
+
+        :param data: Structure text or bytes.
+        :param fmt: One of ``smiles``, ``inchi``, ``sdf``, ``mol``, ``mol2``, ``pdb``, ``oeb``.
+        :returns: An iterator of molecules; an empty result yields nothing.
+        :raises MoleculeReadError: ``smiles`` raises ``"Could not parse SMILES on line <n>."``
+            (1-based, blank lines skipped but counted); ``inchi`` raises ``"Could not parse
+            InChI."``; stream formats raise ``"Could not open <fmt> input stream."``.
+        """
+        ...
+
+    def design_unit_to_pdb(self, du: Any) -> tuple[str, int, str]:
+        """PDB text of a design unit's target complex with the ligand as HETATM.
+
+        :param du: Design unit.
+        :returns: ``(pdb_text, atom_count, title)``.
+        :raises EngineCapabilityError: When the engine has no design units.
+        """
+        ...
+
+    def scalar_grid_to_ccp4(self, grid: Any) -> tuple[bytes, str | None]:
+        """Write a scalar grid as CCP4 map bytes.
+
+        :param grid: The engine's scalar grid object.
+        :returns: ``(ccp4_bytes, title or None)``.
+        :raises TypeError: If *grid* is not a scalar grid.
+        :raises EngineCapabilityError: When the engine has no scalar grids.
+        """
+        ...
+
+    def read_design_unit(self, data: bytes) -> Any:
+        """Read one design unit from ``.oedu`` bytes.
+
+        :param data: Raw design-unit bytes.
+        :returns: The design unit.
+        :raises MoleculeReadError: If the bytes cannot be read.
+        :raises EngineCapabilityError: When the engine has no design units.
+        """
+        ...
 
     # diagnostics
     def quiet(self) -> AbstractContextManager[None]: ...

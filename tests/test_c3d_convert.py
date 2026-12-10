@@ -189,27 +189,25 @@ class TestConvertDesignUnit:
 
 
 class TestEnsure3DCoords:
-    """Tests for the _ensure_3d_coords helper."""
+    """Tests for 3D generation behind convert_molecule (Engine.ensure_3d)."""
 
     def test_ensure_3d_coords_generates_conformer(self):
         """A SMILES-only molecule (dimension 0) should get 3D coords via Omega."""
-        from cnotebook.core.convert import _ensure_3d_coords
-
         mol = oechem.OEMol()
         oechem.OESmilesToMol(mol, "CCO")
         assert mol.GetDimension() == 0
 
-        with pytest.warns(CNotebookWarning, match="lacks 3D coordinates"):
-            result = _ensure_3d_coords(mol)
-        # Omega should have produced a molecule with dimension >= 2
-        assert result.GetDimension() >= 2
+        with pytest.warns(CNotebookWarning, match="lacks 3D coordinates; generating with OEOmega"):
+            data = convert_molecule(mol)
+        assert _has_nonzero_z(data.data)
+        assert mol.GetDimension() == 0
 
     def test_ensure_3d_coords_3d_passthrough(self, mol_3d):
         """A molecule that already has 3D coords should be returned unchanged."""
-        from cnotebook.core.convert import _ensure_3d_coords
+        from cnotebook.engines import get_engine
 
-        result = _ensure_3d_coords(mol_3d)
-        assert result is mol_3d
+        result, generated = get_engine("openeye").ensure_3d(mol_3d, generate=True)
+        assert result is mol_3d and generated is False
 
 
 def _two_d_molecule():
@@ -340,3 +338,15 @@ def test_convert_conformers_rejects_a_single_conformer_type():
     """An OEGraphMol holds no conformers at all, whatever its coordinates."""
     with pytest.raises(TypeError, match="OEMCMolBase"):
         convert_conformers(_two_d_molecule())
+
+
+def test_convert_molecule_rejects_non_molecules_with_the_4x_message():
+    with pytest.raises(TypeError, match="Expected OEMolBase"):
+        convert_molecule("CCO")
+
+
+def test_moldata_classes_are_the_convert_classes():
+    from cnotebook.core import moldata
+    from cnotebook.core.convert import MapData, MoleculeData
+
+    assert MoleculeData is moldata.MoleculeData and MapData is moldata.MapData

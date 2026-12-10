@@ -102,3 +102,11 @@ def warn_once(key: str, message: str, *, stacklevel: int = 2) -> None:
 def _reset_warn_once() -> None:
     """Forget every key seen by :func:`warn_once` (tests only)."""
     _WARNED_KEYS.clear()
+
+
+class MoleculeReadError(CNotebookError, ValueError):
+    """An engine could not read a molecule or design unit from text or bytes.
+
+    The message is the user-facing reason; ``cnotebook.core.io`` turns it into a
+    ``MoleculeParseError`` that also names the input format.
+    """
