@@ -217,6 +217,31 @@ def test_highlight_with_an_openeye_query_object_is_openeye_only():
     assert entry.engine == "openeye"
 
 
+def _mcs_query(smiles):
+    search = oechem.OEMCSSearch(oechem.OEMCSType_Approximate)
+    search.Init(_mol(smiles), oechem.OEExprOpts_DefaultAtoms, oechem.OEExprOpts_DefaultBonds)
+    return search
+
+
+def test_highlight_accepts_an_initialized_mcs_search():
+    mol = _mol("c1ccccc1O")
+    col = ListColumnAdapter([mol])
+    columnops.set_render_options(col, image_format="svg")
+    columnops.highlight(col, _mcs_query("c1ccccc1"), color="#3A6EC8", style=oedepict.OEHighlightStyle_Stick)
+    ctx = col.get_context(create=False)
+    highlighted = make_depiction(mol, ctx=ctx, apply_callbacks=True).to_html(ctx)
+    control = make_depiction(mol, ctx=ctx, apply_callbacks=False).to_html(ctx)
+    assert "#3a6ec8" in highlighted.lower() and "#3a6ec8" not in control.lower()
+
+
+def test_build_highlight_column_highlights_with_an_initialized_mcs_search():
+    ctx = CNotebookContext(image_format="svg")
+    [depiction] = columnops.build_highlight_column(
+        [_mol("c1ccccc1O")], [_mcs_query("c1ccccc1")], colors=["#3A6EC8"], ctx=ctx)
+    assert len(depiction.rules) == 1 and depiction.rules[0].matches
+    assert "#3a6ec8" in depiction.to_html(ctx).lower()
+
+
 def test_build_highlight_column_records_one_rule_per_pattern():
     ctx = CNotebookContext(image_format="svg")
     [depiction] = columnops.build_highlight_column([_mol("c1ccccc1CO")], ["c1ccccc1|CO"], ctx=ctx)

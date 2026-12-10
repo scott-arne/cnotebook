@@ -72,7 +72,7 @@ class MatchMixin:
         if isinstance(query, str):
             with self.quiet():
                 return bool(oechem.OESubSearch(query).IsValid())
-        if isinstance(query, (oechem.OESubSearch, oechem.OEMolBase)):
+        if isinstance(query, (oechem.OESubSearch, oechem.OEMCSSearch, oechem.OEMolBase)):
             return bool(query.IsValid())
         return False
 

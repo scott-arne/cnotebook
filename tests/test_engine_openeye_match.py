@@ -126,6 +126,16 @@ class TestMCS:
         assert ref.GetDimension() == 0
 
 
+class TestIsValidQuery:
+    def test_initialized_mcs_search_is_valid(self, engine):
+        search = oechem.OEMCSSearch(oechem.OEMCSType_Approximate)
+        search.Init(_mol("c1ccccc1O"), oechem.OEExprOpts_DefaultAtoms, oechem.OEExprOpts_DefaultBonds)
+        assert engine.is_valid_query(search) is True
+
+    def test_uninitialized_mcs_search_is_invalid(self, engine):
+        assert engine.is_valid_query(oechem.OEMCSSearch(oechem.OEMCSType_Approximate)) is False
+
+
 class TestSubstructureReference:
     """The 4.x OESubSearchAligner setup, moved into the engine."""
 
