@@ -19,7 +19,26 @@ import cnotebook.marimo_ext as me
 import cnotebook.polars_ext as pe
 from cnotebook.core.errors import CNotebookWarning
 from cnotebook.core.types import RenderedImage
-from cnotebook.marimo_ext import _display_mol
+from cnotebook.engines.openeye import notebook as oe_notebook
+
+NOTEBOOK = "cnotebook.engines.openeye.notebook"
+
+
+def _display_mol(mol):
+    """Call the molecule MIME method with the renderer looked up when called, so tests can patch it."""
+    return oe_notebook._mime(oe_notebook.molecule_to_html)(mol)
+
+
+def _display_display(disp):
+    return oe_notebook._mime(oe_notebook.display_to_html)(disp)
+
+
+def _display_du(du):
+    return oe_notebook._mime(oe_notebook.oedu_to_html)(du)
+
+
+def _display_image(img):
+    return oe_notebook._mime(oe_notebook.oeimage_to_html)(img)
 
 try:
     import oepandas as oepd
@@ -31,8 +50,8 @@ except ImportError:
 class TestDisplayMol:
     """Test the _display_mol function for Marimo integration"""
     
-    @patch('cnotebook.marimo_ext.oemol_to_html')
-    @patch('cnotebook.marimo_ext.cnotebook_context')
+    @patch(f'{NOTEBOOK}.molecule_to_html')
+    @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_display_mol_basic(self, mock_context_var, mock_oemol_to_html):
         """Test basic molecule display for Marimo"""
         # Setup mocks
@@ -59,8 +78,8 @@ class TestDisplayMol:
         # Verify oemol_to_html was called with correct parameters
         mock_oemol_to_html.assert_called_once_with(mock_mol, ctx=mock_ctx)
     
-    @patch('cnotebook.marimo_ext.oemol_to_html')
-    @patch('cnotebook.marimo_ext.cnotebook_context')
+    @patch(f'{NOTEBOOK}.molecule_to_html')
+    @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_display_mol_format_preserved(self, mock_context_var, mock_oemol_to_html):
         """Test that user's image format preference is preserved"""
         # Setup mocks
@@ -81,8 +100,8 @@ class TestDisplayMol:
         assert mock_ctx.image_format == "svg"
         assert mime_type == "text/html"
     
-    @patch('cnotebook.marimo_ext.oemol_to_html')
-    @patch('cnotebook.marimo_ext.cnotebook_context')
+    @patch(f'{NOTEBOOK}.molecule_to_html')
+    @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_display_mol_with_different_context(self, mock_context_var, mock_oemol_to_html):
         """Test display with different context settings"""
         # Setup mocks with custom context
@@ -116,8 +135,8 @@ class TestDisplayMol:
         assert mime_type == "text/html"
         assert html_content == '<svg>custom_molecule</svg>'
     
-    @patch('cnotebook.marimo_ext.oemol_to_html')
-    @patch('cnotebook.marimo_ext.cnotebook_context')
+    @patch(f'{NOTEBOOK}.molecule_to_html')
+    @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_display_mol_error_handling(self, mock_context_var, mock_oemol_to_html):
         """Test error handling in display function"""
         # Setup mocks
@@ -138,8 +157,8 @@ class TestDisplayMol:
     def test_display_mol_return_format(self):
         """Test that display function returns correct format for Marimo"""
         with (
-            patch('cnotebook.marimo_ext.oemol_to_html') as mock_oemol_to_html,
-            patch('cnotebook.marimo_ext.cnotebook_context') as mock_context_var,
+            patch(f'{NOTEBOOK}.molecule_to_html') as mock_oemol_to_html,
+            patch(f'{NOTEBOOK}.cnotebook_context') as mock_context_var,
         ):
             # Setup mocks
             mock_ctx = MagicMock()
@@ -165,17 +184,18 @@ class TestDisplayMol:
 class TestMarimoIntegration:
     """Test Marimo integration and monkey patching"""
 
-    def test_mime_method_is_display_mol(self):
-        """Test that the _mime_ method is our display function"""
-        # The _mime_ method should be the _display_mol function
-        assert oechem.OEMolBase._mime_ == _display_mol
+    def test_attach_marimo_gives_every_openeye_type_a_mime_method(self):
+        """attach_marimo patches the four OpenEye classes marimo asks for ``_mime_``."""
+        oe_notebook.attach_marimo()
+        for cls in (oechem.OEMolBase, oedepict.OE2DMolDisplay, oechem.OEDesignUnit, oedepict.OEImage):
+            assert callable(cls._mime_)
     
 
 class TestMarimoBehavior:
     """Test Marimo-specific behavior and integration"""
 
-    @patch('cnotebook.marimo_ext.oemol_to_html')
-    @patch('cnotebook.marimo_ext.cnotebook_context')
+    @patch(f'{NOTEBOOK}.molecule_to_html')
+    @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_format_preserved_for_marimo(self, mock_context_var, mock_oemol_to_html):
         """Test that user's image format preference is preserved in Marimo"""
         # Setup context with SVG format
@@ -198,8 +218,8 @@ class TestMarimoBehavior:
     def test_marimo_mime_format_compatibility(self):
         """Test that the return format is compatible with Marimo's expectations"""
         with (
-            patch('cnotebook.marimo_ext.oemol_to_html') as mock_oemol_to_html,
-            patch('cnotebook.marimo_ext.cnotebook_context') as mock_context_var,
+            patch(f'{NOTEBOOK}.molecule_to_html') as mock_oemol_to_html,
+            patch(f'{NOTEBOOK}.cnotebook_context') as mock_context_var,
         ):
             # Setup mocks
             mock_ctx = MagicMock()
@@ -220,8 +240,8 @@ class TestMarimoBehavior:
             assert mime_type == "text/html"
             assert isinstance(content, str)
     
-    @patch('cnotebook.marimo_ext.oemol_to_html')
-    @patch('cnotebook.marimo_ext.cnotebook_context')
+    @patch(f'{NOTEBOOK}.molecule_to_html')
+    @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_context_isolation(self, mock_context_var, mock_oemol_to_html):
         """Test that context changes don't affect global context"""
         # Setup mock context
@@ -251,8 +271,8 @@ class TestMarimoBehavior:
 class TestEdgeCases:
     """Test edge cases and error conditions"""
     
-    @patch('cnotebook.marimo_ext.oemol_to_html')
-    @patch('cnotebook.marimo_ext.cnotebook_context')
+    @patch(f'{NOTEBOOK}.molecule_to_html')
+    @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_none_molecule(self, mock_context_var, mock_oemol_to_html):
         """Test behavior with None molecule"""
         mock_ctx = MagicMock()
@@ -268,8 +288,8 @@ class TestEdgeCases:
         assert mime_type == "text/html"
         mock_oemol_to_html.assert_called_once_with(None, ctx=mock_ctx)
     
-    @patch('cnotebook.marimo_ext.oemol_to_html')
-    @patch('cnotebook.marimo_ext.cnotebook_context')
+    @patch(f'{NOTEBOOK}.molecule_to_html')
+    @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_context_get_fails(self, mock_context_var, mock_oemol_to_html):
         """Test behavior when context.get() fails"""
         mock_context_var.get.side_effect = Exception("Context error")
@@ -280,8 +300,8 @@ class TestEdgeCases:
         with pytest.raises(Exception, match="Context error"):
             _display_mol(mock_mol)
     
-    @patch('cnotebook.marimo_ext.oemol_to_html')
-    @patch('cnotebook.marimo_ext.cnotebook_context') 
+    @patch(f'{NOTEBOOK}.molecule_to_html')
+    @patch(f'{NOTEBOOK}.cnotebook_context') 
     def test_context_copy_fails(self, mock_context_var, mock_oemol_to_html):
         """Test behavior when context.copy() fails"""
         mock_ctx = MagicMock()
@@ -297,8 +317,8 @@ class TestEdgeCases:
 class TestDisplayDisplay:
     """Test the _display_display function for Marimo OE2DMolDisplay rendering"""
 
-    @patch('cnotebook.marimo_ext.oedisp_to_html')
-    @patch('cnotebook.marimo_ext.cnotebook_context')
+    @patch(f'{NOTEBOOK}.display_to_html')
+    @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_display_display_basic(self, mock_context_var, mock_oedisp_to_html):
         """Test basic display rendering"""
         from openeye import oedepict
@@ -310,7 +330,7 @@ class TestDisplayDisplay:
 
         mock_disp = MagicMock(spec=oedepict.OE2DMolDisplay)
 
-        mime_type, html_content = cnotebook.marimo_ext._display_display(mock_disp)
+        mime_type, html_content = _display_display(mock_disp)
 
         assert mime_type == "text/html"
         assert html_content == '<img>display</img>'
@@ -321,8 +341,8 @@ class TestDisplayDisplay:
 class TestDisplayDu:
     """Test the _display_du function for Marimo OEDesignUnit rendering"""
 
-    @patch('cnotebook.marimo_ext.oedu_to_html')
-    @patch('cnotebook.marimo_ext.cnotebook_context')
+    @patch(f'{NOTEBOOK}.oedu_to_html')
+    @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_display_du_basic(self, mock_context_var, mock_oedu_to_html):
         """Test basic design unit rendering"""
         mock_ctx = MagicMock()
@@ -332,25 +352,19 @@ class TestDisplayDu:
 
         mock_du = MagicMock(spec=oechem.OEDesignUnit)
 
-        mime_type, html_content = cnotebook.marimo_ext._display_du(mock_du)
+        mime_type, html_content = _display_du(mock_du)
 
         assert mime_type == "text/html"
         assert html_content == '<img>design_unit</img>'
         mock_ctx.copy.assert_called_once()
         mock_oedu_to_html.assert_called_once_with(mock_du, ctx=mock_ctx)
 
-    def test_mime_method_is_display_du(self):
-        """Test that the _mime_ method is our display function"""
-        import cnotebook.marimo_ext
-
-        assert oechem.OEDesignUnit._mime_ == cnotebook.marimo_ext._display_du
-
 
 class TestDisplayImage:
     """Test the _display_image function for Marimo OEImage rendering"""
 
-    @patch('cnotebook.marimo_ext.oeimage_to_html')
-    @patch('cnotebook.marimo_ext.cnotebook_context')
+    @patch(f'{NOTEBOOK}.oeimage_to_html')
+    @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_display_image_basic(self, mock_context_var, mock_oeimage_to_html):
         """Test basic image rendering"""
         from openeye import oedepict
@@ -362,7 +376,7 @@ class TestDisplayImage:
 
         mock_img = MagicMock(spec=oedepict.OEImage)
 
-        mime_type, html_content = cnotebook.marimo_ext._display_image(mock_img)
+        mime_type, html_content = _display_image(mock_img)
 
         assert mime_type == "text/html"
         assert html_content == '<img>image</img>'
@@ -555,27 +569,24 @@ class TestCtxBoundImage:
     """Test that marimo DataFrame formatters carry per-column ctx through to HTML serialization."""
 
     def test_ctx_bound_image_mime_uses_bound_ctx(self):
-        """_CtxBoundImage._mime_ must call oeimage_to_html with the bound ctx, not the global ContextVar."""
-        from cnotebook.context import CNotebookContext
+        """_CtxBoundImage._mime_ must call image_to_html with the bound ctx, not the global ContextVar."""
+        from cnotebook.core.context import CNotebookContext
         from cnotebook.marimo_ext import _CtxBoundImage
 
         # Bound ctx with an explicit width that should survive through _mime_
         bound_ctx = CNotebookContext(width=123, height=77, image_format="png")
+        image = RenderedImage(data=b"x", mime_type="image/png", logical_width=400, logical_height=300)
 
-        mock_image = MagicMock(spec=oedepict.OEImage)
-        mock_image.GetWidth.return_value = 400
-        mock_image.GetHeight.return_value = 300
+        wrapper = _CtxBoundImage(image, bound_ctx)
 
-        wrapper = _CtxBoundImage(mock_image, bound_ctx)
-
-        with patch('cnotebook.marimo_ext.oeimage_to_html') as mock_html:
+        with patch('cnotebook.marimo_ext.image_to_html') as mock_html:
             mock_html.return_value = '<img>bound</img>'
             mime_type, content = wrapper._mime_()
 
         assert mime_type == "text/html"
         assert content == '<img>bound</img>'
-        # The critical assertion: the bound ctx — not cnotebook_context.get() — was passed through.
-        mock_html.assert_called_once_with(mock_image, ctx=bound_ctx)
+        # The critical assertion: the bound ctx, not cnotebook_context.get(), was passed through.
+        mock_html.assert_called_once_with(image, ctx=bound_ctx, logical_width=400, logical_height=300)
 
     def test_molecule_formatter_returns_ctx_bound_image(self):
         """_create_molecule_formatter wraps the OEImage in a _CtxBoundImage bound to the column ctx."""
@@ -650,7 +661,9 @@ class TestCtxBoundImage:
         from cnotebook.marimo_ext import _CtxBoundImage
 
         # Build a real small image and a real ctx with explicit width/height.
-        image = oedepict.OEImage(400, 400)
+        oeimage = oedepict.OEImage(400, 400)
+        image = RenderedImage(data=oedepict.OEWriteImageToString("png", oeimage), mime_type="image/png",
+                              logical_width=400, logical_height=400)
         col_ctx = CNotebookContext(width=150, height=150, image_format="png")
 
         wrapper = _CtxBoundImage(image, col_ctx)
@@ -659,7 +672,7 @@ class TestCtxBoundImage:
         assert mime_type == "text/html"
         # ctx.width=150 should be reflected in the CSS preferred width.
         assert "width:150px" in content
-        assert "height:auto" in content
+        assert "height:150px" in content
         # Marimo's bundled Tailwind reset applies `img,video{max-width:100%}`
         # globally, which would clamp wide molecules to their container's
         # width and shrink bond strokes. Our img must explicitly declare
@@ -833,7 +846,6 @@ def test_marimo_molecule_cell_hidpi():
     import re
 
     from cnotebook.context import CNotebookContext, cnotebook_context
-    from cnotebook.marimo_ext import _display_mol
     
     mol = oechem.OEGraphMol()
     oechem.OESmilesToMol(mol, "c1ccccc1O")
@@ -868,7 +880,6 @@ def test_marimo_display_cell_hidpi():
 
     from cnotebook.context import CNotebookContext, cnotebook_context
     from cnotebook.core.render import oemol_to_disp
-    from cnotebook.marimo_ext import _display_display
     
     mol = oechem.OEGraphMol()
     oechem.OESmilesToMol(mol, "c1ccccc1O")
@@ -898,7 +909,6 @@ def test_marimo_display_cell_hidpi():
 def test_marimo_svg_unaffected_by_dpr():
     """Marimo SVG cells should ignore device_pixel_ratio (Finding B)."""
     from cnotebook.context import CNotebookContext, cnotebook_context
-    from cnotebook.marimo_ext import _display_mol
     
     mol = oechem.OEGraphMol()
     oechem.OESmilesToMol(mol, "c1ccccc1O")
@@ -1447,3 +1457,23 @@ def test_a_jupyter_session_is_never_primed(monkeypatch):
 
     assert primed == []
     assert pd.get_option("display.max_rows") == rows
+
+
+def test_openeye_objects_get_a_mime_method_once_openeye_is_imported():
+    import cnotebook.marimo_ext  # noqa: F401
+
+    oechem = pytest.importorskip("openeye.oechem")
+    mol = oechem.OEGraphMol()
+    oechem.OESmilesToMol(mol, "CCO")
+    mime, html = mol._mime_()
+    assert mime == "text/html" and ("<img" in html or "<svg" in html)
+
+
+def test_ctx_bound_image_uses_whole_pixel_logical_sizes():
+    from cnotebook.core.context import CNotebookContext
+    from cnotebook.marimo_ext import _CtxBoundImage
+
+    image = RenderedImage(data=b"<svg xmlns='http://www.w3.org/2000/svg'/>", mime_type="image/svg+xml",
+                          logical_width=120.6, logical_height=80.4)
+    _mime, html = _CtxBoundImage(image, CNotebookContext(image_format="svg"))._mime_()
+    assert "120.6" not in html and "120" in html

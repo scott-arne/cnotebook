@@ -324,7 +324,7 @@ class TestPolarsSeriesMethods:
         # Keep reference to the same series
         series = df["mol"]
 
-        with patch('cnotebook.polars_ext.oedepict.OEPrepareDepiction') as mock_prepare:
+        with patch('openeye.oedepict.OEPrepareDepiction') as mock_prepare:
             series.chem.recalculate_depiction_coordinates()
 
         mock_prepare.assert_called_once()
@@ -482,7 +482,7 @@ class TestPolarsDataFrameMethods:
         df = pl.DataFrame({"mol": [mol]})
         df = df.chem.as_molecule("mol")
 
-        with patch('cnotebook.polars_ext.oedepict.OEPrepareDepiction') as mock_prepare:
+        with patch('openeye.oedepict.OEPrepareDepiction') as mock_prepare:
             df.chem.recalculate_depiction_coordinates()
 
         mock_prepare.assert_called_once()
@@ -501,7 +501,7 @@ class TestPolarsDataFrameMethods:
         df = pl.DataFrame({"mol1": [mol1], "mol2": [mol2]})
         df = df.chem.as_molecule("mol1").chem.as_molecule("mol2")
 
-        with patch('cnotebook.polars_ext.oedepict.OEPrepareDepiction') as mock_prepare:
+        with patch('openeye.oedepict.OEPrepareDepiction') as mock_prepare:
             df.chem.recalculate_depiction_coordinates(molecule_columns=["mol1"])
 
         mock_prepare.assert_called_once()

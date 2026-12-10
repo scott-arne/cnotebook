@@ -10,7 +10,6 @@ from typing import Any, Literal
 
 import oepolars as oeplr  # pyright: ignore
 import polars as pl
-from openeye import oechem, oedepict, oegraphsim
 
 from .context import create_local_context, pass_cnotebook_context
 from .core import columnops
@@ -293,7 +292,7 @@ def create_mol_formatter(*, ctx: CNotebookContext) -> typing.Callable[[Any], str
 @pass_cnotebook_context
 def create_disp_formatter(
         *,
-        callbacks: list[typing.Callable[[oedepict.OE2DMolDisplay], None]] | None = None,
+        callbacks: list[typing.Callable[[typing.Any], None]] | None = None,
         ctx: CNotebookContext
 ) -> typing.Callable[[Any], str]:
     """
@@ -431,7 +430,7 @@ class PolarsColumnAdapter:
         """
         return getattr(self.frame.schema[self.column], "token", None)
 
-    def molecules(self) -> list[oechem.OEMolBase | None]:
+    def molecules(self) -> list[typing.Any]:
         """
         Read the column's molecules.
 
@@ -439,7 +438,7 @@ class PolarsColumnAdapter:
         """
         return self.frame.get_column(self.column).to_list()
 
-    def replace_molecules(self, mols: list[oechem.OEMolBase | None]) -> None:
+    def replace_molecules(self, mols: list[typing.Any]) -> None:
         """
         Commit *mols* into a new frame, keeping the column's dtype and token.
 
@@ -629,11 +628,11 @@ def _display_series(name: str, depictions: list[Any], token: str) -> pl.Series:
 def _dataframe_highlight(
         self,
         molecule_column: str,
-        pattern: Iterable[str] | str | oechem.OESubSearch | Iterable[oechem.OESubSearch],
+        pattern: Iterable[str] | str | typing.Any,
         *,
-        color: oechem.OEColor | oechem.OEColorIter | str | None = None,
+        color: typing.Any = None,
         style: int | Literal["overlay_default", "overlay_ball_and_stick"] = "overlay_default",
-        ref: oechem.OESubSearch | oechem.OEMCSSearch | oechem.OEQMol | Literal["first"] | oechem.OEMolBase | None = None,
+        ref: typing.Any | Literal["first"] | None = None,
         method: Literal["ss", "substructure", "mcss", "fp", "fingerprint"] | None = None,
         **align_kwargs: Any
 ) -> pl.DataFrame:
@@ -713,7 +712,7 @@ def _dataframe_clear_formatting_rules(self, molecule_columns: str | Iterable[str
 def _dataframe_align_depictions(
         self,
         molecule_column: str,
-        ref: oechem.OESubSearch | oechem.OEMCSSearch | oechem.OEQMol | Literal["first"] | oechem.OEMolBase | str,
+        ref: typing.Any | Literal["first"] | str,
         method: Literal["ss", "substructure", "mcss", "fp", "fingerprint"] | None = None,
         **kwargs: Any
 ) -> pl.DataFrame:
@@ -797,7 +796,7 @@ def _dataframe_highlight_using_column(
         pattern_column: str,
         *,
         highlighted_column: str = "highlighted_substructures",
-        color: oechem.OEColor | oechem.OEColorIter | str | None = None,
+        color: typing.Any = None,
         color_column: str | None = None,
         style: int | Literal["overlay_default", "overlay_ball_and_stick"] = "overlay_default",
         inplace: bool = False
@@ -843,17 +842,17 @@ def _dataframe_highlight_using_column(
 def _dataframe_fingerprint_similarity(
         self,
         molecule_column: str,
-        ref: oechem.OEMolBase | None = None,
+        ref: typing.Any = None,
         *,
         tanimoto_column: str = "fingerprint_tanimoto",
         reference_similarity_column: str = "reference_similarity",
         target_similarity_column: str = "target_similarity",
-        fptype: Literal["tree", "path", "circular", "maccs", "maccs166"] = "tree",
+        fptype: str | None = None,
         num_bits: int = 4096,
         min_distance: int = 0,
         max_distance: int = 4,
-        atom_type: int = oegraphsim.OEFPAtomType_DefaultTreeAtom,
-        bond_type: int = oegraphsim.OEFPBondType_DefaultTreeBond,
+        atom_type: str | int | None = None,
+        bond_type: str | int | None = None,
         inplace: bool = False
 ) -> pl.DataFrame:
     """
@@ -864,7 +863,7 @@ def _dataframe_fingerprint_similarity(
     :param tanimoto_column: Name of the similarity column to add.
     :param reference_similarity_column: Name of the display column showing the reference.
     :param target_similarity_column: Name of the display column showing each target.
-    :param fptype: Fingerprint type.
+    :param fptype: Fingerprint type; ``None`` picks the engine default (``tree`` on OpenEye, ``path`` on RDKit).
     :param num_bits: Fingerprint size in bits.
     :param min_distance: Smallest path or tree size fingerprinted.
     :param max_distance: Largest path or tree size fingerprinted.
@@ -901,7 +900,7 @@ def _dataframe_fingerprint_similarity(
 
 def _series_align_depictions(
         self,
-        ref: oechem.OESubSearch | oechem.OEMCSSearch | oechem.OEQMol | Literal["first"] | oechem.OEMolBase | str,
+        ref: typing.Any | Literal["first"] | str,
         method: Literal["ss", "substructure", "mcss", "fp", "fingerprint"] | None = None,
         **kwargs: Any
 ) -> pl.Series:

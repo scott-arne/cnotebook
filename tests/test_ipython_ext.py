@@ -2,126 +2,79 @@ import logging
 from unittest.mock import MagicMock, patch
 
 import pytest
-from openeye import oechem, oedepict
 
 from cnotebook import ipython_ext
+from cnotebook.core import render
 from cnotebook.ipython_ext import (
     register_dataframe_formatters_by_name,
     register_ipython_formatters,
 )
-from cnotebook.render import (
-    oedisp_to_html,
-    oedu_to_html,
-    oeimage_to_html,
-    oemol_to_html,
-)
 
-# The expected type-to-renderer mappings
-EXPECTED_REGISTRATIONS = {
-    oechem.OEMolBase: oemol_to_html,
-    oedepict.OE2DMolDisplay: oedisp_to_html,
-    oechem.OEDesignUnit: oedu_to_html,
-    oedepict.OEImage: oeimage_to_html,
+EXPECTED_OPENEYE_NAMES = {
+    ("oechem", "OEMolBase"): render.molecule_to_html,
+    ("oedepict", "OE2DMolDisplay"): render.display_to_html,
+    ("oechem", "OEDesignUnit"): render.oedu_to_html,
+    ("oedepict", "OEImage"): render.oeimage_to_html,
 }
 
 
-def _make_mock_ipython(already_registered=None):
+def _make_mock_ipython():
     """Create a mock IPython instance with an HTML formatter.
 
-    :param already_registered: Set of types that should appear already registered
-        (i.e. ``lookup_by_type`` will succeed for them). Defaults to none.
     :returns: Tuple of (mock ipython instance, mock html_formatter).
     """
-    if already_registered is None:
-        already_registered = set()
-
     mock_ipython = MagicMock()
     mock_html_formatter = MagicMock()
-
-    def lookup_side_effect(type_):
-        if type_ in already_registered:
-            return MagicMock()  # already registered
-        raise KeyError(type_)
-
-    mock_html_formatter.lookup_by_type.side_effect = lookup_side_effect
+    mock_html_formatter.deferred_printers = {}
     mock_ipython.display_formatter.formatters.__getitem__.return_value = mock_html_formatter
-
     return mock_ipython, mock_html_formatter
 
 
-class TestRegisterIpythonFormatters:
-    """Test the register_ipython_formatters function"""
+class TestRegisterByName:
+    """Bare toolkit objects are registered by type name for every available engine."""
 
-    @patch('cnotebook.ipython_ext._get_ipython')
-    def test_registers_all_types(self, mock_get_ipython):
-        """Test that all expected types are registered with correct renderers"""
-        mock_ipython, mock_html_formatter = _make_mock_ipython()
-        mock_get_ipython.return_value = mock_ipython
+    @patch("cnotebook.ipython_ext._get_ipython")
+    def test_registers_openeye_type_names(self, mock_get_ipython):
+        """Every OpenEye class name is deferred to its neutral renderer; no type is imported."""
+        shell = MagicMock()
+        mock_get_ipython.return_value = shell
+        html_formatter = shell.display_formatter.formatters["text/html"]
+        html_formatter.deferred_printers = {}
+        ipython_ext.register_ipython_formatters()
+        registered = {call.args[:2]: call.args[2] for call in html_formatter.for_type_by_name.call_args_list}
+        for key, func in EXPECTED_OPENEYE_NAMES.items():
+            assert registered[key] is func
+        html_formatter.for_type.assert_not_called()
 
-        register_ipython_formatters()
+    @patch("cnotebook.ipython_ext._get_ipython")
+    def test_skips_names_already_claimed(self, mock_get_ipython):
+        """A type name someone else registered is left alone."""
+        shell = MagicMock()
+        mock_get_ipython.return_value = shell
+        html_formatter = shell.display_formatter.formatters["text/html"]
+        html_formatter.deferred_printers = {("oechem", "OEMolBase"): object()}
+        ipython_ext.register_ipython_formatters()
+        registered = {call.args[:2] for call in html_formatter.for_type_by_name.call_args_list}
+        assert ("oechem", "OEMolBase") not in registered
 
-        for type_, renderer in EXPECTED_REGISTRATIONS.items():
-            mock_html_formatter.for_type.assert_any_call(type_, renderer)
-
-        assert mock_html_formatter.for_type.call_count == len(EXPECTED_REGISTRATIONS)
-
-    @patch('cnotebook.ipython_ext._get_ipython')
-    def test_registration_uses_lookup_by_type(self, mock_get_ipython):
-        """The idempotence guard asks about the type, not about an instance of it.
-
-        ``lookup`` takes an object and looks up ``type(obj)``, so asking it about a class
-        answers for the metaclass and never reports the class as registered.
-        """
-        mock_ipython, mock_html_formatter = _make_mock_ipython()
-        mock_get_ipython.return_value = mock_ipython
-
-        register_ipython_formatters()
-
-        assert mock_html_formatter.lookup.call_count == 0
-        assert mock_html_formatter.lookup_by_type.call_count == len(EXPECTED_REGISTRATIONS)
-        assert mock_html_formatter.for_type.call_count == len(EXPECTED_REGISTRATIONS)
-
-        mock_html_formatter.reset_mock()
-        mock_html_formatter.lookup_by_type.side_effect = None
-        mock_html_formatter.lookup_by_type.return_value = MagicMock()
-
-        register_ipython_formatters()
-
-        mock_html_formatter.for_type.assert_not_called()
-
-    @patch('cnotebook.ipython_ext._get_ipython')
-    def test_skips_already_registered_types(self, mock_get_ipython):
-        """Test idempotent behavior: already registered types are not re-registered"""
-        all_types = set(EXPECTED_REGISTRATIONS.keys())
-        mock_ipython, mock_html_formatter = _make_mock_ipython(already_registered=all_types)
-        mock_get_ipython.return_value = mock_ipython
-
-        register_ipython_formatters()
-
-        mock_html_formatter.for_type.assert_not_called()
-
-    @patch('cnotebook.ipython_ext._get_ipython')
-    def test_partial_registration(self, mock_get_ipython):
-        """Test that only unregistered types get registered when some already exist"""
-        already = {oechem.OEMolBase, oedepict.OEImage}
-        mock_ipython, mock_html_formatter = _make_mock_ipython(already_registered=already)
-        mock_get_ipython.return_value = mock_ipython
-
-        register_ipython_formatters()
-
-        registered_types = {c.args[0] for c in mock_html_formatter.for_type.call_args_list}
-        expected_new = set(EXPECTED_REGISTRATIONS.keys()) - already
-        assert registered_types == expected_new
-
-    @patch('cnotebook.ipython_ext._get_ipython')
+    @patch("cnotebook.ipython_ext._get_ipython")
     def test_looks_up_text_html_formatter(self, mock_get_ipython):
-        """Test that the html formatter is retrieved via 'text/html' key"""
+        """The html formatter is retrieved via the 'text/html' key."""
         mock_ipython, _ = _make_mock_ipython()
         mock_get_ipython.return_value = mock_ipython
 
         register_ipython_formatters()
 
-        mock_ipython.display_formatter.formatters.__getitem__.assert_called_with('text/html')
+        mock_ipython.display_formatter.formatters.__getitem__.assert_called_with("text/html")
+
+    def test_names_match_the_installed_openeye_classes(self):
+        """IPython matches on __module__ and __name__, so the names must be the real ones."""
+        oechem = pytest.importorskip("openeye.oechem")
+        from openeye import oedepict
+
+        names = {(module, name) for module, name, _kind in ipython_ext._TOOLKIT_TYPE_NAMES["openeye"]}
+        for cls in (oechem.OEMolBase, oedepict.OE2DMolDisplay, oechem.OEDesignUnit, oedepict.OEImage):
+            assert (cls.__module__, cls.__name__) in names
 
 
 class TestRegisterNoopWhenNoIpython:

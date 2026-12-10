@@ -2,7 +2,7 @@
 CNotebook - Ergonomic chemistry visualization in notebooks.
 
 Auto-detects available backends (Pandas/Polars) and environments (Jupyter/Marimo).
-Only requires openeye-toolkits; all other dependencies are optional.
+Requires the OpenEye Toolkits or RDKit; all other dependencies are optional.
 """
 import importlib
 import importlib.metadata
@@ -11,8 +11,16 @@ import logging
 import sys
 from typing import TYPE_CHECKING
 
-# Required imports (openeye-toolkits)
-from openeye import oechem, oedepict
+# core is imported first because core.render and engines import each other, and only this order resolves
+from . import core as core
+from .engines import available_engines
+
+# The check asks the import system where each toolkit lives without importing either
+if not available_engines():
+    raise ImportError(
+        "cnotebook needs a chemistry toolkit and found neither the OpenEye Toolkits nor RDKit. "
+        "Install one with 'pip install cnotebook[openeye]' or 'pip install cnotebook[rdkit]'."
+    )
 
 # Core functionality that doesn't depend on backends
 from . import _hooks
@@ -446,8 +454,8 @@ def __dir__() -> list[str]:
 def display(obj, ctx: CNotebookContext | None = None, *, static: bool | None = None):
     """Display a chemistry object or frame in the current notebook environment.
 
-    :param obj: ``OEMolBase``, ``OE2DMolDisplay``, ``OEDesignUnit``, ``OEImage``, a pandas or
-        polars ``DataFrame``, or a C3D / MolGrid instance.
+    :param obj: A molecule, display, image or design unit of either toolkit, a ``RenderedImage``,
+        a pandas or polars ``DataFrame``, or a C3D / MolGrid instance.
     :param ctx: Render context for bare objects. For frames ``None`` means "honour the
         per-column contexts"; an explicit context overrides every column.
     :param static: For C3D and MolGrid, force static (``True``) or widget (``False``) output.
@@ -457,24 +465,32 @@ def display(obj, ctx: CNotebookContext | None = None, *, static: bool | None = N
     import inspect
 
     from .core.render import (
-        oedisp_to_html,
+        display_to_html,
+        image_to_html,
+        molecule_to_html,
         oedu_to_html,
         oeimage_to_html,
-        oemol_to_html,
     )
+    from .core.types import ObjectKind, RenderedImage
+    from .engines import engine_for
 
     env = get_env()
-
-    # Check OpenEye molecule types first
     render_ctx = ctx if ctx is not None else cnotebook_context.get()
-    if isinstance(obj, oechem.OEMolBase):
-        return _display_html(oemol_to_html(obj, ctx=render_ctx), env)
-    if isinstance(obj, oedepict.OE2DMolDisplay):
-        return _display_html(oedisp_to_html(obj, ctx=render_ctx), env)
-    if isinstance(obj, oechem.OEDesignUnit):
-        return _display_html(oedu_to_html(obj, ctx=render_ctx), env)
-    if isinstance(obj, oedepict.OEImage):
-        return _display_html(oeimage_to_html(obj, ctx=render_ctx), env)
+
+    # Chemistry objects first: an object's own toolkit draws it
+    if isinstance(obj, RenderedImage):
+        return _display_html(image_to_html(obj, ctx=render_ctx), env)
+    found = engine_for(obj)
+    if found is not None:
+        kind = found[1]
+        if kind in (ObjectKind.MOLECULE, ObjectKind.QUERY):
+            return _display_html(molecule_to_html(obj, ctx=render_ctx), env)
+        if kind is ObjectKind.DISPLAY:
+            return _display_html(display_to_html(obj, ctx=render_ctx), env)
+        if kind is ObjectKind.DESIGN_UNIT:
+            return _display_html(oedu_to_html(obj, ctx=render_ctx), env)
+        if kind is ObjectKind.IMAGE:
+            return _display_html(oeimage_to_html(obj, ctx=render_ctx), env)
 
     # Check DataFrame types before widgets (DataFrames can have display methods too).
     # A frame of either kind can only exist if its library is already imported, so the

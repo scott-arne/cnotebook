@@ -1,11 +1,11 @@
-"""IPython formatter registration for bare OpenEye objects and, by name, for DataFrames."""
+"""IPython formatter registration for bare toolkit objects and DataFrames, all by type name."""
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
-from openeye import oechem, oedepict
-
-from .core.render import oedisp_to_html, oedu_to_html, oeimage_to_html, oemol_to_html
+from .core.render import display_to_html, molecule_to_html, oedu_to_html, oeimage_to_html
+from .engines import available_engines
 
 try:
     from IPython.core.getipython import get_ipython as _get_ipython
@@ -21,6 +21,26 @@ log = logging.getLogger("cnotebook")
 # the whole supported range without importing either library to ask.
 _PANDAS_DATAFRAME_NAMES = (("pandas", "DataFrame"), ("pandas.core.frame", "DataFrame"))
 _POLARS_DATAFRAME_NAMES = (("polars", "DataFrame"), ("polars.dataframe.frame", "DataFrame"))
+
+# IPython matches a deferred printer against every class in an object's MRO by __module__ and
+# __name__, so registering a base class covers its subclasses without importing the toolkit.
+# OpenEye's SWIG classes report the bare extension module ("oechem"); the package spelling is
+# registered too in case a release reports that instead.
+_TOOLKIT_TYPE_NAMES: dict[str, tuple[tuple[str, str, str], ...]] = {
+    "openeye": (
+        ("oechem", "OEMolBase", "molecule"), ("openeye.oechem", "OEMolBase", "molecule"),
+        ("oedepict", "OE2DMolDisplay", "display"), ("openeye.oedepict", "OE2DMolDisplay", "display"),
+        ("oechem", "OEDesignUnit", "design_unit"), ("openeye.oechem", "OEDesignUnit", "design_unit"),
+        ("oedepict", "OEImage", "image"), ("openeye.oedepict", "OEImage", "image"),
+    ),
+}
+
+_RENDERERS: dict[str, Callable[..., str]] = {
+    "molecule": molecule_to_html,
+    "display": display_to_html,
+    "design_unit": oedu_to_html,
+    "image": oeimage_to_html,
+}
 
 
 def _html_formatter() -> Any:
@@ -38,22 +58,20 @@ def _html_formatter() -> Any:
 
 
 def register_ipython_formatters() -> None:
-    """Register HTML formatters for the OpenEye types cnotebook can draw.
+    """Register HTML formatters for the toolkit types cnotebook can draw.
 
-    Calls are idempotent: a type someone else has already claimed is left alone.
+    Only engines that are installed are registered, and only by type name, so no toolkit is
+    imported. Calls are idempotent: a type name someone else has already claimed is left alone.
     """
     html_formatter = _html_formatter()
     if html_formatter is None:
         log.debug("[cnotebook] no IPython shell; formatters not registered")
         return
-    for typ, func in ((oechem.OEMolBase, oemol_to_html), (oedepict.OE2DMolDisplay, oedisp_to_html),
-                      (oechem.OEDesignUnit, oedu_to_html), (oedepict.OEImage, oeimage_to_html)):
-        try:
-            # lookup() answers for type(obj), so asking it about a class reports on the
-            # metaclass and never finds the registration; lookup_by_type() is the guard.
-            html_formatter.lookup_by_type(typ)
-        except KeyError:
-            html_formatter.for_type(typ, func)
+    for engine_name in available_engines():
+        for module, name, kind in _TOOLKIT_TYPE_NAMES.get(engine_name, ()):
+            if (module, name) in html_formatter.deferred_printers:
+                continue
+            html_formatter.for_type_by_name(module, name, _RENDERERS[kind])
 
 
 def _render_pandas(df: Any) -> str:

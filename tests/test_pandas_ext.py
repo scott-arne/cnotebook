@@ -1081,7 +1081,7 @@ class TestSeriesRecalculateDepictions:
 
         series = pd.Series([mol], dtype=oepd.MoleculeDtype())
 
-        with patch('cnotebook.pandas_ext.oedepict.OEPrepareDepiction') as mock_prepare:
+        with patch('openeye.oedepict.OEPrepareDepiction') as mock_prepare:
             series.chem.recalculate_depiction_coordinates()
 
         mock_prepare.assert_called_once()

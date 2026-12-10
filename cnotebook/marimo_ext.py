@@ -1,8 +1,9 @@
 """
 Marimo integration for CNotebook.
 
-This module provides MIME handlers for bare OpenEye objects and registers table
-formatters for pandas and polars frames with Marimo's formatter registry. Molecule,
+This module provides MIME methods for bare toolkit objects, attached once the session imports
+the toolkit, and registers table formatters for pandas and polars frames with Marimo's
+formatter registry. Molecule,
 query, display and design-unit columns render through the shared cell formatters
 with the render context stored on each column, so highlighting, alignment and
 sizing survive into Marimo's built-in table component.
@@ -17,60 +18,41 @@ from contextlib import suppress
 from itertools import islice
 from typing import Any
 
-from openeye import oechem, oedepict
-
+from cnotebook import _hooks
 from cnotebook.core import formatters as _fmt
-from cnotebook.core.context import CNotebookContext, cnotebook_context
+from cnotebook.core.context import CNotebookContext
 from cnotebook.core.errors import _report
-from cnotebook.core.render import (
-    image_to_html,
-    make_depiction,
-    oedisp_to_html,
-    oedu_to_disp,
-    oedu_to_html,
-    oeimage_to_html,
-    oemol_to_html,
-)
+from cnotebook.core.render import image_to_html, make_depiction, oedu_to_disp
 from cnotebook.core.table import ColumnKind, FrameAdapter
-from cnotebook.core.types import RenderedImage
+from cnotebook.core.types import ObjectKind, RenderedImage
 from cnotebook.core.versions import at_least as _at_least
+from cnotebook.engines import available_engines, engine_for
 
 log = logging.getLogger("cnotebook")
 
 ########################################################################################################################
-# MIME handlers for individual OpenEye objects
+# MIME methods for bare toolkit objects
+#
+# Marimo asks an object for ``_mime_``. Patching a toolkit's classes needs that toolkit imported,
+# so each patch waits until the session imports the toolkit rather than importing it here.
 ########################################################################################################################
 
-def _display_mol(self: oechem.OEMolBase):
-    ctx = cnotebook_context.get().copy()
-    # Allow user's image_format preference (SVG or PNG)
-    return "text/html", oemol_to_html(self, ctx=ctx)
-
-oechem.OEMolBase._mime_ = _display_mol  # pyright: ignore
-
-
-def _display_display(self: oedepict.OE2DMolDisplay):
-    ctx = cnotebook_context.get().copy()
-    # Allow user's image_format preference (SVG or PNG)
-    return "text/html", oedisp_to_html(self, ctx=ctx)
-
-oedepict.OE2DMolDisplay._mime_ = _display_display  # pyright: ignore
+# OpenEye replaces ``sys.modules["openeye"]`` with a lazy module that loads ``oechem`` itself, so
+# the import system never sees ``openeye.oechem`` and a hook on that name would never fire. The
+# package is the module to wait for; ``attach_marimo`` then imports the submodules it patches.
+_TOOLKIT_MIME_HOOKS: dict[str, tuple[str, str]] = {
+    "openeye": ("openeye", "cnotebook.engines.openeye.notebook:attach_marimo"),
+}
 
 
-def _display_du(self: oechem.OEDesignUnit):
-    ctx = cnotebook_context.get().copy()
-    # Allow user's image_format preference (SVG or PNG)
-    return "text/html", oedu_to_html(self, ctx=ctx)
+def _register_mime_hooks() -> None:
+    for engine_name in available_engines():
+        hook = _TOOLKIT_MIME_HOOKS.get(engine_name)
+        if hook is not None:
+            _hooks.on_import(*hook)
 
-oechem.OEDesignUnit._mime_ = _display_du  # pyright: ignore
 
-
-def _display_image(self: oedepict.OEImage):
-    ctx = cnotebook_context.get().copy()
-    # Allow user's image_format preference (SVG or PNG)
-    return "text/html", oeimage_to_html(self, ctx=ctx)
-
-oedepict.OEImage._mime_ = _display_image  # pyright: ignore
+_register_mime_hooks()
 
 
 ########################################################################################################################
@@ -95,29 +77,22 @@ class _CtxBoundImage:
 
     __slots__ = ("_ctx", "_image")
 
-    def __init__(self, image: RenderedImage | oedepict.OEImage, ctx: CNotebookContext):
+    def __init__(self, image: RenderedImage, ctx: CNotebookContext):
         self._image = image
         self._ctx = ctx
 
     def _mime_(self) -> tuple[str, str]:
         """Serialise the image for marimo.
 
-        :returns: ``("text/html", html)``, where the HTML is the trusted depiction
-            markup produced by :func:`~cnotebook.core.render.oeimage_to_html`.
+        :returns: ``("text/html", html)``, where the HTML is the trusted depiction markup
+            produced by :func:`~cnotebook.core.render.image_to_html`.
         """
-        # The raster may be oversampled for HiDPI, so the CSS size has to come from the
-        # logical size the formatter attached rather than from the pixel dimensions.
-        if isinstance(self._image, RenderedImage):
-            image = self._image
-            return "text/html", image_to_html(
-                image, ctx=self._ctx, logical_width=image.logical_width, logical_height=image.logical_height
-            )
-        logical = getattr(self._image, "_cnotebook_logical_size", None)
-        if logical:
-            return "text/html", oeimage_to_html(
-                self._image, ctx=self._ctx, logical_width=logical[0], logical_height=logical[1]
-            )
-        return "text/html", oeimage_to_html(self._image, ctx=self._ctx)
+        # The raster may be oversampled for HiDPI, so the CSS size comes from the logical size;
+        # 4.x passed it in whole pixels on this path and the cell CSS depends on that
+        return "text/html", image_to_html(
+            self._image, ctx=self._ctx,
+            logical_width=int(self._image.logical_width), logical_height=int(self._image.logical_height),
+        )
 
 
 ########################################################################################################################
@@ -202,21 +177,25 @@ def _column_width(values: Iterable[Any], kind: ColumnKind, ctx: CNotebookContext
     # islice, not a slice of a list: a column can be long, and only the sample is needed.
     for value in islice(values, _WIDTH_SAMPLE):
         candidate = 0
-        if kind in (ColumnKind.MOLECULE, ColumnKind.QUERY) and isinstance(value, oechem.OEMolBase):
-            if not value.IsValid() or value.NumAtoms() == 0 or (
-                ctx.max_heavy_atoms is not None and oechem.OECount(value, oechem.OEIsHeavy()) > ctx.max_heavy_atoms
-            ):
-                candidate = int(ctx.min_width or 200)
-            else:
-                # The canvas size does not depend on the annotation callbacks, and the cell
-                # formatters apply them exactly once per render, so the sizing pass must not
-                # run them a second time.
-                candidate = int(make_depiction(value, ctx=ctx, apply_callbacks=False).display.GetWidth())
-        elif kind is ColumnKind.DISPLAY and isinstance(value, oedepict.OE2DMolDisplay) and value.IsValid():
-            candidate = int(value.GetWidth())
-        elif kind is ColumnKind.DESIGN_UNIT and isinstance(value, oechem.OEDesignUnit):
-            dep = oedu_to_disp(value, ctx=ctx, apply_callbacks=False)
-            candidate = int(dep.display.GetWidth()) if dep is not None else int(ctx.min_width or 200)
+        found = engine_for(value)
+        if found is not None:
+            engine, obj_kind = found
+            if kind in (ColumnKind.MOLECULE, ColumnKind.QUERY) and obj_kind in (ObjectKind.MOLECULE, ObjectKind.QUERY):
+                if not engine.is_valid(value) or engine.num_atoms(value) == 0 or (
+                    ctx.max_heavy_atoms is not None and engine.heavy_atom_count(value) > ctx.max_heavy_atoms
+                ):
+                    candidate = int(ctx.min_width or 200)
+                else:
+                    # The canvas size does not depend on the annotation callbacks, and the cell
+                    # formatters apply them exactly once per render, so the sizing pass must not
+                    # run them a second time.
+                    display = make_depiction(value, ctx=ctx, apply_callbacks=False).display
+                    candidate = int(engine.display_size(display)[0])
+            elif kind is ColumnKind.DISPLAY and obj_kind is ObjectKind.DISPLAY and engine.is_valid(value):
+                candidate = int(engine.display_size(value)[0])
+            elif kind is ColumnKind.DESIGN_UNIT and obj_kind is ObjectKind.DESIGN_UNIT:
+                dep = oedu_to_disp(value, ctx=ctx, apply_callbacks=False)
+                candidate = int(dep.engine.display_size(dep.display)[0]) if dep is not None else int(ctx.min_width or 200)
         width = max(width, candidate)
     return width
 

@@ -12,7 +12,6 @@ from typing import Any
 import numpy as np
 import oepandas as oepd
 import pandas as pd
-from openeye import oechem, oedepict, oegraphsim
 
 from .context import get_series_context, pass_cnotebook_context
 from .core import columnops
@@ -231,7 +230,7 @@ def create_mol_formatter(*, ctx: CNotebookContext) -> typing.Callable[[Any], str
 @pass_cnotebook_context
 def create_disp_formatter(
         *,
-        callbacks: list[typing.Callable[[oedepict.OE2DMolDisplay], None]] | None = None,
+        callbacks: list[typing.Callable[[typing.Any], None]] | None = None,
         ctx: CNotebookContext
 ) -> typing.Callable[[Any], str]:
     """
@@ -477,10 +476,10 @@ class PandasColumnAdapter:
         self.name = str(series.name)
         self.array = _require_molecule_series(series, "column operation")
 
-    def molecules(self) -> list[oechem.OEMolBase | None]:
+    def molecules(self) -> list[typing.Any]:
         return list(self.array)
 
-    def replace_molecules(self, mols: list[oechem.OEMolBase | None]) -> None:
+    def replace_molecules(self, mols: list[typing.Any]) -> None:
         for position, mol in enumerate(mols):
             self.array[position] = mol
 
@@ -553,14 +552,14 @@ def _series_clear_formatting_rules(self) -> None:
 
 def _series_recalculate_depiction_coordinates(self, *, clear_coords=True, add_depiction_hydrogens=True,
                                               perceive_bond_stereo=True, suppress_explicit_hydrogens=True,
-                                              orientation=oedepict.OEDepictOrientation_Default) -> None:
+                                              orientation: typing.Any = "default") -> None:
     """Recompute 2D coordinates on copies and commit them.
 
     :param clear_coords: Discard existing 2D coordinates.
     :param add_depiction_hydrogens: Add explicit depiction hydrogens.
     :param perceive_bond_stereo: Perceive wedge/hash bond stereo.
     :param suppress_explicit_hydrogens: Suppress explicit hydrogens.
-    :param orientation: Preferred 2D orientation.
+    :param orientation: ``Orientation``, its name, or an ``oedepict.OEDepictOrientation_`` constant.
     """
     columnops.recalculate_depiction_coordinates(
         PandasColumnAdapter(self._obj), clear_coords=clear_coords, add_depiction_hydrogens=add_depiction_hydrogens,
@@ -761,9 +760,9 @@ def _dataframe_highlight_using_column(self, molecule_column, pattern_column, *, 
 
 def _dataframe_fingerprint_similarity(self, molecule_column, ref=None, *, tanimoto_column="fingerprint_tanimoto",
                                       reference_similarity_column="reference_similarity", target_similarity_column="target_similarity",
-                                      fptype="tree", num_bits=4096, min_distance=0, max_distance=4,
-                                      atom_type=oegraphsim.OEFPAtomType_DefaultTreeAtom,
-                                      bond_type=oegraphsim.OEFPBondType_DefaultTreeBond, inplace=False) -> pd.DataFrame:
+                                      fptype: str | None = None, num_bits=4096, min_distance=0, max_distance=4,
+                                      atom_type: str | int | None = None,
+                                      bond_type: str | int | None = None, inplace=False) -> pd.DataFrame:
     """Tanimoto and overlap-coloured depictions per row.
 
     :param molecule_column: Molecule column name.
@@ -771,7 +770,7 @@ def _dataframe_fingerprint_similarity(self, molecule_column, ref=None, *, tanimo
     :param tanimoto_column: Tanimoto column name.
     :param reference_similarity_column: Reference display column name.
     :param target_similarity_column: Target display column name.
-    :param fptype: Fingerprint type.
+    :param fptype: Fingerprint type; ``None`` picks the engine default (``tree`` on OpenEye, ``path`` on RDKit).
     :param num_bits: Number of bits.
     :param min_distance: Minimum distance/radius.
     :param max_distance: Maximum distance/radius.
