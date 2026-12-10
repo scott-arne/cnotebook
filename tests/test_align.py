@@ -1,8 +1,12 @@
+import subprocess
+import sys
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 from openeye import oechem, oedepict, oegraphsim
 
+import cnotebook
 from cnotebook.align import (
     Aligner,
     OEFingerprintAligner,
@@ -993,3 +997,42 @@ def test_prebuilt_mcss_configuration():
     
     # Assert it's a copy
     assert aligner.mcss is not original_mcss
+
+
+_BLOCKED_IMPORT_SCRIPT = """
+import builtins
+import sys
+import types
+
+# The cnotebook and cnotebook.core package __init__ files still import OpenEye eagerly (later
+# tasks rewrite them), so register bare package objects and exercise only the modules under test.
+for _name, _sub in (("cnotebook", ""), ("cnotebook.core", "core")):
+    _pkg = types.ModuleType(_name)
+    _pkg.__path__ = [sys.argv[1] + "/" + _sub]
+    sys.modules[_name] = _pkg
+
+_real_import = builtins.__import__
+
+def _guard(name, *args, **kwargs):
+    if name.split(".")[0] in ("openeye", "rdkit"):
+        raise ImportError(name)
+    return _real_import(name, *args, **kwargs)
+
+builtins.__import__ = _guard
+import cnotebook.align
+import cnotebook.core.align
+loaded = [m for m in sys.modules if m.split(".")[0] in ("openeye", "rdkit")]
+assert not loaded, loaded
+"""
+
+
+def test_align_modules_import_without_toolkits():
+    """Prove the engine-neutral alignment API imports when neither toolkit is available."""
+    result = subprocess.run(
+        [sys.executable, "-c", _BLOCKED_IMPORT_SCRIPT, str(Path(cnotebook.__file__).parent)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
