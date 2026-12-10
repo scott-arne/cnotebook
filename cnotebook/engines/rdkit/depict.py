@@ -93,8 +93,10 @@ def prepare_2d(mol: Chem.Mol, options: PrepareOptions) -> Chem.Mol:
     """Return a copy of *mol* ready for 2D depiction; *mol* is never modified.
 
     :param mol: Source molecule or query.
-    :param options: Preparation options; ``clear_coords=None`` keeps existing 2D
-        coordinates and computes them otherwise. ``preserve_type`` changes nothing: RDKit
+    :param options: Preparation options. ``clear_coords=True`` always recomputes the
+        coordinates; ``False`` and ``None`` keep existing 2D coordinates and compute them
+        when the molecule has none or only 3D ones (as OpenEye does). Only freshly computed
+        coordinates get the default orientation. ``preserve_type`` changes nothing: RDKit
         has one molecule class.
     :returns: The prepared copy.
     """
@@ -106,7 +108,9 @@ def prepare_2d(mol: Chem.Mol, options: PrepareOptions) -> Chem.Mol:
         atoms = _depiction_hydrogen_atoms(work)
         if atoms:
             work = Chem.AddHs(work, onlyOnAtoms=atoms, addCoords=_has_2d(work))
-    clear = options.clear_coords if options.clear_coords is not None else not _has_2d(work)
+    # ``clear`` means the coordinates are computed here, so False cannot leave a molecule
+    # without 2D coordinates (no conformer, or 3D only).
+    clear = options.clear_coords is True or not _has_2d(work)
     if clear:
         with coordgen():
             rdDepictor.Compute2DCoords(work)

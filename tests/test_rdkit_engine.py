@@ -178,6 +178,31 @@ class TestPrepare2D:
         finally:
             rdDepictor.SetPreferCoordGen(False)
 
+    def test_clear_coords_false_computes_2d_for_coordinate_less_input(self):
+        """clear_coords=False on a SMILES molecule computes 2D coordinates, as OpenEye does."""
+        mol = Chem.MolFromSmiles("C[C@H](N)O")
+        prepared = ENGINE.prepare_2d(mol, PrepareOptions(clear_coords=False))
+        assert prepared.GetNumConformers() == 1
+        assert not prepared.GetConformer().Is3D()
+        assert mol.GetNumConformers() == 0
+
+    def test_clear_coords_false_replaces_3d_coordinates(self):
+        """clear_coords=False on an embedded 3D molecule returns a 2D depiction."""
+        mol = Chem.AddHs(Chem.MolFromSmiles("CCO"))
+        AllChem.EmbedMolecule(mol, randomSeed=7)
+        prepared = ENGINE.prepare_2d(mol, PrepareOptions(clear_coords=False))
+        assert not prepared.GetConformer().Is3D()
+        assert mol.GetConformer().Is3D()
+
+    def test_clear_coords_false_keeps_existing_2d_coordinates_exactly(self):
+        """clear_coords=False keeps 2D coordinates, with no default-orientation rotation."""
+        mol = Chem.MolFromSmiles("c1ccccc1CCN")
+        rdDepictor.Compute2DCoords(mol)
+        mol.GetConformer().SetAtomPosition(0, (10.0, 10.0, 0.0))
+        before = mol.GetConformer().GetPositions()
+        kept = ENGINE.prepare_2d(mol, PrepareOptions(clear_coords=False, suppress_hydrogens=False))
+        assert (kept.GetConformer().GetPositions() == before).all()
+
     @pytest.mark.parametrize("previous", [False, True])
     def test_coordgen_restored_after_exception(self, monkeypatch, previous):
         """The setting is restored when coordinate generation raises."""

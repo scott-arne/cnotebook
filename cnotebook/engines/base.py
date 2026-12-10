@@ -68,8 +68,8 @@ class MCSOptions:
 class PrepareOptions:
     """2D depiction preparation; the flag defaults are OpenEye's ``OEPrepareDepiction`` defaults.
 
-    :param clear_coords: ``True`` recomputes coordinates, ``False`` keeps them, ``None`` keeps
-        them only when the molecule already has 2D coordinates.
+    :param clear_coords: ``True`` always recomputes coordinates; ``False`` and ``None`` keep
+        existing 2D coordinates and compute them when the molecule has none or only 3D.
     :param preserve_type: Copy through the molecule's own model (OpenEye ``CreateCopy``) so a
         multi-conformer molecule stays one; by default the copy is a single-conformer
         depiction molecule, as 4.x ``prepare_depiction_copy`` makes.
