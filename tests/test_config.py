@@ -407,3 +407,92 @@ def test_configure_invalid_engine_changes_nothing(fresh_config):
         fresh_config.configure(engine="chemaxon", image_format="svg" if before == "png" else "png")
     assert cnotebook_context.get().image_format == before
     assert engines._PREFERENCE_OVERRIDE is None
+
+
+class TestStyleTables:
+    """[styles.<name>] tables and [render] style (spec B2)."""
+
+    @pytest.fixture(autouse=True)
+    def scratch_styles(self, fresh_config):
+        # fresh_config (above in this file) isolates the global context and _CONFIG.
+        from cnotebook import styles
+
+        before = dict(styles._REGISTRY)
+        before_config = set(fresh_config._CONFIG_STYLES)
+        yield
+        styles._REGISTRY.clear()
+        styles._REGISTRY.update(before)
+        fresh_config._CONFIG_STYLES.clear()
+        fresh_config._CONFIG_STYLES.update(before_config)
+
+    def _load(self, tmp_path, text):
+        from cnotebook.config import load_config
+
+        path = tmp_path / "config.toml"
+        path.write_text(text)
+        return load_config(path)
+
+    def test_table_registers_style(self, tmp_path):
+        """A table with a base and overrides registers a derived style."""
+        from cnotebook.styles import get_style
+
+        self._load(tmp_path, '[styles.poster]\nbase = "openeye"\nbond_width = 3\nbond_color = "#333333"\n')
+        poster = get_style("poster")
+        assert poster.bond_width == 3.0
+        assert poster.bond_color.hex() == "#333333"
+
+    def test_tables_apply_in_file_order(self, tmp_path):
+        """A later table may use an earlier one as its base."""
+        from cnotebook.styles import get_style
+
+        self._load(
+            tmp_path,
+            '[styles.a]\nbase = "openeye"\nbond_width = 3\n'
+            '[styles.b]\nbase = "a"\nmargin = 8\n',
+        )
+        assert get_style("b").bond_width == 3.0
+        assert get_style("b").margin == 8.0
+
+    def test_render_style_may_name_a_table(self, tmp_path):
+        """[render] style is validated after the style tables are registered."""
+        cfg = self._load(tmp_path, '[styles.poster]\nbase = "openeye"\n[render]\nstyle = "poster"\n')
+        assert cfg.render["style"] == "poster"
+
+    @pytest.mark.parametrize(
+        ("table", "message"),
+        [
+            ('[styles.x]\nbond_width = 3\n', "base"),
+            ('[styles.x]\nbase = "missing"\n', "missing"),
+            ('[styles.x]\nbase = "openeye"\nbond_widht = 3\n', "bond_widht"),
+            ('[styles.x]\nbase = "openeye"\nbond_width = -1\n', "bond_width"),
+            ('[styles.x]\nbase = "openeye"\nname = "y"\n', "name"),
+            ('[styles.openeye]\nbase = "openeye"\n', "openeye"),
+        ],
+    )
+    def test_bad_tables_warn_and_skip(self, tmp_path, table, message):
+        """Each bad table produces one CNotebookWarning naming the table and is skipped."""
+        from cnotebook.core.errors import CNotebookWarning
+        from cnotebook.styles import list_styles
+
+        before = list_styles()
+        with pytest.warns(CNotebookWarning, match=message) as record:
+            self._load(tmp_path, table)
+        assert len([w for w in record if "styles." in str(w.message)]) == 1
+        assert list_styles() == before
+
+    def test_reload_replaces_config_styles(self, tmp_path):
+        """Loading the file again replaces styles that came from the file."""
+        from cnotebook.styles import get_style
+
+        self._load(tmp_path, '[styles.poster]\nbase = "openeye"\nbond_width = 3\n')
+        self._load(tmp_path, '[styles.poster]\nbase = "openeye"\nbond_width = 4\n')
+        assert get_style("poster").bond_width == 4.0
+
+    def test_configure_style(self):
+        """configure(style=...) validates and applies the option."""
+        from cnotebook.config import configure
+
+        configure(style="openeye")
+        assert cnotebook_context.get().style == "openeye"
+        with pytest.raises(ValueError):
+            configure(style="no-such-style")

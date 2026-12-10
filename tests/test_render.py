@@ -1538,3 +1538,64 @@ def test_marimo_table_formatter_invokes_callbacks_once_per_molecule():
     formatter(mol2)
 
     assert len(invocations) == 2, f"Expected 2 callback invocations (one per molecule), got {len(invocations)}"
+
+
+class TestPlaceholderStyle:
+    """Placeholders take their font size and colours from the context's style (spec A6, B1)."""
+
+    class _RecordingCanvas:
+        def __init__(self, width, height):
+            self.width, self.height, self.texts = width, height, []
+
+        def draw_text(self, x, y, text, *, size, color, align="center", bold=False):
+            self.texts.append((text, size, color, bold))
+
+        def draw_display(self, display, x, y, width, height):
+            raise AssertionError("placeholders draw no displays")
+
+        def finish(self):
+            from cnotebook.core.types import RenderedImage
+
+            return RenderedImage(b"", "image/svg+xml", self.width, self.height)
+
+    class _Engine:
+        name = "stub"
+
+        def __init__(self):
+            self.canvases = []
+
+        def canvas(self, width, height, image_format, *, scale=1.0):
+            canvas = TestPlaceholderStyle._RecordingCanvas(width, height)
+            self.canvases.append(canvas)
+            return canvas
+
+    def test_placeholders_use_style_fields(self):
+        """Every placeholder kind draws with the style's size and its own colour key."""
+        from cnotebook.core.context import CNotebookContext
+        from cnotebook.core.render import placeholder_image
+        from cnotebook.core.types import Color
+        from cnotebook.styles import OPENEYE
+
+        loud = OPENEYE.derive(
+            "loud",
+            placeholder_font_size=20,
+            placeholder_colors={"empty": "#010203", "invalid": "#040506", "exceeds": "#070809",
+                                "apo": "#0A0B0C", "title": "#0D0E0F"},
+        )
+        ctx = CNotebookContext(style=loud, image_format="svg")
+        engine = self._Engine()
+        placeholder_image("empty", ctx=ctx, engine=engine)
+        placeholder_image("invalid", ctx=ctx, engine=engine)
+        placeholder_image("exceeds", ctx=ctx, engine=engine, title="Big One")
+        placeholder_image("apo", ctx=ctx, engine=engine)
+        empty, invalid, exceeds, apo = engine.canvases
+        assert empty.texts == [("Empty Molecule", 20.0, Color(1, 2, 3), False)]
+        assert invalid.texts == [("Invalid Molecule", 20.0, Color(4, 5, 6), False)]
+        assert exceeds.texts == [
+            ("Exceeds Max Heavy Atoms", 20.0, Color(7, 8, 9), False),
+            ("for Rendering", 20.0, Color(7, 8, 9), False),
+            ("Big One", 20.0, Color(13, 14, 15), False),
+        ]
+        assert ("Apo DesignUnit", 20.0, Color(10, 11, 12), True) in apo.texts
+        assert any(text == "OEDesignUnit" and color == OPENEYE.placeholder_colors["design_unit_label"]
+                   for text, _size, color, _bold in apo.texts)

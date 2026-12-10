@@ -21,7 +21,7 @@ from cnotebook.core.context import (
     pass_cnotebook_context,
 )
 from cnotebook.core.errors import EngineCapabilityError
-from cnotebook.core.types import Color, DisplayRule, ObjectKind, RenderedImage
+from cnotebook.core.types import DisplayRule, ObjectKind, RenderedImage
 from cnotebook.core.vocabulary import IMAGE_FORMATS
 from cnotebook.engines import default_engine, engine_for, get_engine, molecule_engine
 from cnotebook.engines.base import Capability, PrepareOptions
@@ -32,14 +32,6 @@ if TYPE_CHECKING:
 log = logging.getLogger("cnotebook")
 
 PlaceholderKind = Literal["empty", "invalid", "exceeds", "apo"]
-
-# 4.x placeholder text: OpenEye's Arial at 14 px in these colours (oechem.OEDarkBlue,
-# OERed, OEBlack and the translucent grey of the design-unit label).
-_PLACEHOLDER_FONT_SIZE = 14
-_DARK_BLUE = Color(0, 0, 128)
-_RED = Color(255, 0, 0)
-_BLACK = Color(0, 0, 0)
-_LABEL_GREY = Color(180, 180, 180, 128)
 
 
 def _resolve(ctx: CNotebookContext | None) -> CNotebookContext:
@@ -87,7 +79,7 @@ class Depiction:
     def display(self) -> Any:
         """The native display, built once: rules first, then this engine's callbacks."""
         if self._display is None:
-            display = self.engine.make_display(self, self.ctx, None)
+            display = self.engine.make_display(self, self.ctx, self.ctx.resolved_style)
             for rule in self.rules:
                 self.engine.apply_rule(display, rule)
             if self.apply_callbacks:
@@ -162,7 +154,7 @@ def placeholder_size(ctx: CNotebookContext) -> tuple[int, int]:
 
 
 def _draw_placeholder(canvas: Canvas, kind: str, ctx: CNotebookContext, title: str = "") -> None:
-    """Draw the 4.x placeholder text for *kind* on *canvas*.
+    """Draw the placeholder text for *kind* on *canvas*, sized and coloured by the context's style.
 
     :param canvas: Any engine's canvas.
     :param kind: ``"empty"``, ``"invalid"``, ``"exceeds"`` or ``"apo"``.
@@ -170,21 +162,23 @@ def _draw_placeholder(canvas: Canvas, kind: str, ctx: CNotebookContext, title: s
     :param title: Molecule title for the ``"exceeds"`` placeholder.
     :raises ValueError: For an unknown kind.
     """
-    size = _PLACEHOLDER_FONT_SIZE
+    style = ctx.resolved_style
+    size = style.placeholder_font_size
+    colors = style.placeholder_colors
     cx, cy = canvas.width / 2, canvas.height / 2
     if kind == "empty":
-        canvas.draw_text(cx, cy, "Empty Molecule", size=size, color=_DARK_BLUE)
+        canvas.draw_text(cx, cy, "Empty Molecule", size=size, color=colors["empty"])
     elif kind == "invalid":
-        canvas.draw_text(cx, cy, "Invalid Molecule", size=size, color=_RED)
+        canvas.draw_text(cx, cy, "Invalid Molecule", size=size, color=colors["invalid"])
     elif kind == "exceeds":
-        canvas.draw_text(cx, cy - 10, "Exceeds Max Heavy Atoms", size=size, color=_DARK_BLUE)
-        canvas.draw_text(cx, cy + 10, "for Rendering", size=size, color=_DARK_BLUE)
+        canvas.draw_text(cx, cy - 10, "Exceeds Max Heavy Atoms", size=size, color=colors["exceeds"])
+        canvas.draw_text(cx, cy + 10, "for Rendering", size=size, color=colors["exceeds"])
         if ctx.title and title:
-            canvas.draw_text(cx, cy + 35, title, size=size, color=_BLACK)
+            canvas.draw_text(cx, cy + 35, title, size=size, color=colors["title"])
     elif kind == "apo":
         canvas.draw_text(canvas.width - 4, canvas.height - 4, "OEDesignUnit", size=size,
-                         color=_LABEL_GREY, align="right", bold=True)
-        canvas.draw_text(cx, cy, "Apo DesignUnit", size=size, color=_DARK_BLUE, bold=True)
+                         color=colors["design_unit_label"], align="right", bold=True)
+        canvas.draw_text(cx, cy, "Apo DesignUnit", size=size, color=colors["apo"], bold=True)
     else:
         raise ValueError(f"unknown placeholder kind {kind!r} (valid: empty, invalid, exceeds, apo)")
 

@@ -780,3 +780,93 @@ def test_render_options_rejects_read_only_property():
     """render_options must reject genuinely read-only properties like 'scope'."""
     with pytest.raises(TypeError, match="scope"), render_options(scope="local"):
         pass
+
+
+class TestStyleOption:
+    """The deferred style option added in 5.0 (spec B2)."""
+
+    @pytest.fixture
+    def scratch_styles(self):
+        from cnotebook import styles
+
+        before = dict(styles._REGISTRY)
+        yield
+        styles._REGISTRY.clear()
+        styles._REGISTRY.update(before)
+
+    def test_default_is_openeye(self):
+        """A fresh context uses the openeye preset."""
+        from cnotebook.core.context import CNotebookContext
+        from cnotebook.styles import OPENEYE
+
+        ctx = CNotebookContext()
+        assert ctx.style == "openeye"
+        assert ctx.resolved_style is OPENEYE
+
+    def test_accepts_name_and_style(self, scratch_styles):
+        """A registered name or a Style instance is accepted."""
+        from cnotebook.core.context import CNotebookContext
+        from cnotebook.styles import OPENEYE, register_style
+
+        thick = OPENEYE.derive("thick", bond_width=3.0)
+        register_style(thick)
+        ctx = CNotebookContext()
+        ctx.style = "thick"
+        assert ctx.resolved_style is thick
+        ctx.style = OPENEYE.derive("inline", bond_width=4.0)
+        assert ctx.resolved_style.bond_width == 4.0
+
+    def test_unknown_name_raises(self):
+        """An unknown name raises ValueError from the setter and the constructor."""
+        from cnotebook.core.context import CNotebookContext
+
+        ctx = CNotebookContext()
+        with pytest.raises(ValueError, match="no-such-style"):
+            ctx.style = "no-such-style"
+        with pytest.raises(ValueError, match="no-such-style"):
+            CNotebookContext(style="no-such-style")
+
+    def test_local_context_defers_style(self, scratch_styles):
+        """A local context follows the global style until it sets its own."""
+        from cnotebook.core.context import cnotebook_context, create_local_context
+        from cnotebook.styles import OPENEYE, register_style
+
+        register_style(OPENEYE.derive("thin", bond_width=1.0))
+        local = create_local_context()
+        global_ctx = cnotebook_context.get()
+        previous = global_ctx.style
+        try:
+            global_ctx.style = "thin"
+            assert local.style == "thin"
+            local.style = "openeye"
+            assert local.style == "openeye"
+        finally:
+            global_ctx.style = previous
+
+    def test_copy_clone_reset(self, scratch_styles):
+        """copy() pins the style, clone() keeps deferral, reset() restores the default."""
+        from cnotebook.core.context import CNotebookContext, create_local_context
+        from cnotebook.styles import OPENEYE, register_style
+
+        register_style(OPENEYE.derive("thin", bond_width=1.0))
+        ctx = CNotebookContext(style="thin")
+        assert ctx.copy().style == "thin"
+        assert ctx.clone().style == "thin"
+        local = create_local_context()
+        assert local.clone()._style.is_deferred
+        # reset() restores the value given at construction, so use a default-built context.
+        fresh = CNotebookContext()
+        fresh.style = "thin"
+        fresh.reset()
+        assert fresh.style == "openeye"
+
+    def test_render_options_sets_style(self, scratch_styles):
+        """render_options(style=...) applies inside the block only."""
+        from cnotebook.core.context import cnotebook_context, render_options
+        from cnotebook.styles import OPENEYE, register_style
+
+        register_style(OPENEYE.derive("thin", bond_width=1.0))
+        before = cnotebook_context.get().style
+        with render_options(style="thin") as ctx:
+            assert ctx.style == "thin"
+        assert cnotebook_context.get().style == before

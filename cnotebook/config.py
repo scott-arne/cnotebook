@@ -16,6 +16,7 @@ from cnotebook.core.context import (
 )
 from cnotebook.core.errors import warn
 from cnotebook.core.vocabulary import IMAGE_FORMATS
+from cnotebook.styles import get_style, list_styles, register_style
 
 UNSET: Any = object()
 """Sentinel default for constructor parameters that resolve through :func:`resolve`."""
@@ -137,6 +138,40 @@ def _render_section(raw: Any, source: str) -> dict[str, Any]:
     return accepted
 
 
+_CONFIG_STYLES: set[str] = set()
+"""Names of styles registered from a config file, which a reload may replace."""
+
+
+def _styles_section(raw: Any, source: str) -> None:
+    """Register each ``[styles.<name>]`` table as a style derived from its ``base``.
+
+    Tables are applied in file order, so a table may use an earlier one as its base.
+    A bad table produces one warning naming it and is skipped.
+    """
+    if not isinstance(raw, dict):
+        warn(f"{source}: section 'styles' must be a mapping of tables, not {type(raw).__name__}")
+        return
+    for name, table in raw.items():
+        where = f"{source}: [styles.{name}]"
+        if not isinstance(table, dict):
+            warn(f"{where} must be a table, not {type(table).__name__}; skipped")
+            continue
+        if name in list_styles() and name not in _CONFIG_STYLES:
+            warn(f"{where} cannot redefine the style {name!r}, which is not from a config file; skipped")
+            continue
+        if "base" not in table:
+            warn(f"{where} needs a 'base' key naming an existing style; skipped")
+            continue
+        overrides = {key: value for key, value in table.items() if key != "base"}
+        try:
+            style = get_style(table["base"]).derive(name, **overrides)
+        except (TypeError, ValueError) as exc:
+            warn(f"{where} skipped: {exc}")
+            continue
+        register_style(style, replace=True)
+        _CONFIG_STYLES.add(name)
+
+
 def load_config(path: Path | None = None) -> Config:
     """Load configuration from *path*, the discovered file, and the environment.
 
@@ -161,8 +196,9 @@ def load_config(path: Path | None = None) -> Config:
             warn(f"Could not read cnotebook config {source}: {exc}")
             raw = {}
         for name in raw:
-            if name not in ("display", "render", "c3d", "molgrid"):
+            if name not in ("display", "render", "c3d", "molgrid", "styles"):
                 warn(f"{source}: unknown section '{name}' ignored")
+        _styles_section(raw.get("styles", {}), source)
         display = _section(raw.get("display", {}), "display", source)
         if "mode" in display:
             cfg.display_mode = display["mode"]

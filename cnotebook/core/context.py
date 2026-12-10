@@ -11,6 +11,7 @@ from typing import Any, ClassVar, Generic, Literal, NamedTuple, TypeVar
 
 from cnotebook.core.errors import warn
 from cnotebook.core.vocabulary import IMAGE_FORMATS
+from cnotebook.styles import Style, get_style
 
 log = logging.getLogger("cnotebook")
 
@@ -99,6 +100,13 @@ def _validate(name: str, value: Any) -> None:
             raise ValueError(f"{name} must be finite (got {value!r})")
         if not value > 0:
             raise ValueError(f"{name} must be > 0 (got {value!r})")
+    elif name == "style":
+        # get_style raises ValueError for an unknown name and TypeError for a wrong type;
+        # both are reported as ValueError so configure() and config files treat them alike.
+        try:
+            get_style(value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
     elif name == "max_heavy_atoms" and value is not None:
         if not isinstance(value, int) or isinstance(value, bool):
             raise ValueError(f"max_heavy_atoms must be an integer or None (got {type(value).__name__})")
@@ -205,7 +213,8 @@ class CNotebookContext:
             scope: Literal["local", "global"] = "global",
             title: bool | _Deferred = True,
             max_heavy_atoms: int | None | _Deferred = 100,
-            device_pixel_ratio: float | _Deferred = 2.0
+            device_pixel_ratio: float | _Deferred = 2.0,
+            style: str | Style | _Deferred = "openeye"
     ):
         """Create a rendering context.
 
@@ -241,13 +250,15 @@ class CNotebookContext:
         :param max_heavy_atoms: Maximum number of heavy atoms for a molecule to be
             rendered. Molecules exceeding this limit show a placeholder image instead.
             Set to None to disable the limit.
+        :param style: Style preset name or :class:`~cnotebook.styles.Style` used by both
+            engines. Defaults to ``"openeye"``, which reproduces the OpenEye Toolkits' look.
         """
         for _name, _value in (
             ("width", width), ("height", height), ("min_width", min_width), ("min_height", min_height),
             ("max_width", max_width), ("max_height", max_height), ("structure_scale", structure_scale),
             ("atom_label_font_scale", atom_label_font_scale), ("title_font_scale", title_font_scale),
             ("image_format", image_format), ("max_heavy_atoms", max_heavy_atoms),
-            ("device_pixel_ratio", device_pixel_ratio),
+            ("device_pixel_ratio", device_pixel_ratio), ("style", style),
         ):
             _validate(_name, _value)
         self._width = DeferredValue[float]("width", width)
@@ -265,6 +276,7 @@ class CNotebookContext:
         self._title = DeferredValue[bool]("title", title)
         self._max_heavy_atoms = DeferredValue[int | None]("max_heavy_atoms", max_heavy_atoms)
         self._device_pixel_ratio = DeferredValue[float]("device_pixel_ratio", device_pixel_ratio)
+        self._style = DeferredValue[str | Style]("style", style)
         self._scope: Literal["local", "global"] = scope
 
         # Set the callbacks (and do some type checking). Entries are stored, not bare
@@ -494,6 +506,25 @@ class CNotebookContext:
         self._title.set(value)
 
     @property
+    def style(self) -> str | Style:
+        """Style preset name, or a :class:`~cnotebook.styles.Style`, used by both engines."""
+        return self._style.get()
+
+    @style.setter
+    def style(self, value: str | Style) -> None:
+        _validate("style", value)
+        self._style.set(value)
+
+    @property
+    def resolved_style(self) -> Style:
+        """The :class:`~cnotebook.styles.Style` the current ``style`` option names.
+
+        Looked up on every access, so re-registering a style under the same name takes
+        effect on the next render.
+        """
+        return get_style(self.style)
+
+    @property
     def max_heavy_atoms(self) -> int | None:
         return self._max_heavy_atoms.get()
 
@@ -599,6 +630,7 @@ class CNotebookContext:
         self._title.reset()
         self._max_heavy_atoms.reset()
         self._device_pixel_ratio.reset()
+        self._style.reset()
         self._callbacks.reset()
 
     def copy(self) -> 'CNotebookContext':
@@ -623,6 +655,7 @@ class CNotebookContext:
             callbacks=self.callback_entries,
             max_heavy_atoms=self.max_heavy_atoms,
             device_pixel_ratio=self.device_pixel_ratio,
+            style=self.style,
         )
 
     def clone(self) -> 'CNotebookContext':
@@ -657,6 +690,7 @@ class CNotebookContext:
             callbacks=DEFERRED if self._callbacks.is_deferred else list(self._callbacks.get()),
             max_heavy_atoms=raw(self._max_heavy_atoms),
             device_pixel_ratio=raw(self._device_pixel_ratio),
+            style=raw(self._style),
             scope=self._scope,
         )
 
@@ -728,7 +762,8 @@ def create_local_context(
         callbacks: Iterable[Callable[[Any], None] | CallbackEntry] | None | _Deferred = DEFERRED,
         title: bool | _Deferred = DEFERRED,
         max_heavy_atoms: int | None | _Deferred = DEFERRED,
-        device_pixel_ratio: float | _Deferred = DEFERRED
+        device_pixel_ratio: float | _Deferred = DEFERRED,
+        style: str | Style | _Deferred = DEFERRED
 ) -> CNotebookContext:
     return CNotebookContext(
         width=width,
@@ -747,6 +782,7 @@ def create_local_context(
         title=title,
         max_heavy_atoms=max_heavy_atoms,
         device_pixel_ratio=device_pixel_ratio,
+        style=style,
         scope="local"
     )
 
