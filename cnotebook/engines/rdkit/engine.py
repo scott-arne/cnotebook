@@ -1,0 +1,187 @@
+"""The RDKit implementation of the engine protocol."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Sequence
+from contextlib import AbstractContextManager
+from typing import Any, Literal, NoReturn
+
+from rdkit import Chem, rdBase
+
+from cnotebook.core.types import EngineCapabilityError, FingerprintSpec, Match, ObjectKind
+from cnotebook.engines.base import AlignmentReference, Capability, FingerprintOverlap, MCSOptions, PrepareOptions
+from cnotebook.engines.rdkit import depict, molecules
+
+_DEFAULT_PREPARE = PrepareOptions()
+_DEFAULT_MCS = MCSOptions()
+
+
+def _not_yet(feature: str) -> NoReturn:
+    raise EngineCapabilityError(feature, "rdkit")
+
+
+class _BlockLogs(AbstractContextManager[None]):
+    """``with`` support for ``rdBase.BlockLogs``, which un-blocks when released."""
+
+    def __enter__(self) -> None:
+        self._block = rdBase.BlockLogs()
+
+    def __exit__(self, *exc: object) -> None:
+        del self._block
+
+
+class RDKitEngine:
+    """Draws and processes ``rdkit.Chem.Mol`` objects."""
+
+    name = "rdkit"
+    # Every Capability member names an OpenEye-only feature (spec section 13).
+    capabilities: frozenset[Capability] = frozenset()
+
+    # objects
+    def kind(self, obj: Any) -> ObjectKind | None:
+        return molecules.kind(obj)
+
+    # molecules
+    def copy(self, mol: Chem.Mol) -> Chem.Mol:
+        return Chem.Mol(mol)
+
+    def is_valid(self, mol: Chem.Mol) -> bool:
+        return molecules.is_valid(mol)
+
+    def num_atoms(self, mol: Chem.Mol) -> int:
+        return mol.GetNumAtoms()
+
+    def heavy_atom_count(self, mol: Chem.Mol) -> int:
+        return molecules.heavy_atom_count(mol)
+
+    def title(self, mol: Chem.Mol) -> str:
+        return molecules.title(mol)
+
+    def sd_data(self, mol: Chem.Mol) -> dict[str, str]:
+        return molecules.sd_data(mol)
+
+    def to_smiles(self, mol: Chem.Mol) -> str:
+        return molecules.to_smiles(mol)
+
+    def from_smiles(self, text: str) -> Chem.Mol:
+        return molecules.from_smiles(text)
+
+    def from_smarts(self, text: str) -> Chem.Mol:
+        return molecules.from_smarts(text)
+
+    def induced_bonds(self, mol: Chem.Mol, atoms: Sequence[int]) -> tuple[tuple[int, int], ...]:
+        return molecules.induced_bonds(mol, atoms)
+
+    def match_from_atoms(self, mol: Chem.Mol, atoms: Sequence[int]) -> Match:
+        return molecules.match_from_atoms(mol, atoms)
+
+    def reference_kind(self, ref: Any) -> Literal["substructure", "mcs", "query", "molecule"] | None:
+        return molecules.reference_kind(ref)
+
+    # depiction
+    def prepare_2d(self, mol: Chem.Mol, options: PrepareOptions = _DEFAULT_PREPARE) -> Chem.Mol:
+        return depict.prepare_2d(mol, options)
+
+    def make_display(self, depiction: Any, ctx: Any, style: Any, *, width: float | None = None,
+                     height: float | None = None, scale: float | None = None,
+                     hide_title: bool = False, margin: float | None = None) -> Any:
+        _not_yet("make_display")
+
+    def apply_rule(self, display: Any, rule: Any) -> None:
+        _not_yet("apply_rule")
+
+    def display_molecule(self, display: Any) -> Any:
+        _not_yet("display_molecule")
+
+    def display_size(self, display: Any) -> tuple[float, float]:
+        _not_yet("display_size")
+
+    def display_scale(self, display: Any) -> float:
+        _not_yet("display_scale")
+
+    def copy_display(self, display: Any) -> Any:
+        _not_yet("copy_display")
+
+    def render_display(self, display: Any, ctx: Any) -> Any:
+        _not_yet("render_display")
+
+    def canvas(self, width: float, height: float, image_format: str, *, scale: float = 1.0) -> Any:
+        _not_yet("canvas")
+
+    def scale_bond_widths(self, display: Any, factor: float) -> None:
+        _not_yet("scale_bond_widths")
+
+    # matching and alignment (Stage 5)
+    def substructure_matches(self, mol: Any, query: Any, *, unique: bool = True,
+                             max_matches: int | None = None, prepare: bool = False) -> list[Match]:
+        _not_yet("substructure_matches")
+
+    def has_substructure(self, mol: Any, query: Any) -> bool:
+        _not_yet("has_substructure")
+
+    def is_valid_query(self, query: Any) -> bool:
+        _not_yet("is_valid_query")
+
+    def mcs(self, ref: Any, mol: Any, options: MCSOptions = _DEFAULT_MCS) -> Match | None:
+        _not_yet("mcs")
+
+    def substructure_reference(self, ref: Any) -> AlignmentReference:
+        _not_yet("substructure_reference")
+
+    def mcs_reference(self, ref: Any, options: MCSOptions = _DEFAULT_MCS) -> AlignmentReference:
+        _not_yet("mcs_reference")
+
+    def align_to_substructure(self, mol: Any, query: Any) -> bool:
+        _not_yet("align_to_substructure")
+
+    def align_to_mcs(self, mol: Any, ref: Any, options: MCSOptions = _DEFAULT_MCS) -> bool:
+        _not_yet("align_to_mcs")
+
+    def align_to_fingerprint(self, mol: Any, ref: Any, spec: FingerprintSpec, threshold: float) -> bool:
+        _not_yet("align_to_fingerprint")
+
+    # fingerprints (Stage 5)
+    def fingerprint(self, mol: Any, spec: FingerprintSpec) -> Any:
+        _not_yet("fingerprint")
+
+    def tanimoto(self, fp_a: Any, fp_b: Any) -> float:
+        _not_yet("tanimoto")
+
+    def fingerprint_overlap(self, ref: Any, mol: Any, spec: FingerprintSpec) -> dict[tuple[int, int], int] | None:
+        _not_yet("fingerprint_overlap")
+
+    def fingerprint_overlap_detail(self, ref: Any, mol: Any, spec: FingerprintSpec) -> FingerprintOverlap | None:
+        _not_yet("fingerprint_overlap_detail")
+
+    # 3D and I/O (Stage 5)
+    def ensure_3d(self, mol: Any, *, generate: bool) -> tuple[Any, bool]:
+        _not_yet("ensure_3d")
+
+    def conformers(self, mol: Any) -> list[Any]:
+        _not_yet("conformers")
+
+    def to_sdf(self, mol: Any) -> str:
+        _not_yet("to_sdf")
+
+    def to_pdb(self, mol: Any) -> str:
+        _not_yet("to_pdb")
+
+    def has_residue_info(self, mol: Any) -> bool:
+        _not_yet("has_residue_info")
+
+    def read(self, data: str | bytes, fmt: str) -> Iterator[Any]:
+        _not_yet("read")
+
+    # OpenEye-only (spec section 13): permanent capability errors
+    def read_design_unit(self, data: bytes) -> NoReturn:
+        raise EngineCapabilityError("design units", self.name)
+
+    def design_unit_to_pdb(self, du: Any) -> NoReturn:
+        raise EngineCapabilityError("design units", self.name)
+
+    def scalar_grid_to_ccp4(self, grid: Any) -> NoReturn:
+        raise EngineCapabilityError("scalar grids", self.name)
+
+    def quiet(self) -> AbstractContextManager[None]:
+        """Silence RDKit's own log output for the enclosed block."""
+        return _BlockLogs()
