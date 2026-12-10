@@ -30,7 +30,21 @@ def produced() -> dict[str, bytes]:
     installed = oechem.OEToolkitsGetRelease()
     if installed != MANIFEST.get("openeye"):
         pytest.skip(f"goldens were captured with OpenEye {MANIFEST.get('openeye')}, found {installed}")
-    return dict(golden.artefacts())
+    from cnotebook import config
+
+    # Mirror scripts/golden.py main(): the goldens come from an empty config and no engine or
+    # display-mode override. The config is cached, so reload it under that environment and put
+    # the previous one back afterwards for the other test modules.
+    previous = config._CONFIG
+    try:
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setenv("CNOTEBOOK_CONFIG", str(golden.EMPTY_CONFIG))
+            mp.delenv("CNOTEBOOK_ENGINE", raising=False)
+            mp.delenv("CNOTEBOOK_DISPLAY_MODE", raising=False)
+            config.load_config()
+            return dict(golden.artefacts())
+    finally:
+        config._CONFIG = previous
 
 
 class TestGoldenImages:

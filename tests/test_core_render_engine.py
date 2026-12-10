@@ -1,6 +1,7 @@
 """core/render.py on the engine layer (spec A6), checked against direct OpenEye calls."""
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -52,6 +53,18 @@ def _invalid():
     mol.NewAtom(6)
     mol.DeleteConfs()
     return mol
+
+
+# OpenEye stamps SVG output with a second-resolution creation date, so two separate renders
+# can differ by that comment alone. Same pattern as normalise() in scripts/golden.py.
+_CREATION_DATE = re.compile(rb"<!-- Creation Date [^>]*?-->")
+
+
+def _strip_date(data):
+    """*data* (bytes or str) without the SVG creation-date comment's timestamp."""
+    if isinstance(data, str):
+        return _CREATION_DATE.sub(b"<!-- Creation Date -->", data.encode()).decode()
+    return _CREATION_DATE.sub(b"<!-- Creation Date -->", data)
 
 
 def _expected(fmt, width, height, lines):
@@ -132,7 +145,8 @@ class TestDepiction:
     def test_render_matches_engine(self, fmt):
         ctx = CNotebookContext(image_format=fmt, device_pixel_ratio=2.0)
         dep = make_depiction(_mol(ASPIRIN), ctx=ctx)
-        assert dep.render().data == get_engine("openeye").render_display(dep.display, ctx).data
+        assert _strip_date(dep.render().data) == _strip_date(
+            get_engine("openeye").render_display(dep.display, ctx).data)
         assert Depiction.render_image is Depiction.render
 
     def test_to_html_uses_logical_size(self):
@@ -157,10 +171,10 @@ class TestPlaceholders:
     @pytest.mark.parametrize("fmt", ["png", "svg"])
     def test_empty_and_invalid(self, fmt):
         ctx = CNotebookContext(min_width=200, min_height=150, image_format=fmt)
-        assert placeholder_image("empty", ctx=ctx).data == _expected(
-            fmt, 200, 150, [(100.0, 75.0, "Empty Molecule", NORMAL, CENTER, oechem.OEDarkBlue)])
-        assert placeholder_image("invalid", ctx=ctx).data == _expected(
-            fmt, 200, 150, [(100.0, 75.0, "Invalid Molecule", NORMAL, CENTER, oechem.OERed)])
+        assert _strip_date(placeholder_image("empty", ctx=ctx).data) == _strip_date(_expected(
+            fmt, 200, 150, [(100.0, 75.0, "Empty Molecule", NORMAL, CENTER, oechem.OEDarkBlue)]))
+        assert _strip_date(placeholder_image("invalid", ctx=ctx).data) == _strip_date(_expected(
+            fmt, 200, 150, [(100.0, 75.0, "Invalid Molecule", NORMAL, CENTER, oechem.OERed)]))
 
     @pytest.mark.parametrize("title", [True, False])
     def test_exceeds(self, title):
@@ -169,14 +183,15 @@ class TestPlaceholders:
                  (100.0, 85.0, "for Rendering", NORMAL, CENTER, oechem.OEDarkBlue)]
         if title:
             lines.append((100.0, 110.0, "big one", NORMAL, CENTER, oechem.OEBlack))
-        assert placeholder_image("exceeds", ctx=ctx, title="big one").data == _expected("svg", 200, 150, lines)
+        assert _strip_date(placeholder_image("exceeds", ctx=ctx, title="big one").data) == _strip_date(
+            _expected("svg", 200, 150, lines))
 
     def test_apo(self):
         ctx = CNotebookContext(min_width=200, min_height=150, image_format="svg")
-        assert placeholder_image("apo", ctx=ctx).data == _expected("svg", 200, 150, [
+        assert _strip_date(placeholder_image("apo", ctx=ctx).data) == _strip_date(_expected("svg", 200, 150, [
             (196.0, 146.0, "OEDesignUnit", BOLD, RIGHT, oechem.OEColor(180, 180, 180, 128)),
             (100.0, 75.0, "Apo DesignUnit", BOLD, CENTER, oechem.OEDarkBlue),
-        ])
+        ]))
 
     def test_logical_size_and_mime(self):
         image = placeholder_image("empty", ctx=CNotebookContext(min_width=200, min_height=150, image_format="png"))
@@ -196,10 +211,12 @@ class TestMoleculeImage:
 
     def test_placeholders(self):
         ctx = CNotebookContext(image_format="svg", max_heavy_atoms=3, title=True)
-        assert molecule_image(oechem.OEGraphMol(), ctx=ctx).data == placeholder_image("empty", ctx=ctx).data
-        assert molecule_image(_invalid(), ctx=ctx).data == placeholder_image("invalid", ctx=ctx).data
-        assert molecule_image(_mol(ASPIRIN, "asp"), ctx=ctx).data == placeholder_image(
-            "exceeds", ctx=ctx, title="asp").data
+        assert _strip_date(molecule_image(oechem.OEGraphMol(), ctx=ctx).data) == _strip_date(
+            placeholder_image("empty", ctx=ctx).data)
+        assert _strip_date(molecule_image(_invalid(), ctx=ctx).data) == _strip_date(
+            placeholder_image("invalid", ctx=ctx).data)
+        assert _strip_date(molecule_image(_mol(ASPIRIN, "asp"), ctx=ctx).data) == _strip_date(
+            placeholder_image("exceeds", ctx=ctx, title="asp").data)
 
     def test_rejects_non_molecules(self):
         with pytest.raises(TypeError):
@@ -233,7 +250,7 @@ class TestLegacyNames:
     @pytest.mark.parametrize("make", [lambda: _mol(ASPIRIN), oechem.OEGraphMol, _invalid])
     def test_oemol_to_html(self, make):
         ctx = CNotebookContext(image_format="svg")
-        assert oemol_to_html(make(), ctx=ctx) == molecule_to_html(make(), ctx=ctx)
+        assert _strip_date(oemol_to_html(make(), ctx=ctx)) == _strip_date(molecule_to_html(make(), ctx=ctx))
 
     def test_display_html_paths_agree(self):
         ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
@@ -252,7 +269,8 @@ class TestLegacyNames:
     def test_render_empty_molecule(self):
         ctx = CNotebookContext(min_width=200, min_height=150, image_format="svg")
         image = placeholder_image("empty", ctx=ctx)
-        assert render_empty_molecule(ctx=ctx) == image_to_html(image, ctx=ctx, logical_width=200, logical_height=150)
+        assert _strip_date(render_empty_molecule(ctx=ctx)) == _strip_date(
+            image_to_html(image, ctx=ctx, logical_width=200, logical_height=150))
 
 
 class TestDesignUnits:
@@ -262,12 +280,14 @@ class TestDesignUnits:
     def test_holo(self, fmt):
         ctx = CNotebookContext(image_format=fmt, device_pixel_ratio=2.0)
         image = design_unit_image(_holo(), ctx=ctx)
-        assert image.data == bytes(oedepict.OEWriteImageToString(fmt, oedu_to_image(_holo(), ctx=ctx)))
-        assert image.data == render_design_unit(_holo(), format=fmt, ctx=ctx)
+        assert _strip_date(image.data) == _strip_date(
+            bytes(oedepict.OEWriteImageToString(fmt, oedu_to_image(_holo(), ctx=ctx))))
+        assert _strip_date(image.data) == _strip_date(render_design_unit(_holo(), format=fmt, ctx=ctx))
 
     def test_apo(self):
         ctx = CNotebookContext(image_format="svg")
-        assert design_unit_image(oechem.OEDesignUnit(), ctx=ctx).data == placeholder_image("apo", ctx=ctx).data
+        assert _strip_date(design_unit_image(oechem.OEDesignUnit(), ctx=ctx).data) == _strip_date(
+            placeholder_image("apo", ctx=ctx).data)
 
     def test_rejects_molecules(self):
         with pytest.raises(TypeError):
@@ -285,11 +305,11 @@ class TestBytesAndSave:
     def test_save_image_each_kind(self, tmp_path):
         ctx = CNotebookContext()
         disp = make_depiction(_mol(ASPIRIN), ctx=ctx).display
-        assert save_image(_mol(ASPIRIN), tmp_path / "m.svg", ctx=ctx).read_bytes() == render_molecule(
-            _mol(ASPIRIN), format="svg", ctx=ctx)
+        assert _strip_date(save_image(_mol(ASPIRIN), tmp_path / "m.svg", ctx=ctx).read_bytes()) == _strip_date(
+            render_molecule(_mol(ASPIRIN), format="svg", ctx=ctx))
         assert save_image(disp, tmp_path / "d.png", ctx=ctx).read_bytes() == render_display(disp, format="png", ctx=ctx)
-        assert save_image(_holo(), tmp_path / "u.svg", ctx=ctx).read_bytes() == render_design_unit(
-            _holo(), format="svg", ctx=ctx)
+        assert _strip_date(save_image(_holo(), tmp_path / "u.svg", ctx=ctx).read_bytes()) == _strip_date(
+            render_design_unit(_holo(), format="svg", ctx=ctx))
 
     def test_save_image_rejects_other_objects(self, tmp_path):
         with pytest.raises(TypeError, match="Cannot render object of type int"):
