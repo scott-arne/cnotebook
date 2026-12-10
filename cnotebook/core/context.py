@@ -399,8 +399,8 @@ class CNotebookContext:
         """Resolved OpenEye display scale for the current settings (OpenEye only).
 
         :returns: ``oedepict.OEScale_AutoScale`` when :attr:`auto_scale` is enabled, otherwise
-            ``structure_scale`` multiplied by OpenEye's default structure scale
-            (``oedepict.OEScale_Default``).
+            ``structure_scale`` multiplied by the style's ``bond_length`` (37.5 px in the
+            ``openeye`` preset, OpenEye's ``OEScale_Default``).
         :raises EngineUnavailableError: When the OpenEye Toolkits are not installed or licensed.
         """
         from cnotebook import engines

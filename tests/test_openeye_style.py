@@ -1,0 +1,109 @@
+"""The OpenEye engine draws from the context's Style (spec B3)."""
+
+import re
+import warnings
+
+import pytest
+
+oechem = pytest.importorskip("openeye.oechem")
+oedepict = pytest.importorskip("openeye.oedepict")
+
+from cnotebook.core.context import CNotebookContext
+from cnotebook.core.errors import CNotebookWarning
+from cnotebook.core.render import render_molecule
+from cnotebook.engines.openeye.style import apply_style, changed_fields
+from cnotebook.styles import OPENEYE
+
+
+def _mol(smiles="c1ccccc1CCO", title="test"):
+    mol = oechem.OEGraphMol()
+    oechem.OESmilesToMol(mol, smiles)
+    mol.SetTitle(title)
+    return mol
+
+
+def _svg(mol, style):
+    ctx = CNotebookContext(image_format="svg", style=style)
+    return render_molecule(mol, format="svg", ctx=ctx).decode()
+
+
+class TestChangedFields:
+    """changed_fields() compares against the openeye preset."""
+
+    def test_openeye_changes_nothing(self):
+        """The preset itself has no changed fields."""
+        assert changed_fields(OPENEYE) == frozenset()
+
+    def test_derived_style_reports_its_changes(self):
+        """Only the fields passed to derive() are reported."""
+        assert changed_fields(OPENEYE.derive("x", bond_width=3.0, margin=8.0)) == {"bond_width", "margin"}
+
+    def test_openeye_leaves_options_at_toolkit_defaults(self):
+        """apply_style(OPENEYE) leaves a default options object unchanged."""
+        opts = oedepict.OE2DMolDisplayOptions()
+        before = (opts.GetMargin(oedepict.OEMargin_Top), opts.GetTitleHeight(),
+                  opts.GetDefaultBondPen().GetLineWidth(), opts.GetHydrogenStyle(),
+                  opts.GetAtomStereoStyle(), opts.GetBondLineGapScale())
+        apply_style(opts, OPENEYE)
+        after = (opts.GetMargin(oedepict.OEMargin_Top), opts.GetTitleHeight(),
+                 opts.GetDefaultBondPen().GetLineWidth(), opts.GetHydrogenStyle(),
+                 opts.GetAtomStereoStyle(), opts.GetBondLineGapScale())
+        assert before == after
+
+
+class TestStyledOutput:
+    """Derived styles change the OpenEye drawing field by field."""
+
+    def test_openeye_style_matches_default_context(self):
+        """Rendering with style='openeye' equals rendering with no style set (golden path)."""
+        mol = _mol()
+        explicit = render_molecule(mol, format="png", ctx=CNotebookContext(style="openeye"))
+        default = render_molecule(mol, format="png", ctx=CNotebookContext())
+        assert explicit == default
+
+    def test_bond_width(self):
+        """bond_width sets the bond stroke width."""
+        svg = _svg(_mol(), OPENEYE.derive("thick", bond_width=3.0))
+        assert 'stroke-width="3"' in svg
+
+    def test_bond_length(self):
+        """bond_length scales the drawing through the structure scale."""
+        small = _svg(_mol(), "openeye")
+        big = _svg(_mol(), OPENEYE.derive("big", bond_length=75.0))
+        width = lambda svg: float(re.search(r'viewBox="0.00 0.00 ([\d.]+)', svg).group(1))
+        assert width(big) > 1.8 * width(small)
+
+    def test_atom_colors(self):
+        """atom_colors recolour element labels."""
+        svg = _svg(_mol(), OPENEYE.derive("green-o", atom_colors={8: "#00FF00"}))
+        assert re.search(r'<text[^>]*fill="(lime|#00ff00)"', svg, re.IGNORECASE)
+
+    def test_title_location_bottom(self):
+        """title_location='bottom' moves the title below the structure."""
+        top = _svg(_mol(), "openeye")
+        bottom = _svg(_mol(), OPENEYE.derive("bottom", title_location="bottom"))
+        y = lambda svg: float(re.search(r'<text x="[\d.]+" y="([\d.]+)"[^>]*>\s*test', svg).group(1))
+        assert y(bottom) > y(top)
+
+    def test_margin_and_background(self):
+        """margin and background reach the display options."""
+        svg = _svg(_mol(), OPENEYE.derive("roomy", margin=20.0, background="#EEEEEE"))
+        assert re.search(r'<rect[^>]*fill="(#eee|#eeeeee)"', svg, re.IGNORECASE)
+
+    def test_unknown_font_family_warns_once(self):
+        """A font family OpenEye cannot draw falls back to Arial with one warning per session."""
+        from cnotebook.core import errors
+
+        errors._WARNED_KEYS.discard("openeye-style-font_family")
+        style = OPENEYE.derive("fancy-font", font_family="Comic Sans")
+        with pytest.warns(CNotebookWarning, match="font_family"):
+            _svg(_mol(), style)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", CNotebookWarning)
+            _svg(_mol(), style)
+
+    def test_effective_scale_uses_style(self):
+        """effective_scale is bond_length * structure_scale."""
+        ctx = CNotebookContext(structure_scale=0.5, style=OPENEYE.derive("big", bond_length=50.0))
+        assert ctx.effective_scale == 25.0
+        assert CNotebookContext(structure_scale=0.6).effective_scale == pytest.approx(22.5)

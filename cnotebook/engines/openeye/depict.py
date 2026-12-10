@@ -18,44 +18,52 @@ from cnotebook.engines.openeye.convert import (
     orientation_int,
 )
 from cnotebook.engines.openeye.glyphs import BondColorGlyph
+from cnotebook.engines.openeye.style import apply_style, structure_scale_px
 
 if TYPE_CHECKING:
     from cnotebook.core.context import CNotebookContext
+    from cnotebook.styles import Style
 
 _DEFAULT_PREPARE = PrepareOptions()
 
 
 def effective_scale(ctx: CNotebookContext) -> float:
-    """``OEScale_AutoScale`` under ``auto_scale``, otherwise ``structure_scale * OEScale_Default``."""
+    """``OEScale_AutoScale`` under ``auto_scale``, otherwise ``structure_scale * style.bond_length``."""
     if ctx.auto_scale:
         return float(oedepict.OEScale_AutoScale)
-    return ctx.structure_scale * oedepict.OEScale_Default
+    return structure_scale_px(ctx.resolved_style, ctx)
 
 
-def display_options(ctx: CNotebookContext, *, width: float | None = None,
-                    height: float | None = None) -> oedepict.OE2DMolDisplayOptions:
-    """The ``OE2DMolDisplayOptions`` 4.x ``CNotebookContext.display_options`` built."""
+def display_options(ctx: CNotebookContext, *, width: float | None = None, height: float | None = None,
+                    style: Style | None = None) -> oedepict.OE2DMolDisplayOptions:
+    """The ``OE2DMolDisplayOptions`` for *ctx* drawn with *style* (default: the context's style)."""
+    style = style if style is not None else ctx.resolved_style
     opts = oedepict.OE2DMolDisplayOptions()
     opts.SetHeight(ctx.height if height is None else height)
     opts.SetWidth(ctx.width if width is None else width)
-    opts.SetScale(effective_scale(ctx))
+    if ctx.auto_scale:
+        opts.SetScale(oedepict.OEScale_AutoScale)
+    else:
+        opts.SetScale(structure_scale_px(style, ctx))
     opts.SetTitleFontScale(ctx.title_font_scale)
-    opts.SetBondWidthScaling(ctx.bond_width_scaling)
+    opts.SetBondWidthScaling(ctx.bond_width_scaling or style.bond_width_scaling)
     opts.SetAtomLabelFontScale(ctx.atom_label_font_scale)
+    apply_style(opts, style)
     if not ctx.title:
         opts.SetTitleLocation(oedepict.OETitleLocation_Hidden)
     return opts
 
 
 def create_display(mol: Any, ctx: CNotebookContext, *, min_width: float | None = None,
-                   min_height: float | None = None) -> oedepict.OE2DMolDisplay:
+                   min_height: float | None = None, style: Style | None = None) -> oedepict.OE2DMolDisplay:
     """Build a display with the 4.x sizing rules.
 
     Min/max width/height are only enforced under ``auto_scale``: in that mode the canvas
     decides the scale, so clamping the canvas is meaningful. In fixed-scale mode the
     structure decides the canvas, and clamping would only pad or crop.
     """
-    disp = oedepict.OE2DMolDisplay(mol, display_options(ctx))
+    style = style if style is not None else ctx.resolved_style
+    disp = oedepict.OE2DMolDisplay(mol, display_options(ctx, style=style))
     if not ctx.auto_scale:
         return disp
 
@@ -71,7 +79,7 @@ def create_display(mol: Any, ctx: CNotebookContext, *, min_width: float | None =
             new_ctx.width = min_width
         if needs_min_height and min_height is not None:
             new_ctx.height = min_height
-        disp = oedepict.OE2DMolDisplay(mol, display_options(new_ctx))
+        disp = oedepict.OE2DMolDisplay(mol, display_options(new_ctx, style=style))
 
     if ((ctx.max_width is not None and disp.GetWidth() > ctx.max_width) or
             (ctx.max_height is not None and disp.GetHeight() > ctx.max_height)):
@@ -82,7 +90,7 @@ def create_display(mol: Any, ctx: CNotebookContext, *, min_width: float | None =
         elif ctx.max_height is not None and disp.GetHeight() > ctx.max_height:
             new_ctx.width = 0
             new_ctx.height = ctx.max_height
-        disp = oedepict.OE2DMolDisplay(mol, display_options(new_ctx))
+        disp = oedepict.OE2DMolDisplay(mol, display_options(new_ctx, style=style))
     return disp
 
 
@@ -127,7 +135,7 @@ class DepictMixin:
             oedepict.OEPrepareDepiction(work, opts)
         return work
 
-    def make_display(self, depiction: Any, ctx: CNotebookContext, style: Any, *,
+    def make_display(self, depiction: Any, ctx: CNotebookContext, style: Style | None, *,
                      width: float | None = None, height: float | None = None,
                      scale: float | None = None, hide_title: bool = False,
                      margin: float | None = None) -> Any:
@@ -136,15 +144,16 @@ class DepictMixin:
         With no keyword overrides the 4.x sizing rules apply (:func:`create_display`); any
         override builds the display directly from the context's options plus the overrides.
 
-        :param style: Ignored until Task 15 applies style presets.
+        :param style: Style to draw with; ``None`` uses the context's resolved style.
         :param scale: Absolute OpenEye scale (bond length in pixels) replacing the context's.
         :param margin: Depiction margin in percent of the canvas (``OE2DMolDisplayOptions.SetMargins``; OpenEye ignores values <= 0).
         """
         mol = depiction.mol
+        style = style if style is not None else ctx.resolved_style
         if width is None and height is None and scale is None and not hide_title and margin is None:
-            disp = create_display(mol, ctx)
+            disp = create_display(mol, ctx, style=style)
         else:
-            opts = display_options(ctx, width=width, height=height)
+            opts = display_options(ctx, width=width, height=height, style=style)
             if scale is not None:
                 opts.SetScale(scale)
             if hide_title:
