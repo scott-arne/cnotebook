@@ -197,5 +197,18 @@ class DepictMixin:
         data = bytes(oedepict.OEWriteImageToString(ctx.image_format, image))
         return RenderedImage(data, ctx.image_mime_type, display.GetWidth(), display.GetHeight())
 
+    def scale_bond_widths(self, display: oedepict.OE2DMolDisplay, factor: float) -> None:
+        """See :meth:`Engine.scale_bond_widths`; both pens of every bond keep their other settings."""
+        default_width = oedepict.OE2DMolDisplayOptions().GetDefaultBondPen().GetLineWidth()
+        line_width = max(1.0, default_width * factor)
+        for bond_display in display.GetBondDisplays():
+            for get_pen, set_pen in (
+                (bond_display.GetBgnPen, bond_display.SetBgnPen),
+                (bond_display.GetEndPen, bond_display.SetEndPen),
+            ):
+                pen = oedepict.OEPen(get_pen())
+                pen.SetLineWidth(line_width)
+                set_pen(pen)
+
     def canvas(self, width: float, height: float, image_format: str, *, scale: float = 1.0) -> OpenEyeCanvas:
         return OpenEyeCanvas(width, height, image_format, scale=scale)

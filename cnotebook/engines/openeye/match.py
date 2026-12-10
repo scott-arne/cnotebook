@@ -67,6 +67,22 @@ class MatchMixin:
                 break
         return matches
 
+    def has_substructure(self, mol: oechem.OEMolBase, query: Any) -> bool:
+        """See :meth:`Engine.has_substructure`.
+
+        ``OEPrepareSearch`` rewrites perception on the molecule it is handed, so it runs on a
+        copy of the same kind (query and multi-conformer molecules survive the round trip).
+        """
+        search = query if isinstance(query, oechem.OESubSearch) else oechem.OESubSearch(query)
+        if isinstance(mol, oechem.OEQMolBase):
+            probe: oechem.OEMolBase = oechem.OEQMol(mol)
+        elif isinstance(mol, oechem.OEMCMolBase):
+            probe = oechem.OEMol(mol)
+        else:
+            probe = oechem.OEGraphMol(mol)
+        oechem.OEPrepareSearch(probe, search)
+        return bool(search.SingleMatch(probe))
+
     def is_valid_query(self, query: Any) -> bool:
         """Whether *query* is a usable substructure query."""
         if isinstance(query, str):

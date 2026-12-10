@@ -1,10 +1,15 @@
 """Tests for MolGrid interactive molecule grid."""
 
+import ast
+from pathlib import Path
+
 import pytest
 from openeye import oechem, oedepict
 
+import cnotebook.grid.grid as grid_module
 from cnotebook.context import CNotebookContext
-from cnotebook.grid import BEST_FIT_ORIENTATION
+from cnotebook.engines import get_engine
+from cnotebook.grid import BEST_FIT_ORIENTATION, MolGrid
 
 # ============================================================================
 # Fixtures
@@ -2675,3 +2680,59 @@ def test_static_document_has_no_legacy_assets(simple_mol):
     import cnotebook.grid.grid as grid_module
 
     assert not hasattr(grid_module, "_CSS") and not hasattr(grid_module, "_LIST_JS")
+
+
+def _long_mol():
+    mol = oechem.OEGraphMol()
+    oechem.OESmilesToMol(mol, "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC")
+    return mol
+
+
+class TestMolGridEngine:
+    """MolGrid draws and searches through the engine with the 4.x numbers."""
+
+    def test_grid_module_imports_no_toolkit(self):
+        """grid.py reaches toolkits only through cnotebook.engines."""
+        tree = ast.parse(Path(grid_module.__file__).read_text(encoding="utf-8"))
+        roots = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
+        roots |= {(node.module or "").split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
+        assert not roots & {"openeye", "rdkit"}
+
+    def test_reference_scale_is_openeye_default(self):
+        """structure_scale multiplies OpenEye's default bond length."""
+        assert grid_module._REFERENCE_SCALE == oedepict.OEScale_Default
+
+    def test_fitting_scale_matches_4x(self):
+        """The fit is measured on default options, the card size, a 3% margin and no title."""
+        grid = MolGrid([_long_mol()], width=200, height=150)
+        prepared = grid._prepare_in_orientation(_long_mol(), oedepict.OEDepictOrientation_Default)
+        opts = oedepict.OE2DMolDisplayOptions()
+        opts.SetWidth(200)
+        opts.SetHeight(150)
+        opts.SetScale(oedepict.OEScale_AutoScale)
+        opts.SetMargins(3.0)
+        opts.SetTitleLocation(oedepict.OETitleLocation_Hidden)
+        expected = min(grid._baseline_scale, oedepict.OE2DMolDisplay(prepared, opts).GetScale())
+        assert grid._fitting_scale(prepared) == pytest.approx(expected)
+
+    def test_shrunk_molecules_get_thinner_bonds(self):
+        """A molecule shrunk to fit draws bonds thinner than the default, never below 1."""
+        grid = MolGrid([_long_mol()], width=200, height=150, bond_width_scaling=True)
+        prepared = grid._prepare_molecule_for_rendering(_long_mol())
+        display = grid._create_molecule_display(prepared)
+        widths = {bond.GetBgnPen().GetLineWidth() for bond in display.GetBondDisplays()}
+        assert widths and all(1.0 <= width < 2.0 for width in widths)
+
+    def test_has_substructure_leaves_the_molecule_unchanged(self):
+        """The search runs on a copy, so perception on the caller's molecule is untouched."""
+        engine = get_engine("openeye")
+        mol = oechem.OEGraphMol()
+        oechem.OESmilesToMol(mol, "C1=CC=CC=C1")
+        oechem.OEClearAromaticFlags(mol)
+        assert engine.has_substructure(mol, engine.from_smarts("c1ccccc1"))
+        assert not any(atom.IsAromatic() for atom in mol.GetAtoms())
+
+    def test_search_reports_invalid_smarts(self):
+        """An unparsable pattern returns no indices and a message."""
+        grid = MolGrid([_long_mol()])
+        assert grid.search_smarts("C(((") == ([], "Invalid SMARTS pattern: C(((")

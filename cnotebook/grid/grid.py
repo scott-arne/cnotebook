@@ -13,8 +13,6 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from openeye import oechem, oedepict  # type: ignore[import-untyped]
-
 from cnotebook import config as _config
 
 # Imported under the module's own names so a test can patch the gate or the writer on
@@ -26,8 +24,18 @@ from cnotebook._display_support import write_atomically as _write_atomically
 from cnotebook.config import UNSET
 from cnotebook.core.context import CNotebookContext
 from cnotebook.core.errors import CNotebookError, warn
-from cnotebook.core.render import oedisp_to_html, oemol_to_html, prepare_depiction_copy
+from cnotebook.core.render import (
+    Depiction,
+    display_to_html,
+    image_to_html,
+    molecule_to_html,
+    placeholder_image,
+    prepare_depiction_copy,
+)
+from cnotebook.core.types import ObjectKind, Orientation
 from cnotebook.core.viewer3d import escape_script_json
+from cnotebook.engines import Engine, default_engine, engine_for, find_molecule_engine
+from cnotebook.engines.base import PrepareOptions
 
 __all__ = ["BEST_FIT_ORIENTATION", "DEFAULT_ATOM_LABEL_FONT_SCALE", "DEFAULT_STRUCTURE_SCALE",
            "MolGrid"]
@@ -49,10 +57,11 @@ BEST_FIT_ORIENTATION = -1
 # Orientations considered when ``BEST_FIT_ORIENTATION`` is selected. Default is
 # tried first so it wins ties: elongated molecules only rotate to Horizontal
 # when doing so lets them render larger than their natural orientation.
-_BEST_FIT_CANDIDATES = (
-    oedepict.OEDepictOrientation_Default,
-    oedepict.OEDepictOrientation_Horizontal,
-)
+_BEST_FIT_CANDIDATES = (Orientation.DEFAULT, Orientation.HORIZONTAL)
+
+# OpenEye's default structure scale (oedepict.OEScale_Default), the bond length that
+# structure_scale multiplies. Stage 2 replaces it with the active style's bond_length.
+_REFERENCE_SCALE = 37.5
 
 # Depiction margin (percent) used for grid cards. In fixed-scale mode the
 # margin bounds how large a molecule that must shrink to fit can be drawn;
@@ -177,27 +186,6 @@ def _is_pandas(obj: Any) -> bool:
     :returns: True for a pandas object.
     """
     return hasattr(obj, "iloc")
-
-
-def _search_copy(mol: oechem.OEMolBase) -> oechem.OEMolBase:
-    """Copy a molecule for substructure searching.
-
-    ``OEPrepareSearch`` rewrites perception (aromaticity, hybridisation) on the
-    molecule it is handed, so searching has to work on a copy or it would mutate
-    the caller's molecules. The copy keeps the source's kind so query and
-    multiconformer molecules survive the round trip.
-
-    :param mol: Source molecule.
-    :returns: A copy safe to perceive into.
-    """
-    # Defence in depth: search_smarts skips query molecules before they reach here,
-    # because matching one aborts the interpreter. Should another caller appear, it
-    # gets a copy of the right kind rather than a graph molecule built from a query.
-    if isinstance(mol, oechem.OEQMolBase):
-        return oechem.OEQMol(mol)
-    if isinstance(mol, oechem.OEMCMolBase):
-        return oechem.OEMol(mol)
-    return oechem.OEGraphMol(mol)
 
 
 @functools.cache
@@ -570,11 +558,12 @@ class MolGrid:
                 return frame.iloc[idx][column]
             return frame.row(idx, named=True)[column]
 
-        if not isinstance(mol, oechem.OEMolBase):
+        engine = find_molecule_engine(mol)
+        if engine is None:
             return None
         if field == "Title":
-            return mol.GetTitle() or None
-        return oechem.OEGetSDData(mol, field) or None
+            return engine.title(mol) or None
+        return engine.sd_data(mol).get(field) or None
 
     def items(self) -> list[dict[str, Any]]:
         """Build the per-molecule index consumed by the front end.
@@ -594,16 +583,17 @@ class MolGrid:
         ]))
         out: list[dict[str, Any]] = []
         for idx, mol in enumerate(self._molecules):
-            valid = isinstance(mol, oechem.OEMolBase) and mol.IsValid()
+            engine = find_molecule_engine(mol)
+            valid = engine is not None and engine.is_valid(mol)
             title = None
             if self.title is True:
-                title = mol.GetTitle() if valid else None
+                title = engine.title(mol) if engine is not None and valid else None
             elif self.title:
                 title = _text(self._field_value(idx, mol, self.title)) or None
             out.append({
                 "i": idx,
                 "title": title or None,
-                "smiles": oechem.OEMolToSmiles(mol) if valid else "",
+                "smiles": engine.to_smiles(mol) if engine is not None and valid else "",
                 "fields": {f: _text(self._field_value(idx, mol, f)) for f in fields},
                 "badges": [f"{b}: {_text(self._field_value(idx, mol, b))}" for b in self.badges],
                 "cluster": labels[idx] if labels else None,
@@ -667,54 +657,55 @@ class MolGrid:
         )
 
     @staticmethod
-    def _prepare_in_orientation(mol, orientation: int):
+    def _prepare_in_orientation(mol, orientation: Any):
         """Create a depiction-prepared copy of ``mol`` in a given orientation.
 
-        The copy is made through :func:`prepare_depiction_copy` so multiconformer
-        and query molecules become plain 2D depiction molecules and the caller's
-        molecule is never touched.
+        The copy is made through :func:`prepare_depiction_copy`, so multiconformer and query
+        molecules become plain 2D depiction molecules and the caller's molecule is never touched.
 
-        :param mol: OpenEye molecule object.
-        :param orientation: OEDepictOrientation value.
+        :param mol: Molecule of either engine.
+        :param orientation: ``Orientation``, its name, or an ``OEDepictOrientation_`` value.
         :returns: Prepared molecule copy.
         """
+        engine = find_molecule_engine(mol)
+        assert engine is not None
         render_mol = prepare_depiction_copy(mol, clear_coords=True)
-        opts = oedepict.OEPrepareDepictionOptions()
-        opts.SetDepictOrientation(orientation)
-        oedepict.OEPrepareDepiction(render_mol, opts)
-        return render_mol
+        # OpenEye's OEPrepareDepictionOptions defaults, which 4.x used with only the orientation set
+        options = PrepareOptions(
+            clear_coords=False, orientation=Orientation.parse(orientation),
+            add_depiction_hydrogens=True, perceive_bond_stereo=True, suppress_hydrogens=True,
+        )
+        return engine.prepare_2d(render_mol, options)
 
     @property
     def _baseline_scale(self) -> float:
-        """Absolute OpenEye scale for this grid's ``structure_scale`` factor.
+        """Absolute scale for this grid's ``structure_scale`` factor.
 
-        ``structure_scale`` is a multiplier of OpenEye's default structure
-        scale, whereas OpenEye display and fitting APIs work in absolute scale
-        units. This resolves the factor to the absolute value used internally
-        for shrink-to-fit comparisons and bond-width scaling.
-
-        :returns: ``structure_scale`` multiplied by ``oedepict.OEScale_Default``.
+        :returns: ``structure_scale`` multiplied by the reference bond length.
         """
-        return self.structure_scale * oedepict.OEScale_Default
+        return self.structure_scale * _REFERENCE_SCALE
 
     def _fitting_scale(self, prepared) -> float:
         """Largest depiction scale that fits ``prepared`` in the grid card.
 
-        Uses OpenEye's AutoScale on the grid card dimensions and caps the
-        result at the baseline scale so molecules small enough to render at
-        full scale are not enlarged past it.
+        Measured on OpenEye's default display options sized to the card, with the grid margin
+        and no title, and capped at the baseline scale so small molecules are not enlarged.
 
         :param prepared: Depiction-prepared molecule.
         :returns: Capped fitting scale for this molecule in the grid card.
         """
-        opts = oedepict.OE2DMolDisplayOptions()
-        opts.SetWidth(self.width)
-        opts.SetHeight(self.height)
-        opts.SetScale(oedepict.OEScale_AutoScale)
-        opts.SetMargins(_GRID_DEPICTION_MARGIN)
-        opts.SetTitleLocation(oedepict.OETitleLocation_Hidden)
-        fit = oedepict.OE2DMolDisplay(prepared, opts).GetScale()
-        return min(self._baseline_scale, fit)
+        engine = find_molecule_engine(prepared)
+        assert engine is not None
+        fit_ctx = CNotebookContext(
+            width=self.width, height=self.height, min_width=None, min_height=None,
+            max_width=None, max_height=None, auto_scale=True, atom_label_font_scale=1.0,
+            title_font_scale=1.0, bond_width_scaling=False, title=False, scope="local",
+        )
+        display = engine.make_display(
+            Depiction(engine, prepared, fit_ctx, apply_callbacks=False), fit_ctx, None,
+            margin=_GRID_DEPICTION_MARGIN,
+        )
+        return min(self._baseline_scale, engine.display_scale(display))
 
     def _prepare_best_fit(self, mol):
         """Prepare ``mol`` in whichever candidate orientation renders largest.
@@ -724,7 +715,7 @@ class MolGrid:
         molecules that must shrink to fit pick the orientation that lets them
         fill the card, avoiding narrow vertical strips.
 
-        :param mol: OpenEye molecule object.
+        :param mol: Molecule of either engine.
         :returns: Prepared molecule copy in the best-fitting orientation.
         """
         best_mol = self._prepare_in_orientation(mol, _BEST_FIT_CANDIDATES[0])
@@ -747,96 +738,55 @@ class MolGrid:
         while compact molecules keep their natural single-molecule depiction.
         Any explicit orientation is honored as-is.
 
-        :param mol: OpenEye molecule object, or None.
-        :returns: Prepared molecule copy, or the input for anything that cannot
-            be depicted (placeholders are rendered from the original).
+        :param mol: Molecule of either engine, or anything else.
+        :returns: Prepared molecule copy, or the input for anything that cannot be depicted
+            (placeholders are rendered from the original).
         """
-        if not isinstance(mol, oechem.OEMolBase):
+        engine = find_molecule_engine(mol)
+        if engine is None or not (engine.is_valid(mol) and engine.num_atoms(mol) > 0):
             return mol
-        if not (mol.IsValid() and mol.NumAtoms() > 0):
-            return mol
-
         if self.depict_orientation == BEST_FIT_ORIENTATION:
             return self._prepare_best_fit(mol)
-
         return self._prepare_in_orientation(mol, self.depict_orientation)
 
-    @staticmethod
-    def _set_bond_display_line_width(
-        bond_display: oedepict.OE2DBondDisplay,
-        line_width: float,
-    ) -> None:
-        """Set both pens on a bond display while preserving existing styling.
-
-        :param bond_display: Bond display to update.
-        :param line_width: New line width.
-        """
-        for get_pen, set_pen in (
-            (bond_display.GetBgnPen, bond_display.SetBgnPen),
-            (bond_display.GetEndPen, bond_display.SetEndPen),
-        ):
-            pen = oedepict.OEPen(get_pen())
-            pen.SetLineWidth(line_width)
-            set_pen(pen)
-
-    def _scale_bond_widths_for_display(
-        self,
-        disp: oedepict.OE2DMolDisplay,
-        *,
-        baseline_scale: float,
-    ) -> None:
+    def _scale_bond_widths_for_display(self, engine: Engine, disp, *, baseline_scale: float) -> None:
         """Reduce bond widths when the display was shrunk below baseline scale.
 
-        OpenEye's built-in bond-width scaling changes the default baseline pen
-        too aggressively for MolGrid. This keeps unshrunk molecules visually
-        consistent with single-molecule rendering and only scales pens down
-        when the structure itself had to shrink to fit the grid card.
+        The toolkits' own bond-width scaling changes the baseline pen too aggressively for
+        MolGrid, so unshrunk molecules keep single-molecule widths and pens shrink only when
+        the structure itself had to shrink to fit the card.
 
-        :param disp: Molecule display to update.
+        :param engine: Engine that built *disp*.
+        :param disp: Native display to update.
         :param baseline_scale: Structure scale used when no shrink-to-fit occurs.
         """
         if not self.bond_width_scaling or baseline_scale <= 0:
             return
-
-        scale = disp.GetScale()
+        scale = engine.display_scale(disp)
         if scale >= baseline_scale:
             return
+        engine.scale_bond_widths(disp, scale / baseline_scale)
 
-        default_width = oedepict.OE2DMolDisplayOptions().GetDefaultBondPen().GetLineWidth()
-        line_width = max(1.0, default_width * (scale / baseline_scale))
-        for bond_display in disp.GetBondDisplays():
-            self._set_bond_display_line_width(bond_display, line_width)
-
-    def _create_molecule_display(
-        self,
-        mol: oechem.OEMolBase,
-        ctx: CNotebookContext | None = None,
-    ) -> oedepict.OE2DMolDisplay:
+    def _create_molecule_display(self, mol, ctx: CNotebookContext | None = None):
         """Create a grid molecule display with MolGrid bond-width handling.
 
         :param mol: Prepared molecule to display.
         :param ctx: Optional render context. Defaults to this grid's context.
-        :returns: Molecule display.
+        :returns: Native display.
         """
         if ctx is None:
             ctx = self._create_render_context()
-
-        if not ctx.auto_scale:
-            # Fixed-scale mode (the grid default): replicate the context's
-            # display construction but tighten the depiction margin so large
-            # molecules that must shrink to fit are drawn a touch larger. The
-            # context returns early without min/max handling in this mode, so
-            # nothing is lost by building the display here.
-            opts = ctx.display_options
-            opts.SetMargins(_GRID_DEPICTION_MARGIN)
-            disp = oedepict.OE2DMolDisplay(mol, opts)
-        else:
-            disp = ctx.create_molecule_display(mol)
-
-        # The display keeps no reference to the molecule it was built from, so
-        # hold one here to stop the prepared copy from being collected early.
-        disp._cnotebook_owner = mol  # type: ignore[attr-defined]
-        self._scale_bond_widths_for_display(disp, baseline_scale=self._baseline_scale)
+        engine = find_molecule_engine(mol)
+        assert engine is not None
+        depiction = Depiction(engine, mol, ctx, apply_callbacks=False)
+        # Fixed-scale mode (the grid default) tightens the margin so molecules that must shrink
+        # to fit are drawn a touch larger; auto-scale mode keeps the context's own sizing
+        margin = None if ctx.auto_scale else _GRID_DEPICTION_MARGIN
+        disp = engine.make_display(depiction, ctx, None, margin=margin)
+        # The display keeps no reference to the molecule it was built from, so hold one here
+        # to stop the prepared copy from being collected early
+        disp._cnotebook_owner = mol
+        self._scale_bond_widths_for_display(engine, disp, baseline_scale=self._baseline_scale)
         return disp
 
     def render_item(self, idx: int) -> str:
@@ -845,8 +795,7 @@ class MolGrid:
         Results are cached until the next :meth:`set_render_options` call.
 
         :param idx: Molecule index.
-        :returns: HTML image markup, or placeholder markup for molecules that
-            cannot be depicted.
+        :returns: HTML image markup, or placeholder markup for molecules that cannot be depicted.
         """
         cached = self._images.get(idx)
         if cached is not None:
@@ -855,21 +804,20 @@ class MolGrid:
 
         ctx = self._create_render_context()
         mol = self._molecules[idx]
+        engine = find_molecule_engine(mol)
         render_mol = self._prepare_molecule_for_rendering(mol)
         if (
-            isinstance(render_mol, oechem.OEMolBase)
-            and render_mol.IsValid()
-            and render_mol.NumAtoms() > 0
-            and (
-                ctx.max_heavy_atoms is None
-                or oechem.OECount(render_mol, oechem.OEIsHeavy()) <= ctx.max_heavy_atoms
-            )
+            engine is not None
+            and render_mol is not mol
+            and engine.is_valid(render_mol)
+            and engine.num_atoms(render_mol) > 0
+            and (ctx.max_heavy_atoms is None or engine.heavy_atom_count(render_mol) <= ctx.max_heavy_atoms)
         ):
-            image_html = oedisp_to_html(self._create_molecule_display(render_mol, ctx), ctx=ctx)
-        elif isinstance(mol, oechem.OEMolBase):
-            image_html = oemol_to_html(mol, ctx=ctx)
+            image_html = display_to_html(self._create_molecule_display(render_mol, ctx), ctx=ctx)
+        elif engine is not None:
+            image_html = molecule_to_html(mol, ctx=ctx)
         else:
-            image_html = oemol_to_html(oechem.OEGraphMol(), ctx=ctx)
+            image_html = image_to_html(placeholder_image("empty", ctx=ctx), ctx=ctx)
 
         self._images[idx] = image_html
         while len(self._images) > _MAX_CACHE:
@@ -891,28 +839,43 @@ class MolGrid:
     def search_smarts(self, pattern: str) -> tuple[list[int], str | None]:
         """Find molecules matching a SMARTS pattern.
 
-        Query molecules are skipped: matching one pattern against another is not
-        something OEChem supports, and its stub for it aborts the whole process.
+        The pattern is compiled once per engine present in the grid. Query molecules are
+        skipped: matching one pattern against another is not something the toolkits
+        support, and OEChem's stub for it aborts the whole process.
 
         :param pattern: SMARTS pattern.
-        :returns: ``(matching indices, error message)``; the error is ``None``
-            for a valid pattern and the indices are empty for an invalid one.
+        :returns: ``(matching indices, error message)``; the error is ``None`` for a valid
+            pattern and the indices are empty for an invalid one.
         """
-        query = oechem.OESubSearch()
-        if not query.Init(pattern):
-            return [], f"Invalid SMARTS pattern: {pattern}"
+        engines: dict[str, Engine] = {}
+        for mol in self._molecules:
+            engine = find_molecule_engine(mol)
+            if engine is not None:
+                engines.setdefault(engine.name, engine)
+        if not engines:
+            fallback = default_engine()
+            engines[fallback.name] = fallback
+
+        queries: dict[str, Any] = {}
+        for name, engine in engines.items():
+            with engine.quiet():
+                try:
+                    query = engine.from_smarts(pattern)
+                except ValueError:
+                    return [], f"Invalid SMARTS pattern: {pattern}"
+            # A blank pattern parses to an empty query, which 4.x rejected as invalid
+            if engine.num_atoms(query) == 0:
+                return [], f"Invalid SMARTS pattern: {pattern}"
+            queries[name] = query
 
         matches: list[int] = []
         for idx, mol in enumerate(self._molecules):
-            if (
-                isinstance(mol, oechem.OEMolBase)
-                and not isinstance(mol, oechem.OEQMolBase)
-                and mol.IsValid()
-            ):
-                probe = _search_copy(mol)
-                oechem.OEPrepareSearch(probe, query)
-                if query.SingleMatch(probe):
-                    matches.append(idx)
+            found = engine_for(mol)
+            if found is None or found[1] is not ObjectKind.MOLECULE:
+                continue
+            engine = found[0]
+            if engine.is_valid(mol) and engine.has_substructure(mol, queries[engine.name]):
+                matches.append(idx)
         return matches, None
 
     def set_render_options(
@@ -1044,18 +1007,19 @@ class MolGrid:
         labels = self.cluster_labels()
 
         for idx, mol in enumerate(self._molecules):
-            valid = isinstance(mol, oechem.OEMolBase) and mol.IsValid()
+            engine = find_molecule_engine(mol)
+            valid = engine is not None and engine.is_valid(mol)
             item: dict[str, Any] = {
                 "index": idx,
                 "title": None,
-                "mol_title": mol.GetTitle() if valid else None,
+                "mol_title": engine.title(mol) if engine is not None and valid else None,
                 "tooltip": {},
-                "smiles": oechem.OEMolToSmiles(mol) if valid else "",
+                "smiles": engine.to_smiles(mol) if engine is not None and valid else "",
                 "img": self.render_item(idx),
             }
 
             if self.title is True:
-                item["title"] = mol.GetTitle() if valid else None
+                item["title"] = engine.title(mol) if engine is not None and valid else None
             elif self.title:
                 item["title"] = self._field_value(idx, mol, self.title)
 
