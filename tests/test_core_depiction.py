@@ -1,3 +1,4 @@
+import re
 import struct
 
 import pytest
@@ -319,7 +320,8 @@ class TestHighlightAlerts:
             oedepict.OEAddHighlighting(expected, oedepict.OEHighlightByBallAndStick(color), _abset(work, atoms))
         raw = oedepict.OEImage(expected.GetWidth(), expected.GetHeight())
         oedepict.OERenderMolecule(raw, expected)
-        assert image.data == oedepict.OEWriteImageToString("svg", raw)
+        date = re.compile(rb"<!-- Creation Date [^>]*?-->")
+        assert date.sub(b"", image.data) == date.sub(b"", oedepict.OEWriteImageToString("svg", raw))
 
 
 class TestSummaryImage:
