@@ -1,18 +1,62 @@
 import re
-from unittest.mock import patch
 
 import pytest
-from openeye import oechem, oedepict
+
+oechem = pytest.importorskip("openeye.oechem")
+from openeye import oedepict
 
 from cnotebook.core.errors import CNotebookWarning
-from cnotebook.helpers import (
+from cnotebook.core.helpers import (
     CONFORMER_ID_REGEX,
+    StructureHighlighter,
     create_structure_highlighter,
     escape_brackets,
     escape_html,
     highlight_smarts,
     remove_omega_conformer_id,
 )
+from cnotebook.core.types import (
+    LIGHT_COLORS,
+    Color,
+    Highlight,
+    HighlightOverlay,
+    HighlightStyle,
+)
+from cnotebook.engines import get_engine
+
+
+def _mol(smiles: str) -> oechem.OEGraphMol:
+    mol = oechem.OEGraphMol()
+    assert oechem.OESmilesToMol(mol, smiles)
+    return mol
+
+
+def _prepared_display(smiles: str):
+    """A prepared molecule and a default display of it; the caller keeps the molecule alive."""
+    mol = _mol(smiles)
+    oedepict.OEPrepareDepiction(mol)
+    return mol, oedepict.OE2DMolDisplay(mol, oedepict.OE2DMolDisplayOptions())
+
+
+def _svg(display) -> bytes:
+    image = oedepict.OEImage(display.GetWidth(), display.GetHeight())
+    oedepict.OERenderMolecule(image, display)
+    return oedepict.OEWriteImageToString("svg", image)
+
+
+@pytest.fixture
+def applied_rules(monkeypatch):
+    """Record every rule the OpenEye engine applies while still applying it."""
+    engine = get_engine("openeye")
+    original = engine.apply_rule
+    rules = []
+
+    def spy(display, rule):
+        rules.append(rule)
+        original(display, rule)
+
+    monkeypatch.setattr(engine, "apply_rule", spy)
+    return rules
 
 
 class TestEscapeHtml:
@@ -115,60 +159,127 @@ class TestRemoveOmegaConformerId:
         assert not CONFORMER_ID_REGEX.search("test123")  # no underscore
 
 
+
 class TestCreateStructureHighlighter:
-    """Test the create_structure_highlighter function"""
+    """create_structure_highlighter builds engine-neutral display rules."""
 
-    def _make_benzene_display(self):
-        """Create a real OE2DMolDisplay for benzene."""
-        mol = oechem.OEGraphMol()
-        oechem.OESmilesToMol(mol, "c1ccccc1")
-        oedepict.OEPrepareDepiction(mol)
-        self._benzene_mol = mol
-        opts = oedepict.OE2DMolDisplayOptions()
-        return oedepict.OE2DMolDisplay(mol, opts)
-
-    @patch("cnotebook.core.helpers.oedepict.OEAddHighlighting")
-    def test_string_query_traditional_highlighter_adds_matches(self, mock_add_highlighting):
-        """A string SMARTS query should highlight real substructure matches."""
-        color = oechem.OEColor(oechem.OELightBlue)
+    def test_string_query_applies_one_highlight_rule(self, applied_rules):
+        """A SMARTS string with a single colour becomes one Highlight rule."""
+        _mol_ref, display = _prepared_display("c1ccccc1")
         highlighter = create_structure_highlighter(
-            "c1ccccc1",
-            color=color,
+            "c1ccccc1", color=oechem.OEColor(oechem.OELightBlue),
             style=oedepict.OEHighlightStyle_BallAndStick,
         )
+        highlighter(display)
+        [rule] = applied_rules
+        assert isinstance(rule, Highlight)
+        assert rule.style is HighlightStyle.BALL_AND_STICK
+        assert rule.color == Color(160, 160, 255)
+        assert sorted(rule.matches[0].atoms) == [0, 1, 2, 3, 4, 5]
 
-        highlighter(self._make_benzene_display())
+    def test_string_query_runs_on_every_engine(self):
+        """A string query carries no engine restriction."""
+        highlighter = create_structure_highlighter("c1ccccc1")
+        assert isinstance(highlighter, StructureHighlighter)
+        assert highlighter.cnotebook_engine is None
 
-        assert mock_add_highlighting.call_count >= 1
+    def test_openeye_query_objects_restrict_the_highlighter(self):
+        """An OpenEye query object can only match OpenEye molecules."""
+        qmol = oechem.OEQMol()
+        oechem.OEParseSmarts(qmol, "c1ccccc1")
+        for query in (oechem.OESubSearch("c1ccccc1"), qmol):
+            assert create_structure_highlighter(query).cnotebook_engine == "openeye"
 
-    @patch("cnotebook.core.helpers.oedepict.OEAddHighlightOverlay")
-    def test_subsearch_overlay_highlighter_adds_overlay(self, mock_add_overlay):
-        """An OESubSearch query should drive overlay highlighting."""
-        ss = oechem.OESubSearch("c1ccccc1")
-        highlighter = create_structure_highlighter(ss, color=oechem.OEGetLightColors())
+    def test_overlay_applies_one_overlay_rule(self, applied_rules):
+        """The default overlay style cycles the light palette."""
+        _mol_ref, display = _prepared_display("c1ccccc1")
+        create_structure_highlighter(oechem.OESubSearch("c1ccccc1"), color=oechem.OEGetLightColors())(display)
+        [rule] = applied_rules
+        assert isinstance(rule, HighlightOverlay) and rule.palette == LIGHT_COLORS
 
-        highlighter(self._make_benzene_display())
+    def test_palette_with_a_plain_style_uses_its_first_colour(self, applied_rules):
+        """Plain highlighting takes the first colour of a palette."""
+        _mol_ref, display = _prepared_display("c1ccccc1")
+        create_structure_highlighter(
+            "c1ccccc1", color=oechem.OEGetLightColors(), style=oedepict.OEHighlightStyle_BallAndStick,
+        )(display)
+        assert applied_rules[0].color == LIGHT_COLORS[0]
 
-        mock_add_overlay.assert_called_once()
+    def test_overlay_with_a_single_colour_falls_back(self, applied_rules):
+        """Overlay needs a palette; a single colour warns and uses ball-and-stick."""
+        _mol_ref, display = _prepared_display("c1ccccc1")
+        with pytest.warns(CNotebookWarning, match="Overlay coloring"):
+            highlighter = create_structure_highlighter(
+                "c1ccccc1", color=oechem.OEColor(oechem.OELightBlue), style="overlay_default",
+            )
+        highlighter(display)
+        assert applied_rules[0].style is HighlightStyle.BALL_AND_STICK
 
-    @patch("cnotebook.core.helpers.oedepict.OEAddHighlighting")
-    def test_traditional_highlighter_uses_first_color_from_iterator(self, mock_add_highlighting):
-        """Traditional highlighting should work when color is an OEColorIter."""
-        highlighter = create_structure_highlighter(
-            "c1ccccc1",
-            color=oechem.OEGetLightColors(),
-            style=oedepict.OEHighlightStyle_BallAndStick,
+    def test_invalid_query_type(self):
+        """Anything but a string or a query object is rejected."""
+        with pytest.raises(TypeError, match="Cannot create structure highlighter"):
+            create_structure_highlighter(123)
+
+    def test_overlay_output_matches_4x(self):
+        """The highlighter draws the same bytes as the 4.x OpenEye overlay callback."""
+        _mol_ref, display = _prepared_display("c1ccccc1Cc1ccccc1")
+        create_structure_highlighter("c1ccccc1")(display)
+        expected_mol, expected = _prepared_display("c1ccccc1Cc1ccccc1")
+        oedepict.OEAddHighlightOverlay(
+            expected, oedepict.OEHighlightOverlayByBallAndStick(oechem.OEGetLightColors()),
+            oechem.OESubSearch("c1ccccc1").Match(expected_mol, True),
         )
+        assert _svg(display) == _svg(expected)
 
-        highlighter(self._make_benzene_display())
+    def test_plain_output_matches_4x(self):
+        """Plain highlighting draws the same bytes as the 4.x OpenEye callback."""
+        _mol_ref, display = _prepared_display("Cc1ccccc1")
+        create_structure_highlighter(
+            "c1ccccc1", color=oechem.OEColor(oechem.OEPink), style=oedepict.OEHighlightStyle_Stick,
+        )(display)
+        expected_mol, expected = _prepared_display("Cc1ccccc1")
+        for match in oechem.OESubSearch("c1ccccc1").Match(expected_mol, True):
+            oedepict.OEAddHighlighting(expected, oechem.OEColor(oechem.OEPink), oedepict.OEHighlightStyle_Stick, match)
+        assert _svg(display) == _svg(expected)
 
-        assert mock_add_highlighting.call_count >= 1
 
-    def test_create_highlighter_invalid_type(self):
-        """Test that invalid query type raises TypeError"""
-        with pytest.raises(TypeError) as exc_info:
-            create_structure_highlighter(123)  # Invalid type
-        assert "Cannot create structure highlighter" in str(exc_info.value)
+class TestHighlightSmarts:
+    """highlight_smarts works on a copy and keeps the 4.x output."""
+
+    def test_does_not_modify_the_callers_molecule(self):
+        """4.x prepared the caller's molecule in place; 5.0 prepares a copy."""
+        mol = _mol("Nc1nc2ccccc2[nH]1")
+        highlight_smarts(mol, "ncn")
+        assert mol.GetDimension() == 0
+
+    def test_matches_4x_output(self):
+        """Default options, per-pattern colours and the stick style draw the 4.x bytes."""
+        mol = _mol("Nc1nc2ccccc2[nH]1")
+        colours = [oechem.OEColor(oechem.OELightBlue), oechem.OEColor(oechem.OEPink)]
+        display = highlight_smarts(mol, ["ncn", "c1ccccc1"], color=colours)
+        work = oechem.OEGraphMol(mol)
+        oedepict.OEPrepareDepiction(work)
+        expected = oedepict.OE2DMolDisplay(work, oedepict.OE2DMolDisplayOptions())
+        for pattern, colour in zip(["ncn", "c1ccccc1"], colours):
+            for match in oechem.OESubSearch(pattern).Match(work, True):
+                oedepict.OEAddHighlighting(expected, colour, oedepict.OEHighlightStyle_Stick, match)
+        assert _svg(display) == _svg(expected)
+
+    def test_honours_openeye_display_options(self):
+        """An OE2DMolDisplayOptions argument still sizes the display."""
+        opts = oedepict.OE2DMolDisplayOptions(300, 200, oedepict.OEScale_AutoScale)
+        display = highlight_smarts(_mol("CCO"), "O", opts=opts)
+        assert (display.GetWidth(), display.GetHeight()) == (300, 200)
+
+    def test_colour_sequence_length_must_match(self):
+        """A colour list shorter than the pattern list is rejected."""
+        with pytest.raises(ValueError, match="Length of color sequence"):
+            highlight_smarts(_mol("CCO"), ["C", "O"], color=[oechem.OEColor(oechem.OEPink)])
+
+    def test_style_sequence_length_must_match(self):
+        """A style list shorter than the pattern list is rejected."""
+        with pytest.raises(ValueError, match="Length of style sequence"):
+            highlight_smarts(_mol("CCO"), ["C", "O"], style=[oedepict.OEHighlightStyle_Stick])
 
 
 class TestIntegration:
@@ -203,94 +314,3 @@ class TestIntegration:
     def test_function_availability(self):
         """Helper regex should remain a compiled conformer-id matcher."""
         assert isinstance(CONFORMER_ID_REGEX, re.Pattern)
-
-
-class TestCreateStructureHighlighterAdvanced:
-    """Advanced tests for the create_structure_highlighter function."""
-
-    def _make_benzene_display(self):
-        """Create a real OE2DMolDisplay for benzene."""
-        mol = oechem.OEGraphMol()
-        oechem.OESmilesToMol(mol, "c1ccccc1")
-        oedepict.OEPrepareDepiction(mol)
-        self._benzene_mol = mol
-        opts = oedepict.OE2DMolDisplayOptions()
-        return oedepict.OE2DMolDisplay(mol, opts)
-
-    @patch("cnotebook.core.helpers.oedepict.OEAddHighlighting")
-    def test_highlighter_overlay_single_color_fallback(self, mock_add_highlighting):
-        """Test that overlay with single OEColor triggers warning and fallback."""
-        color = oechem.OEColor(oechem.OELightBlue)
-
-        with pytest.warns(CNotebookWarning, match="Overlay coloring"):
-            highlighter = create_structure_highlighter("c1ccccc1", color=color, style="overlay_default")
-
-        highlighter(self._make_benzene_display())
-        assert mock_add_highlighting.call_count >= 1
-
-
-class TestHighlightSmarts:
-    """Test the highlight_smarts function."""
-
-    def _make_mol(self, smiles: str = "c1ccc2c(c1)nc(n2)N"):
-        """Create a molecule from SMILES."""
-        mol = oechem.OEGraphMol()
-        oechem.OESmilesToMol(mol, smiles)
-        return mol
-
-    def test_highlight_single_smarts(self):
-        """Test highlighting a single SMARTS pattern returns OE2DMolDisplay."""
-        mol = self._make_mol()
-        disp = highlight_smarts(mol, "c1ccccc1")
-        assert isinstance(disp, oedepict.OE2DMolDisplay)
-
-    def test_highlight_multiple_smarts(self):
-        """Test highlighting multiple SMARTS patterns returns OE2DMolDisplay."""
-        mol = self._make_mol()
-        disp = highlight_smarts(mol, ["ncn", "c1ccccc1"])
-        assert isinstance(disp, oedepict.OE2DMolDisplay)
-
-    def test_highlight_color_length_mismatch_raises(self):
-        """Test that mismatched color list length raises ValueError."""
-        mol = self._make_mol()
-        colors = [
-            oechem.OEColor(oechem.OELightBlue),
-            oechem.OEColor(oechem.OEPink),
-            oechem.OEColor(oechem.OELightGreen),
-        ]
-        with pytest.raises(ValueError, match="Length of color sequence"):
-            highlight_smarts(mol, ["ncn", "c1ccccc1"], color=colors)
-
-    def test_highlight_style_length_mismatch_raises(self):
-        """Test that mismatched style list length raises ValueError."""
-        mol = self._make_mol()
-        styles = [
-            oedepict.OEHighlightStyle_Stick,
-            oedepict.OEHighlightStyle_BallAndStick,
-            oedepict.OEHighlightStyle_Cogwheel,
-        ]
-        with pytest.raises(ValueError, match="Length of style sequence"):
-            highlight_smarts(mol, ["ncn", "c1ccccc1"], style=styles)
-
-    def test_highlight_with_custom_opts(self):
-        """Test highlighting with custom OE2DMolDisplayOptions."""
-        mol = self._make_mol()
-        opts = oedepict.OE2DMolDisplayOptions()
-        opts.SetWidth(400)
-        opts.SetHeight(300)
-        disp = highlight_smarts(mol, "c1ccccc1", opts=opts)
-        assert isinstance(disp, oedepict.OE2DMolDisplay)
-
-    def test_highlight_multiple_colors_and_styles(self):
-        """Test highlighting with per-pattern colors and styles."""
-        mol = self._make_mol()
-        colors = [
-            oechem.OEColor(oechem.OELightBlue),
-            oechem.OEColor(oechem.OEPink),
-        ]
-        styles = [
-            oedepict.OEHighlightStyle_Stick,
-            oedepict.OEHighlightStyle_BallAndStick,
-        ]
-        disp = highlight_smarts(mol, ["ncn", "c1ccccc1"], color=colors, style=styles)
-        assert isinstance(disp, oedepict.OE2DMolDisplay)

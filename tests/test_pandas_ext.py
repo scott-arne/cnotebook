@@ -11,8 +11,10 @@ from openeye import oechem, oedepict
 
 import cnotebook.pandas_ext as pe
 from cnotebook.context import CNotebookContext
-from cnotebook.core.columnops import AlignmentReport, ColorBondByOverlapScore
+from cnotebook.core.columnops import AlignmentReport
 from cnotebook.core.errors import CNotebookWarning
+from cnotebook.core.types import Color
+from cnotebook.engines.openeye.glyphs import BondColorGlyph
 from cnotebook.pandas_ext import (
     SMARTS_DELIMITER_RE,
     PandasFrameAdapter,
@@ -332,114 +334,49 @@ class TestSmartsDelimiterRegex:
         assert result == ["CCO", "CCC", "CCN"]
 
 
-class TestColorBondByOverlapScore:
-    """Test the ColorBondByOverlapScore class"""
-    
-    def test_init(self):
-        """Test initialization"""
-        mock_cg = MagicMock()
-        tag = "test_tag"
-        
-        bond_glyph = ColorBondByOverlapScore(mock_cg, tag)
-        
-        assert bond_glyph.colorg == mock_cg
-        assert bond_glyph.tag == tag
-    
-    def test_render_glyph_with_data(self):
-        """Test rendering glyph when bond has data"""
-        mock_cg = MagicMock()
-        mock_color = MagicMock()
-        mock_cg.GetColorAt.return_value = mock_color
-        
-        tag = "test_tag"
-        bond_glyph = ColorBondByOverlapScore(mock_cg, tag)
-        
-        # Setup mocks
+class TestBondColorGlyph:
+    """The overlap glyph that replaced ColorBondByOverlapScore draws per-bond colours."""
+
+    @staticmethod
+    def _bond(bgn=1, end=0):
+        bond = MagicMock()
+        bond.GetBgnIdx.return_value = bgn
+        bond.GetEndIdx.return_value = end
+        return bond
+
+    def test_render_glyph_with_color(self):
+        """A bond with a colour (looked up as (low, high)) is drawn on the layer below"""
+        glyph = BondColorGlyph({(0, 1): Color(10, 20, 30)})
         mock_disp = MagicMock()
         mock_disp.GetScale.return_value = 3.0
-        
-        mock_bond = MagicMock()
-        mock_bond.HasData.return_value = True
-        mock_bond.GetData.return_value = 0.5
-        
-        mock_bdisp = MagicMock()
-        mock_bdisp.IsVisible.return_value = True
-        mock_disp.GetBondDisplay.return_value = mock_bdisp
-        
-        # Mock atoms and their displays
-        mock_bgn_atom = MagicMock()
-        mock_end_atom = MagicMock()
-        mock_bond.GetBgn.return_value = mock_bgn_atom
-        mock_bond.GetEnd.return_value = mock_end_atom
-        
-        mock_bgn_disp = MagicMock()
-        mock_end_disp = MagicMock()
-        mock_bgn_coords = MagicMock()
-        mock_end_coords = MagicMock()
-        mock_bgn_disp.GetCoords.return_value = mock_bgn_coords
-        mock_end_disp.GetCoords.return_value = mock_end_coords
-        
-        mock_disp.GetAtomDisplay.side_effect = [mock_bgn_disp, mock_end_disp]
-        
-        # Mock layer
-        mock_layer = MagicMock()
-        mock_disp.GetLayer.return_value = mock_layer
-        
-        with (
-            patch('oedepict.OEPen') as mock_pen_class,
-            patch('oedepict.OEFill_Off'),
-            patch('oedepict.OELayerPosition_Below'),
-        ):
-            mock_pen = MagicMock()
-            mock_pen_class.return_value = mock_pen
+        mock_disp.GetBondDisplay.return_value.IsVisible.return_value = True
+        mock_layer = mock_disp.GetLayer.return_value
 
-            result = bond_glyph.RenderGlyph(mock_disp, mock_bond)
+        assert glyph.RenderGlyph(mock_disp, self._bond()) is True
+        mock_disp.GetLayer.assert_called_once_with(oedepict.OELayerPosition_Below)
+        mock_layer.DrawLine.assert_called_once()
 
-            assert result is True
-            mock_cg.GetColorAt.assert_called_once_with(0.5)
-            mock_layer.DrawLine.assert_called_once_with(mock_bgn_coords, mock_end_coords, mock_pen)
-    
     def test_render_glyph_no_bond_display(self):
         """Test rendering when bond display is None"""
-        mock_cg = MagicMock()
-        bond_glyph = ColorBondByOverlapScore(mock_cg, "tag")
-        
+        glyph = BondColorGlyph({(0, 1): Color(10, 20, 30)})
         mock_disp = MagicMock()
         mock_disp.GetBondDisplay.return_value = None
-        mock_bond = MagicMock()
-        
-        result = bond_glyph.RenderGlyph(mock_disp, mock_bond)
-        assert result is False
-    
+        assert glyph.RenderGlyph(mock_disp, self._bond()) is False
+
     def test_render_glyph_bond_not_visible(self):
         """Test rendering when bond is not visible"""
-        mock_cg = MagicMock()
-        bond_glyph = ColorBondByOverlapScore(mock_cg, "tag")
-        
+        glyph = BondColorGlyph({(0, 1): Color(10, 20, 30)})
         mock_disp = MagicMock()
-        mock_bdisp = MagicMock()
-        mock_bdisp.IsVisible.return_value = False
-        mock_disp.GetBondDisplay.return_value = mock_bdisp
-        mock_bond = MagicMock()
-        
-        result = bond_glyph.RenderGlyph(mock_disp, mock_bond)
-        assert result is False
-    
-    def test_render_glyph_no_data(self):
-        """Test rendering when bond has no data"""
-        mock_cg = MagicMock()
-        bond_glyph = ColorBondByOverlapScore(mock_cg, "tag")
-        
+        mock_disp.GetBondDisplay.return_value.IsVisible.return_value = False
+        assert glyph.RenderGlyph(mock_disp, self._bond()) is False
+
+    def test_render_glyph_no_color(self):
+        """Test rendering when the bond has no colour"""
+        glyph = BondColorGlyph({(2, 3): Color(10, 20, 30)})
         mock_disp = MagicMock()
-        mock_bdisp = MagicMock()
-        mock_bdisp.IsVisible.return_value = True
-        mock_disp.GetBondDisplay.return_value = mock_bdisp
-        
-        mock_bond = MagicMock()
-        mock_bond.HasData.return_value = False
-        
-        result = bond_glyph.RenderGlyph(mock_disp, mock_bond)
-        assert result is False
+        mock_disp.GetBondDisplay.return_value.IsVisible.return_value = True
+        assert glyph.RenderGlyph(mock_disp, self._bond()) is False
+        mock_disp.GetLayer.assert_not_called()
 
 
 class TestRegisterPandasFormatters:

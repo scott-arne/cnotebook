@@ -22,7 +22,8 @@ class MoleculeMixin:
             return ObjectKind.DISPLAY
         if isinstance(obj, oedepict.OEImageBase):
             return ObjectKind.IMAGE
-        if isinstance(obj, oechem.OEQMolBase):
+        # Search objects are queries too: highlighters and column operations accept them as patterns
+        if isinstance(obj, (oechem.OEQMolBase, oechem.OESubSearch, oechem.OEMCSSearch)):
             return ObjectKind.QUERY
         if isinstance(obj, oechem.OEMolBase):
             return ObjectKind.MOLECULE

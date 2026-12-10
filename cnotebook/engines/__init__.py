@@ -138,6 +138,19 @@ def molecule_engine(mol: Any) -> Engine:
     return found[0]
 
 
+def find_molecule_engine(obj: Any) -> Engine | None:
+    """Return the engine that owns *obj* when it is a molecule or a query molecule (non-raising ``molecule_engine``).
+
+    :param obj: Any value.
+    :returns: The owning engine, or ``None`` for ``None`` and for anything that is not a
+        molecule of an installed toolkit.
+    """
+    found = engine_for(obj)
+    if found is None or found[1] not in (ObjectKind.MOLECULE, ObjectKind.QUERY):
+        return None
+    return found[0]
+
+
 def _config_engine() -> str | None:
     """The ``[render] engine`` value from the config file, or ``None``."""
     from cnotebook import config

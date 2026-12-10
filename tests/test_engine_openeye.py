@@ -96,7 +96,9 @@ class TestObjects:
         assert engine.kind(disp) is ObjectKind.DISPLAY
         assert engine.kind(oedepict.OEImage(10, 10)) is ObjectKind.IMAGE
         assert engine.kind(oechem.OEDesignUnit()) is ObjectKind.DESIGN_UNIT
-        assert engine.kind(oechem.OESubSearch("c1ccccc1")) is None
+        # Search objects are queries since Task 7: highlighters accept them as patterns
+        assert engine.kind(oechem.OESubSearch("c1ccccc1")) is ObjectKind.QUERY
+        assert engine.kind(oechem.OEMCSSearch(oechem.OEMCSType_Approximate)) is ObjectKind.QUERY
 
     def test_reference_kind(self, engine):
         query = oechem.OEQMol()

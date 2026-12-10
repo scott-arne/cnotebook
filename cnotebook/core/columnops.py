@@ -10,30 +10,40 @@ from __future__ import annotations
 
 import inspect
 import re
-from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from openeye import oechem, oedepict, oegrapheme, oegraphsim
-
-from cnotebook.core.align import create_aligner, fingerprint_maker
+from cnotebook.core.align import create_aligner
 from cnotebook.core.context import DEFERRED, CNotebookContext, create_local_context
-from cnotebook.core.errors import warn
-from cnotebook.core.helpers import create_structure_highlighter
-from cnotebook.core.render import Depiction, make_depiction
-from cnotebook.engines import get_engine
+from cnotebook.core.errors import MixedToolkitError, warn
+from cnotebook.core.helpers import (
+    create_structure_highlighter,
+    parse_highlight_color,
+    parse_highlight_style,
+)
+from cnotebook.core.render import Depiction, make_depiction, prepare_depiction_copy
+from cnotebook.core.types import (
+    LIGHT_BLUE,
+    LIGHT_COLORS,
+    BondColors,
+    Color,
+    DisplayRule,
+    FingerprintSpec,
+    Highlight,
+    HighlightOverlay,
+    HighlightStyle,
+    ObjectKind,
+    Orientation,
+    Palette,
+    overlap_gradient,
+)
+from cnotebook.engines import Engine, default_engine, engine_for, find_molecule_engine
+from cnotebook.engines.base import PrepareOptions
 
 # Cell values may hold several SMARTS patterns separated by pipes, newlines or tabs. Commas are
 # not delimiters: they are valid SMARTS, as in the atom list [C,N].
 SMARTS_DELIMITER_RE = re.compile(r"\s*[|\r\n\t]+\s*")
-
-_PATTERN_TYPES = (str, oechem.OESubSearch, oechem.OEMCSSearch, oechem.OEQMol)
-_OVERLAY_STYLES = ("overlay_default", "overlay_ball_and_stick")
-_fingerprint_overlap_tag = oechem.OEGetTag("fingerprint_overlap")
-
-# Lingo fingerprints hash SMILES substrings, so their bits cannot be traced back to atoms or bonds
-_UNATTRIBUTABLE_FPTYPES = frozenset({"lingo"})
 
 # Every context option a copy has to carry over, taken from the constructor so that an option
 # added to CNotebookContext later cannot be dropped silently by _detached_context
@@ -79,31 +89,12 @@ class ColumnAdapter(Protocol):
 
     name: str
 
-    def molecules(self) -> list[oechem.OEMolBase | None]: ...
-    def replace_molecules(self, mols: list[oechem.OEMolBase | None]) -> None: ...
+    def molecules(self) -> list[Any]: ...
+    def replace_molecules(self, mols: list[Any]) -> None: ...
     def get_context(self, *, create: bool) -> CNotebookContext | None: ...
     def set_context(self, ctx: CNotebookContext) -> None: ...
     def clear_context(self) -> None: ...
     def set_alignment_report(self, report: AlignmentReport) -> None: ...
-
-
-def _copy(mol: oechem.OEMolBase) -> oechem.OEMolBase:
-    """A copy made through the molecule's own model, so ``OEMol`` conformer ensembles survive."""
-    return mol.CreateCopy()
-
-
-@contextmanager
-def _quiet_toolkit() -> Iterator[None]:
-    """Silence OpenEye's own diagnostics for a block that reports its problems itself.
-
-    :returns: A context manager that restores the previous ``OEThrow`` level.
-    """
-    level = oechem.OEThrow.GetLevel()
-    oechem.OEThrow.SetLevel(oechem.OEErrorLevel_Error)
-    try:
-        yield
-    finally:
-        oechem.OEThrow.SetLevel(level)
 
 
 def _column_context(col: ColumnAdapter) -> CNotebookContext:
@@ -143,61 +134,58 @@ def _detached_context(col: ColumnAdapter) -> CNotebookContext:
     return CNotebookContext(scope=ctx.scope, **values)
 
 
-def _highlight_query(pattern: Any) -> Any:
+def _is_valid_molecule(value: Any) -> bool:
+    engine = find_molecule_engine(value)
+    return engine is not None and engine.is_valid(value)
+
+
+def _column_engine(mols: Iterable[Any]) -> Engine:
+    """The engine of the column's first molecule, or the default engine for an empty column."""
+    for mol in mols:
+        engine = find_molecule_engine(mol)
+        if engine is not None:
+            return engine
+    return default_engine()
+
+
+def _is_pattern(value: Any) -> bool:
+    if isinstance(value, str):
+        return True
+    found = engine_for(value)
+    return found is not None and found[1] in (ObjectKind.QUERY, ObjectKind.MOLECULE)
+
+
+def _highlight_query(pattern: Any, engine: Engine) -> Any:
     """Validate one highlight pattern before it can reach a column context.
 
-    :param pattern: SMARTS string or an OpenEye query object.
-    :returns: The query to build a highlighter from.
+    :param pattern: SMARTS string or a query object.
+    :param engine: Engine of the column the pattern will highlight.
+    :returns: The pattern itself; strings stay strings so the highlighter compiles them per engine.
     :raises ValueError: If the pattern cannot be parsed, or is not a valid query.
     """
     if isinstance(pattern, str):
         # The toolkit only prints a parse diagnostic, so the ValueError below is the contract
-        with _quiet_toolkit():
-            search = oechem.OESubSearch(pattern)
-        if not search.IsValid():
-            raise ValueError(f"Invalid SMARTS pattern for highlighting: {pattern!r}")
-        return search
-    if not pattern.IsValid():
+        with engine.quiet():
+            try:
+                engine.from_smarts(pattern)
+            except ValueError:
+                raise ValueError(f"Invalid SMARTS pattern for highlighting: {pattern!r}") from None
+        return pattern
+    owner = engine_for(pattern)
+    if owner is None or not owner[0].is_valid_query(pattern):
         raise ValueError(f"Invalid {type(pattern).__name__} pattern for highlighting")
     return pattern
 
 
-def _validate_highlight_style(style: Any) -> None:
-    """Reject highlight styles before they can reach a column context.
+def parse_color(value: Any) -> Color | Palette:
+    """Accept any colour or palette spelling (see :func:`~cnotebook.core.helpers.parse_highlight_color`).
 
-    :param style: Overlay style name or an ``OEHighlightStyle`` constant.
-    :raises ValueError: For unknown style names.
-    :raises TypeError: For values that are neither a style name nor a style constant.
-    """
-    if isinstance(style, str):
-        if style not in _OVERLAY_STYLES:
-            raise ValueError(
-                f"Unknown highlight style {style!r} (valid: {', '.join(_OVERLAY_STYLES)}, or an "
-                "oedepict.OEHighlightStyle_ constant)"
-            )
-    elif isinstance(style, bool) or not isinstance(style, int):
-        raise TypeError(
-            "Highlight style must be a style name or an OEHighlightStyle constant "
-            f"(got {type(style).__name__})"
-        )
-
-
-def parse_color(value: Any) -> oechem.OEColor | oechem.OEColorIter:
-    """Accept an ``OEColor``, an ``OEColorIter`` or a ``#RRGGBB`` string.
-
-    :param value: Color to interpret.
-    :returns: The color or color iterator to highlight with.
-    :raises ValueError: For strings that are not ``#RRGGBB``.
+    :param value: Colour to interpret.
+    :returns: The colour or palette to highlight with.
+    :raises ValueError: For strings that are not colours.
     :raises TypeError: For other types.
     """
-    if isinstance(value, (oechem.OEColor, oechem.OEColorIter)):
-        return value
-    if isinstance(value, str):
-        match = re.fullmatch(r"#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})", value.strip())
-        if not match:
-            raise ValueError(f"Colors given as strings must look like #RRGGBB (got {value!r})")
-        return oechem.OEColor(*(int(part, 16) for part in match.groups()))
-    raise TypeError(f"Unsupported color type {type(value).__name__}")
+    return parse_highlight_color(value)
 
 
 def highlight(
@@ -210,8 +198,8 @@ def highlight(
     coordinates and every render applies the callbacks exactly once.
 
     :param col: Column adapter.
-    :param pattern: SMARTS, ``OESubSearch``, ``OEMCSSearch``, ``OEQMol`` or an iterable of those.
-    :param color: Highlight color(s); see :func:`parse_color`.
+    :param pattern: SMARTS, a query object, or an iterable of those.
+    :param color: Highlight colour or palette; see :func:`parse_color`.
     :param style: Highlight style name or ``OEHighlightStyle`` constant.
     :param ref: Alignment reference forwarded to :func:`align_depictions` when given.
     :param method: Alignment method.
@@ -220,21 +208,23 @@ def highlight(
     :raises TypeError: For unsupported pattern or style types.
     :raises ValueError: For unparsable patterns and unknown style names.
     """
-    if isinstance(pattern, _PATTERN_TYPES):
+    if _is_pattern(pattern):
         patterns: list[Any] | None = [pattern]
     elif isinstance(pattern, Iterable):
         patterns = list(pattern)
     else:
         patterns = None
-    if patterns is None or any(not isinstance(p, _PATTERN_TYPES) for p in patterns):
+    if patterns is None or not all(_is_pattern(p) for p in patterns):
         raise TypeError(
-            "highlight patterns must be SMARTS strings, OESubSearch, OEMCSSearch or OEQMol objects"
+            "highlight patterns must be SMARTS strings or query objects (OESubSearch, "
+            "OEMCSSearch, OEQMol)"
         )
 
     # Everything that can fail happens before the column is touched, so a rejected pattern,
     # a rejected style or a failed alignment cannot leave half a highlight on the context
-    queries = [_highlight_query(item) for item in patterns]
-    _validate_highlight_style(style)
+    engine = _column_engine(col.molecules())
+    queries = [_highlight_query(item, engine) for item in patterns]
+    parse_highlight_style(style)
     parsed_color = None if color is None else parse_color(color)
     callbacks = [
         create_structure_highlighter(query=query, color=parsed_color, style=style)
@@ -259,34 +249,43 @@ def align_depictions(
     :param method: Alignment method.
     :param kwargs: Extra aligner options.
     :returns: The report (also stored through ``set_alignment_report``).
+    :raises TypeError: If the column holds something other than molecules and ``None``.
     """
     mols = col.molecules()
     report = AlignmentReport(total=len(mols))
 
     if isinstance(ref, str) and ref == "first":
-        first = next((m for m in mols if m is not None and m.IsValid()), None)
+        first = next((m for m in mols if _is_valid_molecule(m)), None)
         if first is None:
             warn(f"No valid molecule found in column {col.name!r} for depiction alignment")
             col.set_alignment_report(report)
             return report
-        ref = _copy(first)
+        first_engine = find_molecule_engine(first)
+        assert first_engine is not None
+        ref = first_engine.copy(first)
 
+    engine = _column_engine(mols)
     # Alignment is chatty about molecules it cannot match; only real errors are useful here
-    with _quiet_toolkit():
+    with engine.quiet():
         # create_aligner validates the method name itself and raises for anything unknown
         aligner = create_aligner(ref, method=method, **kwargs)  # type: ignore[arg-type]
-        out: list[oechem.OEMolBase | None] = []
+        out: list[Any] = []
         for position, mol in enumerate(mols):
             if mol is None:
                 report.skipped_none += 1
                 out.append(None)
                 continue
+            mol_engine = find_molecule_engine(mol)
+            if mol_engine is None:
+                raise TypeError(
+                    f"Column {col.name!r} holds a {type(mol).__name__} at position {position}, not a molecule"
+                )
             # Skipped rows are copied too: the column never hands a caller's molecule back
-            if not mol.IsValid():
+            copy = mol_engine.copy(mol)
+            if not mol_engine.is_valid(mol):
                 report.skipped_invalid += 1
-                out.append(_copy(mol))
+                out.append(copy)
                 continue
-            copy = _copy(mol)
             if aligner(copy):
                 report.aligned += 1
             else:
@@ -346,7 +345,7 @@ def clear_formatting_rules(col: ColumnAdapter) -> None:
 def recalculate_depiction_coordinates(
     col: ColumnAdapter, *, clear_coords: bool = True, add_depiction_hydrogens: bool = True,
     perceive_bond_stereo: bool = True, suppress_explicit_hydrogens: bool = True,
-    orientation: int = oedepict.OEDepictOrientation_Default,
+    orientation: Any = Orientation.DEFAULT,
 ) -> None:
     """Recompute 2D coordinates on copies and commit them.
 
@@ -355,44 +354,53 @@ def recalculate_depiction_coordinates(
     :param add_depiction_hydrogens: Add explicit depiction hydrogens.
     :param perceive_bond_stereo: Perceive wedge/hash bond stereo.
     :param suppress_explicit_hydrogens: Suppress explicit hydrogens.
-    :param orientation: Preferred 2D orientation.
+    :param orientation: Preferred 2D orientation: an ``Orientation``, its name, or an
+        ``oedepict.OEDepictOrientation_`` constant.
     """
-    opts = oedepict.OEPrepareDepictionOptions()
-    opts.SetClearCoords(clear_coords)
-    opts.SetAddDepictionHydrogens(add_depiction_hydrogens)
-    opts.SetPerceiveBondStereo(perceive_bond_stereo)
-    opts.SetSuppressHydrogens(suppress_explicit_hydrogens)
-    opts.SetDepictOrientation(orientation)
-
-    out: list[oechem.OEMolBase | None] = []
+    options = PrepareOptions(
+        clear_coords=clear_coords,
+        orientation=Orientation.parse(orientation),
+        add_depiction_hydrogens=add_depiction_hydrogens,
+        perceive_bond_stereo=perceive_bond_stereo,
+        suppress_hydrogens=suppress_explicit_hydrogens,
+        # 4.x prepared multi-conformer molecules in place of their own type; keep that
+        preserve_type=True,
+    )
+    out: list[Any] = []
     for mol in col.molecules():
-        if isinstance(mol, oechem.OEMolBase):
-            copy = _copy(mol)
-            oedepict.OEPrepareDepiction(copy, opts)
-            out.append(copy)
-        else:
-            out.append(mol)
+        engine = find_molecule_engine(mol)
+        out.append(engine.prepare_2d(mol, options) if engine is not None else mol)
     col.replace_molecules(out)
 
 
-def _parse_patterns(value: Any) -> list[oechem.OESubSearch]:
-    """Turn a cell value into substructure searches (invalid entries are dropped).
+def _parse_patterns(value: Any, engine: Engine) -> list[Any]:
+    """Turn a cell value into compiled queries for *engine* (invalid entries are dropped).
 
-    :param value: Delimited SMARTS, an ``OESubSearch``, an iterable of those, or ``None``.
-    :returns: The usable substructure searches.
+    :param value: Delimited SMARTS, a query object, an iterable of those, or ``None``.
+    :param engine: Engine of the row's molecule.
+    :returns: The usable queries.
     """
     if value is None:
         return []
-    if isinstance(value, oechem.OESubSearch):
-        return [value] if value.IsValid() else []
     if isinstance(value, str):
-        searches = [oechem.OESubSearch(p) for p in SMARTS_DELIMITER_RE.split(value) if p]
-        return [s for s in searches if s.IsValid()]
-    if isinstance(value, Iterable):
-        found: list[oechem.OESubSearch] = []
-        for item in value:
-            found.extend(_parse_patterns(item))
+        found: list[Any] = []
+        with engine.quiet():
+            for pattern in SMARTS_DELIMITER_RE.split(value):
+                if not pattern:
+                    continue
+                try:
+                    found.append(engine.from_smarts(pattern))
+                except ValueError:
+                    continue
         return found
+    owner = engine_for(value)
+    if owner is not None and owner[1] is ObjectKind.QUERY:
+        return [value] if owner[0] is engine and engine.is_valid_query(value) else []
+    if isinstance(value, Iterable):
+        collected: list[Any] = []
+        for item in value:
+            collected.extend(_parse_patterns(item, engine))
+        return collected
     warn(f"Do not know how to highlight using: {type(value).__name__}")
     return []
 
@@ -403,86 +411,46 @@ def build_highlight_column(
 ) -> list[Depiction | None]:
     """Depict each molecule with its row's patterns highlighted.
 
-    The displays are built without *ctx*'s callbacks: they are stored in a
-    display column and the formatters apply that column's callbacks at render time.
+    The depictions carry their highlights as display rules and are built without *ctx*'s
+    callbacks: the formatters apply the display column's callbacks at render time.
 
     :param mols: Molecules (``None``/invalid rows yield ``None``).
-    :param patterns: Per-row patterns (delimited SMARTS, searches, iterables, or ``None``).
-    :param colors: Optional per-row colors; ``None`` entries use light colors.
+    :param patterns: Per-row patterns (delimited SMARTS, query objects, iterables, or ``None``).
+    :param colors: Optional per-row colours; ``None`` entries use the light palette.
     :param style: Highlight style.
     :param ctx: Render context for the displays.
     :returns: Depictions aligned with *mols*.
     """
-    use_overlay = isinstance(style, str) and style in _OVERLAY_STYLES
+    parsed_style = parse_highlight_style(style)
     result: list[Depiction | None] = []
     for position, mol in enumerate(mols):
-        if not isinstance(mol, oechem.OEMolBase) or not mol.IsValid():
+        if not _is_valid_molecule(mol):
             result.append(None)
             continue
 
-        depiction = make_depiction(mol, ctx=ctx, apply_callbacks=False)
+        base = make_depiction(mol, ctx=ctx, apply_callbacks=False)
+        engine = base.engine
         color = (
             parse_color(colors[position])
             if colors is not None and colors[position] is not None
-            else oechem.OEGetLightColors()
+            else LIGHT_COLORS
         )
-        searches = _parse_patterns(patterns[position])
-
-        # A single colour cannot drive the overlay highlighter, so those rows fall back below
-        if use_overlay and not isinstance(color, oechem.OEColor):
-            highlighter = oedepict.OEHighlightOverlayByBallAndStick(color)
-            for search in searches:
-                oedepict.OEAddHighlightOverlay(
-                    depiction.display, highlighter, search.Match(depiction.mol, True)
-                )
-        else:
-            # Plain highlighting takes one colour and one OEHighlightStyle constant
-            if isinstance(color, oechem.OEColor):
-                single = color
-            else:
-                single = next(iter(color), oechem.OEColor(oechem.OELightBlue))
-            style_int = oedepict.OEHighlightStyle_BallAndStick if isinstance(style, str) else style
-            for search in searches:
-                for match in search.Match(depiction.mol, True):
-                    oedepict.OEAddHighlighting(depiction.display, single, style_int, match)
-
-        result.append(depiction)
+        rules: list[DisplayRule] = []
+        for query in _parse_patterns(patterns[position], engine):
+            matches = tuple(engine.substructure_matches(base.mol, query, unique=True))
+            # A single colour cannot drive the overlay highlighter, so those rows fall back
+            if parsed_style is HighlightStyle.OVERLAY_BALL_AND_STICK and isinstance(color, Palette):
+                rules.append(HighlightOverlay(matches=matches, palette=color))
+                continue
+            single = color if isinstance(color, Color) else (color[0] if len(color) else LIGHT_BLUE)
+            rule_style = (
+                HighlightStyle.BALL_AND_STICK
+                if parsed_style is HighlightStyle.OVERLAY_BALL_AND_STICK
+                else parsed_style
+            )
+            rules.append(Highlight(matches=matches, color=single, style=rule_style))
+        result.append(Depiction(engine, base.mol, ctx, rules=tuple(rules), apply_callbacks=False))
     return result
-
-
-class ColorBondByOverlapScore(oegrapheme.OEBondGlyphBase):
-    """Bond glyph colouring bonds by fingerprint overlap score.
-
-    See https://docs.eyesopen.com/toolkits/cookbook/python/depiction/simcalc.html
-    """
-
-    def __init__(self, cg: oechem.OELinearColorGradient, tag: int):
-        """Create the glyph.
-
-        :param cg: Colour gradient mapping overlap scores to colours.
-        :param tag: OEChem data tag holding the per-bond overlap score.
-        """
-        oegrapheme.OEBondGlyphBase.__init__(self)
-        self.colorg = cg
-        self.tag = tag
-
-    # OpenEye callback names are PascalCase by contract
-    def RenderGlyph(self, disp, bond):
-        bdisp = disp.GetBondDisplay(bond)
-        if bdisp is None or not bdisp.IsVisible() or not bond.HasData(self.tag):
-            return False
-        color = self.colorg.GetColorAt(bond.GetData(self.tag))
-        pen = oedepict.OEPen(color, color, oedepict.OEFill_Off, disp.GetScale() / 3.0)
-        layer = disp.GetLayer(oedepict.OELayerPosition_Below)
-        layer.DrawLine(
-            disp.GetAtomDisplay(bond.GetBgn()).GetCoords(),
-            disp.GetAtomDisplay(bond.GetEnd()).GetCoords(),
-            pen,
-        )
-        return True
-
-    def ColorBondByOverlapScore(self):
-        return ColorBondByOverlapScore(self.colorg, self.tag).__disown__()
 
 
 def _append_skipped_row(result: SimilarityResult) -> None:
@@ -492,135 +460,140 @@ def _append_skipped_row(result: SimilarityResult) -> None:
     result.target.append(None)
 
 
-def _overlap_glyph(maxvalue: int, tag: int) -> ColorBondByOverlapScore:
-    """The bond glyph running from pink (no overlap) to dark green (*maxvalue* overlaps).
+def _bond_colors(
+    counts: Mapping[tuple[int, int], int], maxvalue: int, all_bonds: Iterable[tuple[int, int]],
+) -> BondColors:
+    """Colour every bond of a molecule by its overlap count.
 
-    :param maxvalue: Highest per-bond overlap count in the pair; always at least one.
-    :param tag: OEChem data tag holding the per-bond overlap score.
-    :returns: The glyph to add to both displays of the pair.
+    The engines report only bonds that take part in a shared feature, but 4.x drew every bond,
+    scoring the rest as zero (the "no overlap" colour), so the zeros are filled in here.
     """
-    gradient = oechem.OELinearColorGradient()
-    gradient.AddStop(oechem.OEColorStop(0.0, oechem.OEPinkTint))
-    gradient.AddStop(oechem.OEColorStop(1.0, oechem.OEYellow))
-    gradient.AddStop(oechem.OEColorStop(maxvalue, oechem.OEDarkGreen))
-    return ColorBondByOverlapScore(gradient, tag)
+    # overlap_gradient reproduces OELinearColorGradient exactly, so OpenEye output is unchanged
+    gradient = overlap_gradient(maxvalue)
+    full = {key: 0 for key in all_bonds}
+    full.update(counts)
+    return BondColors(colors={key: gradient.color_at(count) for key, count in full.items()})
+
+
+def _all_bonds(engine: Engine, mol: Any) -> tuple[tuple[int, int], ...]:
+    return engine.induced_bonds(mol, range(engine.num_atoms(mol)))
 
 
 def fingerprint_similarity(
-    mols: list[Any], ref: oechem.OEMolBase | None, *, fptype: str = "tree", num_bits: int = 4096,
-    min_distance: int = 0, max_distance: int = 4,
-    atom_type: str | int = oegraphsim.OEFPAtomType_DefaultTreeAtom,
-    bond_type: str | int = oegraphsim.OEFPBondType_DefaultTreeBond, ctx: CNotebookContext,
+    mols: list[Any], ref: Any, *, fptype: str | None = None, num_bits: int = 4096,
+    min_distance: int = 0, max_distance: int = 4, atom_type: str | int | None = None,
+    bond_type: str | int | None = None, ctx: CNotebookContext,
 ) -> SimilarityResult:
     """Tanimoto and overlap-coloured depictions of each molecule against *ref*.
 
-    Overlap colouring needs a fingerprint whose bits can be traced back to bonds. Lingo
-    fingerprints cannot, an atom-only configuration (``max_distance=0``) scores no bond, and
-    rows whose overlap is empty have nothing to colour: each of those rows still gets its
-    Tanimoto and a plain depiction, and each case is reported once as a warning.
+    Overlap colouring needs a fingerprint whose bits can be traced back to bonds. Some types
+    cannot (``lingo`` on OpenEye), an atom-only configuration (``max_distance=0``) scores no
+    bond, and rows whose overlap is empty have nothing to colour: each of those rows still
+    gets its Tanimoto and a plain depiction, and each case is reported once as a warning.
 
     :param mols: Molecules; ``None``/invalid rows produce ``None`` entries.
     :param ref: Reference molecule; the first valid molecule when ``None``.
-    :param fptype: Fingerprint type ("path", "tree", "circular", "maccs" or "lingo").
+    :param fptype: Fingerprint type ("path", "tree", "circular", "maccs" or "lingo"), or
+        ``None`` for the engine default (``tree`` on OpenEye, ``path`` on RDKit).
     :param num_bits: Number of bits in the fingerprint.
     :param min_distance: Minimum distance/radius for path/circular/tree fingerprints.
     :param max_distance: Maximum distance/radius for path/circular/tree fingerprints.
-    :param atom_type: Fingerprint atom types (``OEFPAtomType_`` bitmask or delimited names).
-    :param bond_type: Fingerprint bond types (``OEFPBondType_`` bitmask or delimited names).
+    :param atom_type: Fingerprint atom types (``OEFPAtomType_`` bitmask or delimited names);
+        ``None`` for the engine default.
+    :param bond_type: Fingerprint bond types (``OEFPBondType_`` bitmask or delimited names);
+        ``None`` for the engine default.
     :param ctx: Render context for the displays.
     :returns: :class:`SimilarityResult` aligned with *mols*.
+    :raises TypeError: If *ref* is not a molecule.
+    :raises MixedToolkitError: If a row's molecule belongs to another toolkit than *ref*.
     """
     empty = SimilarityResult([None] * len(mols), [None] * len(mols), [None] * len(mols))
     if ref is None:
-        ref = next((m for m in mols if isinstance(m, oechem.OEMolBase) and m.IsValid()), None)
+        ref = next((m for m in mols if _is_valid_molecule(m)), None)
         if ref is None:
             warn("No valid reference molecule available for fingerprint similarity")
             return empty
-    if not ref.IsValid():
+    engine = find_molecule_engine(ref)
+    if engine is None:
+        raise TypeError(f"The fingerprint reference must be a molecule, not {type(ref).__name__}")
+    if not engine.is_valid(ref):
         warn("Reference molecule is not valid")
         return empty
 
-    make_fp = fingerprint_maker(fptype=fptype, num_bits=num_bits, min_distance=min_distance,
-                                max_distance=max_distance, atom_type=atom_type, bond_type=bond_type)
-    ref_fp = make_fp(ref)
+    spec = FingerprintSpec(
+        type=fptype, num_bits=num_bits, min_distance=min_distance, max_distance=max_distance,
+        atom_type=atom_type, bond_type=bond_type,
+    ).resolved(engine.name)
+    ref_fp = engine.fingerprint(ref, spec)
     if ref_fp is None:
         warn("Fingerprint from reference molecule is invalid")
         return empty
 
     # Colouring a bond from a fingerprint that cannot be attributed to bonds would invent a
     # picture the score does not support, so those depictions are left plain
-    attributable = fptype.lower() not in _UNATTRIBUTABLE_FPTYPES
+    attributable = engine.fingerprint_overlap_detail(ref, ref, spec) is not None
     if not attributable:
         warn(
-            f"Fingerprint type {fptype!r} has no per-bond attribution, so the similarity "
+            f"Fingerprint type {spec.type!r} has no per-bond attribution, so the similarity "
             "depictions are neither aligned nor overlap-coloured"
         )
 
-    tag = _fingerprint_overlap_tag
     result = SimilarityResult([], [], [])
     without_overlap = 0
     without_bond_scores = 0
     for mol in mols:
-        if not isinstance(mol, oechem.OEMolBase) or not mol.IsValid():
+        if not _is_valid_molecule(mol):
             _append_skipped_row(result)
             continue
+        mol_engine = find_molecule_engine(mol)
+        if mol_engine is not engine:
+            assert mol_engine is not None
+            raise MixedToolkitError(
+                f"fingerprint_similarity cannot compare a {engine.name} reference with "
+                f"{mol_engine.name} molecules"
+            )
 
-        # Both molecules are copied: they are modified and then owned by their displays
-        target_mol = oechem.OEMol(mol)
-        ref_mol = oechem.OEMol(ref)
-        target_fp = make_fp(target_mol)
+        # Both molecules are copied: they are prepared and then owned by their depictions
+        target_mol = engine.copy(mol)
+        ref_mol = engine.copy(ref)
+        target_fp = engine.fingerprint(target_mol, spec)
         if target_fp is None:
             _append_skipped_row(result)
             continue
+        tanimoto = engine.tanimoto(ref_fp, target_fp)
+        result.tanimotos.append(tanimoto)
 
-        result.tanimotos.append(oegraphsim.OETanimoto(ref_fp, target_fp))
-
-        glyph = None
+        target_rule: BondColors | None = None
+        ref_rule: BondColors | None = None
         if attributable:
-            # Score each bond by how many fingerprint overlaps it takes part in
-            target_bonds = [0] * target_mol.GetMaxBondIdx()
-            ref_bonds = [0] * ref_mol.GetMaxBondIdx()
-            overlapping = 0
-            for match in oegraphsim.OEGetFPOverlap(ref_mol, target_mol, ref_fp.GetFPTypeBase()):
-                overlapping += 1
-                for bond in match.GetPatternBonds():
-                    ref_bonds[bond.GetIdx()] += 1
-                for bond in match.GetTargetBonds():
-                    target_bonds[bond.GetIdx()] += 1
-
-            # An all-zero score would draw every bond as "no overlap", which is a false
-            # picture both for a pair that has no overlap at all and for a configuration whose
-            # bits only reach atoms. Asking for the aligned depiction of an empty overlap also
-            # produces a toolkit diagnostic, so those rows are counted and reported instead.
-            maxvalue = max(max(target_bonds, default=0), max(ref_bonds, default=0))
+            detail = engine.fingerprint_overlap_detail(ref_mol, target_mol, spec)
+            target_counts = dict(detail.mol_bonds) if detail is not None else {}
+            ref_counts = dict(detail.ref_bonds) if detail is not None else {}
+            maxvalue = max([*target_counts.values(), *ref_counts.values()], default=0)
             if maxvalue == 0:
-                if overlapping == 0:
+                # An all-zero score would draw every bond as "no overlap". A pair sharing no
+                # bit has no overlap at all; a pair that shares bits but scores no bond only
+                # overlaps on atoms. Both are counted and reported once below.
+                if tanimoto == 0.0:
                     without_overlap += 1
                 else:
                     without_bond_scores += 1
             else:
-                for bond in target_mol.GetBonds():
-                    bond.SetData(tag, target_bonds[bond.GetIdx()])
-                for bond in ref_mol.GetBonds():
-                    bond.SetData(tag, ref_bonds[bond.GetIdx()])
-                glyph = _overlap_glyph(maxvalue, tag)
+                target_rule = _bond_colors(target_counts, maxvalue, _all_bonds(engine, target_mol))
+                ref_rule = _bond_colors(ref_counts, maxvalue, _all_bonds(engine, ref_mol))
 
-        oedepict.OEPrepareDepiction(ref_mol, False)
-        oedepict.OEPrepareDepiction(target_mol, False)
-        if glyph is not None:
-            # The overlap iterator is consumed above, so ask for a fresh one to align with
-            overlaps = oegraphsim.OEGetFPOverlap(ref_mol, target_mol, ref_fp.GetFPTypeBase())
-            oedepict.OEPrepareMultiAlignedDepiction(target_mol, ref_mol, overlaps)
+        ref_prepared = prepare_depiction_copy(ref_mol, clear_coords=False)
+        target_prepared = prepare_depiction_copy(target_mol, clear_coords=False)
+        if target_rule is not None:
+            engine.align_to_fingerprint(target_prepared, ref_prepared, spec, 0.0)
 
-        # Displays are built without context callbacks; the formatters apply those per render
-        engine = get_engine("openeye")
-        ref_dep = Depiction.from_display(engine, ref_mol, ctx.create_molecule_display(ref_mol), ctx)
-        target_dep = Depiction.from_display(engine, target_mol, ctx.create_molecule_display(target_mol), ctx)
-        if glyph is not None:
-            oegrapheme.OEAddGlyph(ref_dep.display, glyph, oechem.IsTrueBond())
-            oegrapheme.OEAddGlyph(target_dep.display, glyph, oechem.IsTrueBond())
-        result.reference.append(ref_dep)
-        result.target.append(target_dep)
+        # Depictions are built without context callbacks; the formatters apply those per render
+        result.reference.append(Depiction(
+            engine, ref_prepared, ctx, rules=(ref_rule,) if ref_rule else (), apply_callbacks=False,
+        ))
+        result.target.append(Depiction(
+            engine, target_prepared, ctx, rules=(target_rule,) if target_rule else (), apply_callbacks=False,
+        ))
 
     if without_overlap:
         warn(
@@ -629,7 +602,7 @@ def fingerprint_similarity(
         )
     if without_bond_scores:
         warn(
-            f"Fingerprint type {fptype!r} produced no per-bond attribution for "
+            f"Fingerprint type {spec.type!r} produced no per-bond attribution for "
             f"{without_bond_scores} of {len(mols)} rows, so those depictions are neither aligned "
             "nor overlap-coloured"
         )

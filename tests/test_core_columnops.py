@@ -14,7 +14,10 @@ from cnotebook.core.context import (
     render_options,
 )
 from cnotebook.core.errors import CNotebookWarning
+from cnotebook.core.helpers import StructureHighlighter
 from cnotebook.core.render import Depiction, make_depiction
+from cnotebook.core.types import LIGHT_COLORS, BondColors, Color, HighlightOverlay
+from cnotebook.engines import get_engine
 
 
 class ListColumnAdapter:
@@ -156,9 +159,10 @@ def test_build_highlight_column_overlay_and_int_style():
 
 
 def test_parse_patterns_keeps_commas_inside_smarts():
-    single = columnops._parse_patterns("[C,N]")
+    engine = get_engine("openeye")
+    single = columnops._parse_patterns("[C,N]", engine)
     assert len(single) == 1 and single[0].IsValid()
-    delimited = columnops._parse_patterns("[C,N] | [OH]")
+    delimited = columnops._parse_patterns("[C,N] | [OH]", engine)
     assert len(delimited) == 2 and all(search.IsValid() for search in delimited)
 
 
@@ -187,9 +191,9 @@ def test_build_highlight_column_skips_callbacks_of_the_source_context():
 
 
 def test_parse_color():
-    color = columnops.parse_color("#00ff00")
-    assert isinstance(color, oechem.OEColor) and color.GetG() == 255
-    assert isinstance(columnops.parse_color(oechem.OEGetLightColors()), oechem.OEColorIter)
+    assert columnops.parse_color("#00ff00") == Color(0, 255, 0)
+    assert columnops.parse_color(oechem.OEColor(1, 2, 3)) == Color(1, 2, 3)
+    assert columnops.parse_color(oechem.OEGetLightColors()) == LIGHT_COLORS
     with pytest.raises(ValueError):
         columnops.parse_color("red-ish")
 
@@ -197,6 +201,44 @@ def test_parse_color():
 def test_parse_color_rejects_unsupported_type():
     with pytest.raises(TypeError):
         columnops.parse_color(42)
+
+
+def test_highlight_stores_engine_neutral_highlighters_for_smarts():
+    col = ListColumnAdapter([_mol("c1ccccc1O")])
+    columnops.highlight(col, "c1ccccc1")
+    [entry] = col.get_context(create=False).callback_entries
+    assert isinstance(entry.func, StructureHighlighter) and entry.engine is None
+
+
+def test_highlight_with_an_openeye_query_object_is_openeye_only():
+    col = ListColumnAdapter([_mol("c1ccccc1O")])
+    columnops.highlight(col, oechem.OESubSearch("c1ccccc1"))
+    [entry] = col.get_context(create=False).callback_entries
+    assert entry.engine == "openeye"
+
+
+def test_build_highlight_column_records_one_rule_per_pattern():
+    ctx = CNotebookContext(image_format="svg")
+    [depiction] = columnops.build_highlight_column([_mol("c1ccccc1CO")], ["c1ccccc1|CO"], ctx=ctx)
+    assert [type(rule) for rule in depiction.rules] == [HighlightOverlay, HighlightOverlay]
+
+
+def test_fingerprint_similarity_colours_every_bond_of_both_molecules():
+    ctx = CNotebookContext(image_format="svg")
+    result = columnops.fingerprint_similarity([_mol("c1ccccc1OC")], _mol("c1ccccc1O"), ctx=ctx)
+    for depiction in (result.target[0], result.reference[0]):
+        [rule] = [r for r in depiction.rules if isinstance(r, BondColors)]
+        assert len(rule.colors) == depiction.mol.NumBonds()
+
+
+def test_recalculate_keeps_the_molecule_type_and_the_source():
+    mol = oechem.OEMol()
+    oechem.OESmilesToMol(mol, "CCO")
+    col = ListColumnAdapter([mol])
+    columnops.recalculate_depiction_coordinates(col, orientation=oedepict.OEDepictOrientation_Horizontal)
+    [copy] = col.molecules()
+    assert copy is not mol and isinstance(copy, oechem.OEMCMolBase)
+    assert copy.GetDimension() == 2 and mol.GetDimension() == 0
 
 
 def test_fingerprint_similarity_pads_none_rows():
@@ -254,10 +296,8 @@ def _stroke_colors(html):
 
 
 def _unglyphed_html(depiction, ctx):
-    """Render the depiction's own molecule again with no glyph, so only the glyph can differ."""
-    return Depiction.from_display(
-        depiction.engine, depiction.mol, ctx.create_molecule_display(depiction.mol), ctx
-    ).to_html(ctx)
+    """The same prepared molecule drawn without any display rule."""
+    return Depiction(depiction.engine, depiction.mol, ctx, rules=(), apply_callbacks=False).to_html(ctx)
 
 
 def test_align_depictions_preserves_conformer_ensembles():

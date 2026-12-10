@@ -1,20 +1,25 @@
 import logging
 import re
-from collections.abc import Callable, Sequence
-from typing import Literal, TypeAlias
+from collections.abc import Callable, Iterable, Sequence
+from typing import Any, TypeAlias
 
-from openeye import oechem, oedepict
-
-from cnotebook.core.errors import warn
+from cnotebook.core.context import CNotebookContext
+from cnotebook.core.errors import MixedToolkitError, warn
+from cnotebook.core.render import Depiction, make_depiction
+from cnotebook.core.types import (
+    LIGHT_BLUE,
+    LIGHT_COLORS,
+    Color,
+    DisplayRule,
+    Highlight,
+    HighlightOverlay,
+    HighlightStyle,
+    ObjectKind,
+    Palette,
+)
+from cnotebook.engines import Engine, engine_for, find_molecule_engine
 
 log = logging.getLogger("cnotebook")
-
-
-# Type alias for highlight style
-HighlightStyle = int | Literal["overlay_default", "overlay_ball_and_stick"]
-
-# Type alias for highlight colors
-HighlightColors: TypeAlias = oechem.OEColor | oechem.OEColorIter
 
 
 def escape_html(val):
@@ -56,155 +61,228 @@ def remove_omega_conformer_id(val):
     return val
 
 
-def create_structure_highlighter(
-        query: str | oechem.OESubSearch | oechem.OEMCSSearch | oechem.OEQMol,
-        color: HighlightColors | None = None,
-        style: HighlightStyle = "overlay_default"
-) -> Callable[[oedepict.OE2DMolDisplay], None]:
+# 4.x names kept for callers that annotate with them; OpenEye colour objects are parsed into these
+HighlightColors: TypeAlias = Color | Palette
+
+
+def parse_highlight_color(value: Any) -> Color | Palette:
+    """Read a highlight colour or palette from any accepted spelling.
+
+    :param value: A ``Color`` or ``Palette``, a colour string, an ``(r, g, b[, a])`` tuple, an
+        OpenEye ``OEColor`` or ``OEColorIter``, or a sequence of colour values.
+    :returns: A single colour or a palette.
+    :raises ValueError: For a string or tuple that is not a colour.
+    :raises TypeError: For any other type.
     """
-    Closure that creates a callback to highlight SMARTS patterns or MCSS results in a molecule.
+    if isinstance(value, (Color, Palette)):
+        return value
+    if isinstance(value, str) or hasattr(value, "GetR"):
+        return Color.parse(value)
+    if isinstance(value, tuple) and value and all(
+        isinstance(part, int) and not isinstance(part, bool) for part in value
+    ):
+        return Color.parse(value)
+    if isinstance(value, Iterable):
+        return Palette.parse(value)
+    raise TypeError(f"Unsupported color type {type(value).__name__}")
 
-    :param query: SMARTS pattern, oechem.OESubSearch, or oechem.OEMCSSearch object.
-    :param color: Highlight color(s). Can be a single oechem.OEColor or an oechem.OEColorIter
-        (e.g., oechem.OEGetLightColors()). Defaults to oechem.OEGetLightColors().
-    :param style: Highlight style. Can be an int (OEHighlightStyle constant) or a string
-        ("overlay_default", "overlay_ball_and_stick"). Defaults to "overlay_default".
-    :returns: Callback function that highlights structures.
+
+def parse_highlight_style(style: Any) -> HighlightStyle:
+    """Read a highlight style, keeping the 4.x error types.
+
+    :param style: A ``HighlightStyle``, one of its names, ``"overlay_default"``, or an
+        ``oedepict.OEHighlightStyle_`` constant.
+    :returns: The style.
+    :raises ValueError: For an unknown name or constant.
+    :raises TypeError: For values that are neither a name nor a constant.
     """
-    # Default color
-    if color is None:
-        color = oechem.OEGetLightColors()
+    if isinstance(style, HighlightStyle):
+        return style
+    if isinstance(style, bool) or not isinstance(style, (str, int)):
+        raise TypeError(
+            "Highlight style must be a style name or an OEHighlightStyle constant "
+            f"(got {type(style).__name__})"
+        )
+    try:
+        return HighlightStyle.parse(style)
+    except ValueError:
+        names = ", ".join(member.value for member in HighlightStyle)
+        raise ValueError(
+            f"Unknown highlight style {style!r} (valid: {names}, overlay_default, or an "
+            "oedepict.OEHighlightStyle_ constant)"
+        ) from None
 
-    # Create the substructure search object
-    if isinstance(query, (str, oechem.OEQMol)):
-        ss = oechem.OESubSearch(query)
-    elif isinstance(query, (oechem.OESubSearch, oechem.OEMCSSearch)):
-        ss = query
-    else:
-        raise TypeError(f'Cannot create structure highlighter with object pattern of type {type(query).__name__}')
 
-    # Determine highlighting approach based on style
-    use_overlay = isinstance(style, str) and style in ("overlay_default", "overlay_ball_and_stick")
+class StructureHighlighter:
+    """Display callback that highlights a query's matches on either engine's displays.
 
-    # Check if color is compatible with overlay
-    if use_overlay and isinstance(color, oechem.OEColor):
-        warn("Overlay coloring is not compatible with a single oechem.OEColor. Falling back to standard highlighting")
-        use_overlay = False
-        style = oedepict.OEHighlightStyle_BallAndStick
+    A SMARTS string is compiled once per engine and cached, so one highlighter serves a
+    notebook that mixes toolkits. A toolkit query object only matches molecules of its own
+    toolkit, so the highlighter records that engine in ``cnotebook_engine``, which
+    ``CNotebookContext.add_callback`` and the ``callbacks`` setter read.
 
-    if use_overlay:
-        # Overlay highlighting with color iterator
-        highlight = oedepict.OEHighlightOverlayByBallAndStick(color)
+    :param query: SMARTS string or a query object of one toolkit.
+    :param color: Single colour, or a palette (cycled by the overlay style).
+    :param style: Highlight style.
+    :raises TypeError: If *query* is neither a string nor a query object.
+    """
 
-        def _overlay_highlighter(disp: oedepict.OE2DMolDisplay):
-            oedepict.OEAddHighlightOverlay(disp, highlight, ss.Match(disp.GetMolecule(), True))
+    def __init__(self, query: Any, color: Color | Palette, style: HighlightStyle) -> None:
+        self.query = query
+        self.color = color
+        self.style = style
+        self._compiled: dict[str, Any] = {}
+        self.cnotebook_engine: str | None = None
+        if not isinstance(query, str):
+            found = engine_for(query)
+            if found is None or found[1] not in (ObjectKind.QUERY, ObjectKind.MOLECULE):
+                raise TypeError(
+                    f"Cannot create structure highlighter with object pattern of type {type(query).__name__}"
+                )
+            self.cnotebook_engine = found[0].name
+            self._compiled[found[0].name] = query
 
-        return _overlay_highlighter
+    def _query_for(self, engine: Engine) -> Any:
+        compiled = self._compiled.get(engine.name)
+        if compiled is None:
+            if self.cnotebook_engine is not None:
+                raise MixedToolkitError(
+                    f"This highlighter's query belongs to {self.cnotebook_engine} and cannot "
+                    f"match {engine.name} molecules"
+                )
+            compiled = self._compiled[engine.name] = engine.from_smarts(self.query)
+        return compiled
 
-    else:
-        # Traditional highlighting with OEHighlightStyle int
-        # For traditional highlighting, we need a single color
-        if isinstance(color, oechem.OEColor):
-            highlight_color = color
+    def rule_for(self, engine: Engine, mol: Any) -> DisplayRule:
+        """Build the display rule for *mol*'s matches.
+
+        :param engine: Engine that owns *mol*.
+        :param mol: Molecule shown by the display being highlighted.
+        :returns: A ``HighlightOverlay`` for the overlay style with a palette, otherwise a
+            ``Highlight`` with one colour.
+        """
+        matches = tuple(engine.substructure_matches(mol, self._query_for(engine), unique=True))
+        if isinstance(self.color, Palette):
+            if self.style is HighlightStyle.OVERLAY_BALL_AND_STICK:
+                return HighlightOverlay(matches=matches, palette=self.color)
+            color = self.color[0] if len(self.color) else LIGHT_BLUE
         else:
-            # Get first color from iterator for traditional highlighting
-            assert color is not None
-            highlight_color = oechem.OELightBlue
-            for c in color:
-                highlight_color = c
-                break
+            color = self.color
+        return Highlight(matches=matches, color=color, style=self.style)
 
-        def _structure_highlighter(disp: oedepict.OE2DMolDisplay):
-            for match in ss.Match(disp.GetMolecule(), True):
-                oedepict.OEAddHighlighting(disp, highlight_color, style, match)
-
-        return _structure_highlighter
+    def __call__(self, display: Any) -> None:
+        found = engine_for(display)
+        if found is None:
+            raise TypeError(f"Cannot highlight a {type(display).__name__}")
+        engine = found[0]
+        engine.apply_rule(display, self.rule_for(engine, engine.display_molecule(display)))
 
 
-# Default highlight color, built once at import. highlight_smarts only reads the color it is
-# given, so one shared instance is safe and keeps the OEColor call out of the default argument.
-_DEFAULT_HIGHLIGHT_COLOR = oechem.OEColor(oechem.OELightBlue)
+def create_structure_highlighter(
+        query: Any,
+        color: Any = None,
+        style: Any = "overlay_default",
+) -> StructureHighlighter:
+    """Create a callback that highlights SMARTS or query matches on a native display.
+
+    :param query: SMARTS string, or a query object (``oechem.OESubSearch``,
+        ``oechem.OEMCSSearch``, ``oechem.OEQMol``); a query object restricts the callback
+        to its toolkit.
+    :param color: Highlight colour or palette, in any form :func:`parse_highlight_color`
+        accepts. Defaults to the light palette.
+    :param style: Highlight style in any form :func:`parse_highlight_style` accepts.
+        Defaults to ``"overlay_default"`` (overlay ball-and-stick).
+    :returns: The highlighter, usable with ``ctx.add_callback`` or ``ctx.callbacks``.
+    :raises TypeError: For an unsupported query, colour or style type.
+    """
+    parsed_color = LIGHT_COLORS if color is None else parse_highlight_color(color)
+    parsed_style = parse_highlight_style(style)
+    if parsed_style is HighlightStyle.OVERLAY_BALL_AND_STICK and isinstance(parsed_color, Color):
+        warn("Overlay coloring is not compatible with a single color. Falling back to standard highlighting")
+        parsed_style = HighlightStyle.BALL_AND_STICK
+    return StructureHighlighter(query, parsed_color, parsed_style)
+
+
+def _default_highlight_context() -> CNotebookContext:
+    """Context equal to OpenEye's ``OE2DMolDisplayOptions()`` defaults.
+
+    4.x built ``highlight_smarts`` displays from those defaults when no options were given;
+    as a context, either engine can build them.
+    """
+    return CNotebookContext(
+        width=0, height=0, min_width=None, min_height=None, max_width=None, max_height=None,
+        auto_scale=True, atom_label_font_scale=1.0, title_font_scale=1.0,
+        bond_width_scaling=False, title=True, scope="local",
+    )
+
+
+def _per_pattern(value: Any, count: int, parse: Callable[[Any], Any], what: str) -> list[Any]:
+    """Expand a single value to *count* copies, or check a per-pattern sequence."""
+    try:
+        single = parse(value)
+    except (TypeError, ValueError):
+        single = None
+    if single is not None:
+        return [single] * count
+    items = [parse(item) for item in value]
+    if len(items) != count:
+        raise ValueError(
+            f"Length of {what} sequence ({len(items)}) must match length of smarts sequence ({count})"
+        )
+    return items
 
 
 def highlight_smarts(
-    mol: oechem.OEMolBase,
+    mol: Any,
     smarts: str | Sequence[str],
-    color: oechem.OEColor | Sequence[oechem.OEColor] = _DEFAULT_HIGHLIGHT_COLOR,
-    style: int | Sequence[int] = oedepict.OEHighlightStyle_Stick,
-    opts: oedepict.OE2DMolDisplayOptions | None = None,
-) -> oedepict.OE2DMolDisplay:
-    """Highlight SMARTS patterns in a molecule and return a display object.
+    color: Any = LIGHT_BLUE,
+    style: Any = HighlightStyle.STICK,
+    opts: Any = None,
+) -> Any:
+    """Highlight SMARTS patterns on a depiction copy of *mol* and return its native display.
 
-    :param mol: OpenEye molecule to highlight.
-    :param smarts: SMARTS pattern or sequence of SMARTS patterns to highlight.
-    :param color: Highlight color or sequence of colors. If a single color, it is
-        applied to all patterns. If a sequence, must match length of smarts.
-    :param style: Highlight style or sequence of styles. If a single style, it is
-        applied to all patterns. If a sequence, must match length of smarts.
-    :param opts: Display options. If None, default options are used.
-    :returns: OE2DMolDisplay object with highlighted substructures.
-    :raises ValueError: If color/style sequence length doesn't match smarts length.
+    *mol* is never modified (4.x prepared it in place).
+
+    :param mol: Molecule of either engine.
+    :param smarts: SMARTS pattern or sequence of patterns.
+    :param color: Colour, or one colour per pattern.
+    :param style: Highlight style, or one style per pattern.
+    :param opts: OpenEye ``OE2DMolDisplayOptions`` for an OpenEye molecule; ``None`` uses
+        OpenEye's default display options.
+    :returns: The native display (``OE2DMolDisplay`` for OpenEye molecules).
+    :raises TypeError: If *mol* is not a molecule.
+    :raises ValueError: If a colour or style sequence does not match the pattern count.
 
     Example::
 
-        from openeye import oechem
-        import cnotebook
-
-        mol = oechem.OEGraphMol()
-        oechem.OESmilesToMol(mol, "c1ccc2c(c1)nc(n2)N")
-
-        # Single color/style for all patterns
-        disp = cnotebook.highlight_smarts(mol, ["ncn", "c1ccccc1"])
-
-        # Different colors for each pattern
-        disp = cnotebook.highlight_smarts(
-            mol,
-            ["ncn", "c1ccccc1"],
-            color=[oechem.OEColor(oechem.OELightBlue), oechem.OEColor(oechem.OEPink)]
-        )
+        disp = cnotebook.highlight_smarts(mol, ["ncn", "c1ccccc1"], color=["#a0a0ff", "#ff00ff"])
     """
-    # Prepare molecule for depiction
-    oedepict.OEPrepareDepiction(mol)
+    engine = find_molecule_engine(mol)
+    if engine is None:
+        raise TypeError(f"highlight_smarts needs a molecule, not {type(mol).__name__}")
+    patterns = [smarts] if isinstance(smarts, str) else list(smarts)
+    colors = _per_pattern(color, len(patterns), Color.parse, "color")
+    styles = _per_pattern(style, len(patterns), parse_highlight_style, "style")
 
-    # Create display options if not provided
+    ctx = _default_highlight_context()
+    base = make_depiction(mol, ctx=ctx, apply_callbacks=False)
+    rules: list[DisplayRule] = []
+    for pattern, rule_color, rule_style in zip(patterns, colors, styles):
+        with engine.quiet():
+            try:
+                query = engine.from_smarts(pattern)
+            except ValueError:
+                warn(f"Invalid SMARTS pattern {pattern!r} was not highlighted")
+                continue
+        matches = tuple(engine.substructure_matches(base.mol, query, unique=True))
+        rules.append(Highlight(matches=matches, color=rule_color, style=rule_style))
+
     if opts is None:
-        opts = oedepict.OE2DMolDisplayOptions()
+        return Depiction(engine, base.mol, ctx, rules=tuple(rules), apply_callbacks=False).display
+    # A native options object exists only for its own toolkit, so this branch is OpenEye's
+    from cnotebook.engines.openeye.compat import display_from_options
 
-    # Create display object
-    disp = oedepict.OE2DMolDisplay(mol, opts)
-
-    # Normalize smarts to a list
-    if isinstance(smarts, str):
-        smarts = [smarts]
-
-    n_patterns = len(smarts)
-
-    # Normalize colors to a list
-    if isinstance(color, oechem.OEColor):
-        colors = [color] * n_patterns
-    else:
-        colors = list(color)
-        if len(colors) != n_patterns:
-            raise ValueError(
-                f"Length of color sequence ({len(colors)}) must match "
-                f"length of smarts sequence ({n_patterns})"
-            )
-
-    # Normalize styles to a list
-    if isinstance(style, int):
-        styles = [style] * n_patterns
-    else:
-        styles = list(style)
-        if len(styles) != n_patterns:
-            raise ValueError(
-                f"Length of style sequence ({len(styles)}) must match "
-                f"length of smarts sequence ({n_patterns})"
-            )
-
-    # Highlight all patterns with corresponding color and style
-    for pattern, c, s in zip(smarts, colors, styles):
-        subs = oechem.OESubSearch(pattern)
-        for match in subs.Match(mol, True):
-            oedepict.OEAddHighlighting(disp, c, s, match)
-
-    return disp
+    display = display_from_options(base.mol, opts)
+    for rule in rules:
+        engine.apply_rule(display, rule)
+    return display
