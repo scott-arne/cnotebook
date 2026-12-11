@@ -148,7 +148,7 @@ class PostImportFinder(importlib.abc.MetaPathFinder):
     def register(self, module_name: str, dotted: str) -> None:
         """Run *dotted* once *module_name* has been imported.
 
-        :param module_name: Top-level module to watch.
+        :param module_name: Full dotted name of the module to watch.
         :param dotted: Callback in ``"package.module:function"`` form.
         """
         with self._lock:
@@ -293,7 +293,7 @@ _FINDER = PostImportFinder()
 def on_import(module_name: str, dotted_callback: str) -> None:
     """Run ``dotted_callback`` (``"pkg.module:function"``) once *module_name* has been imported.
 
-    :param module_name: Top-level module to watch (e.g. ``"oepandas"``).
+    :param module_name: Full dotted name of the module to watch (e.g. ``"oepandas"`` or ``"rdkit.Chem"``).
     :param dotted_callback: Callable to run afterwards; its module is imported only then.
     """
     _FINDER.register(module_name, dotted_callback)
