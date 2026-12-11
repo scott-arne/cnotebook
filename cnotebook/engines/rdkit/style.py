@@ -23,6 +23,13 @@ TITLE_BASELINE_FACTOR = 0.585
 
 _SANS_FAMILIES = frozenset({"sans", "arial", "helvetica"})
 
+HIGHLIGHT_OPTIONS = ("continuousHighlight", "fillHighlights", "highlightBondWidthMultiplier")
+"""``MolDrawOptions`` attributes that display rules (``highlight.py``) may set in ``draw_options``.
+
+The width multiplier counts bond line widths, which are already oversampled, so none of
+them is scaled here.
+"""
+
 
 def _overrides(style: Style) -> dict[str, Any]:
     return dict(style.engine_overrides.get("rdkit", {}))
@@ -128,6 +135,10 @@ def draw_options_for(style: Style, ctx: CNotebookContext, mol: Chem.Mol, *, bond
         "titleBaselineShift": float(overrides.get("title_baseline_shift", 0.0)),
         "canvasExtraPx": float(overrides.get("canvas_extra_px", 0.0)),
         "atomLabels": carbon_labels(mol),
+        # Display rules read these instead of looking the style up by name, because a style
+        # passed as an object need not be registered (cnotebook.engines.rdkit.highlight).
+        "highlightStyle": style.highlight_style,
+        "rdkitOverrides": overrides,
     }
 
 
@@ -155,3 +166,6 @@ def apply_draw_options(opts: Any, values: dict[str, Any], *, scale: float, font_
         opts.atomLabels[index] = label
     opts.updateAtomPalette(values["atomPalette"])
     opts.setHighlightColour(values["highlightColour"][:3])
+    for key in HIGHLIGHT_OPTIONS:
+        if key in values:
+            setattr(opts, key, values[key])

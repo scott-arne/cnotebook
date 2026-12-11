@@ -202,6 +202,7 @@ class RDKitDisplay:
             offset_x, offset_y = offset_x - panel_w, offset_y - panel_h
             panel_w, panel_h = 3 * panel_w, 3 * panel_h
         drawer_cls = rdMolDraw2D.MolDraw2DCairo if image_format == "png" else rdMolDraw2D.MolDraw2DSVG
+        from cnotebook.engines.rdkit.highlight import draw_structure  # display.py is imported by highlight.py
 
         def draw(offset: tuple[int, int]) -> Any:
             drawer = drawer_cls(width_px, height_px, panel_w, panel_h)
@@ -212,7 +213,7 @@ class RDKitDisplay:
                 drawer.SetColour(values["background"])
                 drawer.DrawRect(Point2D(0, 0), Point2D(width_px, height_px), rawCoords=True)
             drawer.SetOffset(*offset)
-            self._draw_structure(drawer)
+            draw_structure(drawer, self)
             if band:
                 self._draw_title(drawer, scale, band)
             drawer.FinishDrawing()
@@ -266,31 +267,6 @@ class RDKitDisplay:
                 or ink_h > height + _INK_SLACK_PX:
             return False
         return self.draw_options.get("measuredKey") == measured_key(self.mol, self.draw_options, self.font_file)
-
-    def _draw_structure(self, drawer: Any) -> None:
-        if self.multi_highlights:
-            atom_map: dict[int, list[tuple[float, ...]]] = {}
-            bond_map: dict[int, list[tuple[float, ...]]] = {}
-            for atoms, bonds in self.multi_highlights:
-                for index, colours in atoms.items():
-                    atom_map.setdefault(index, []).extend(c.to_floats() for c in colours)
-                for index, colours in bonds.items():
-                    bond_map.setdefault(index, []).extend(c.to_floats() for c in colours)
-            style = rdMolDraw2D.MultiColourHighlightStyle
-            drawer.drawOptions().multiColourHighlightStyle = style.Lasso if self.lasso else style.CircleAndLine
-            drawer.DrawMoleculeWithHighlights(
-                self.mol, "", atom_map, bond_map, dict(self.atom_radii),
-                {k: round(v) for k, v in self.bond_width_multipliers.items()},
-            )
-            return
-        drawer.DrawMolecule(
-            self.mol,
-            highlightAtoms=list(self.highlight_atoms),
-            highlightAtomColors={k: c.to_floats() for k, c in self.highlight_atoms.items()},
-            highlightBonds=list(self.highlight_bonds),
-            highlightBondColors={k: c.to_floats() for k, c in self.highlight_bonds.items()},
-            highlightAtomRadii=dict(self.atom_radii),
-        )
 
     def _draw_title(self, drawer: Any, scale: float, band: float) -> None:
         values = self.draw_options

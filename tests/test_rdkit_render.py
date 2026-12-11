@@ -282,12 +282,13 @@ class TestRender:
         assert corner[3] == 0
 
     def test_highlight_fields_render(self):
-        """Highlight fields set directly on the display are drawn (rules arrive in Task 23)."""
+        """Single- and multi-colour highlight fields set directly on the display are all drawn."""
         disp, ctx = _display(image_format="svg")
-        disp.highlight_atoms = {0: Color(255, 0, 0)}
+        # Orange, because the molecule's oxygen is already drawn in red.
+        disp.highlight_atoms = {0: Color(255, 128, 0)}
         disp.multi_highlights = [({1: [Color(0, 255, 0), Color(0, 0, 255)]}, {})]
-        svg = ENGINE.render_display(disp, ctx).data.decode()
-        assert "#00FF00" in svg.upper() or "#0000FF" in svg.upper()
+        svg = ENGINE.render_display(disp, ctx).data.decode().upper()
+        assert "#FF8000" in svg and "#00FF00" in svg and "#0000FF" in svg
 
 
 def _linear(orientation):
@@ -408,13 +409,19 @@ class TestRules:
         ENGINE.apply_rule(disp, NativeCallback(lambda d: seen.append("openeye"), "openeye"))
         assert seen == ["any", "rdkit"]
 
-    def test_highlight_not_yet(self):
-        """Highlight rules report a capability error until Task 23."""
-        from cnotebook.core.types import EngineCapabilityError, HighlightStyle
+    def test_highlight_is_recorded(self):
+        """Highlight rules are recorded on the display (details in test_rdkit_highlight.py)."""
+        from cnotebook.core.types import HighlightStyle
 
         disp, _ = _display()
-        with pytest.raises(EngineCapabilityError):
-            ENGINE.apply_rule(disp, Highlight((Match((0,)),), Color(255, 0, 0), HighlightStyle.STICK))
+        ENGINE.apply_rule(disp, Highlight((Match((0,)),), Color(255, 0, 0), HighlightStyle.STICK))
+        assert disp.highlight_atoms == {0: Color(255, 0, 0)}
+
+    def test_unknown_rule_is_a_type_error(self):
+        """Anything that is not a display rule is rejected."""
+        disp, _ = _display()
+        with pytest.raises(TypeError, match="Not a display rule"):
+            ENGINE.apply_rule(disp, object())
 
     def test_context_callback_receives_rdkit_display(self):
         """A context callback gets the per-render RDKitDisplay and may change its fields."""

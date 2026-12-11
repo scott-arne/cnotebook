@@ -9,15 +9,16 @@ from typing import Any, Literal, NoReturn
 from rdkit import Chem, rdBase
 
 from cnotebook.core.types import (
+    DisplayRule,
     EngineCapabilityError,
     FingerprintSpec,
     Match,
-    NativeCallback,
     ObjectKind,
     RenderedImage,
 )
 from cnotebook.engines.base import AlignmentReference, Capability, FingerprintOverlap, MCSOptions, PrepareOptions
 from cnotebook.engines.rdkit import depict, molecules, render
+from cnotebook.engines.rdkit import highlight as _highlight
 from cnotebook.engines.rdkit.canvas import RDKitCanvas
 from cnotebook.engines.rdkit.display import RDKitDisplay
 
@@ -100,13 +101,9 @@ class RDKitEngine:
         return render.make_display(depiction, ctx, style, width=width, height=height,
                                    scale=scale, hide_title=hide_title, margin=margin)
 
-    def apply_rule(self, display: RDKitDisplay, rule: Any) -> None:
-        if isinstance(rule, NativeCallback):
-            if rule.engine in (None, self.name):
-                rule.func(display)
-            return
-        # Task 23 implements Highlight, HighlightOverlay and BondColors.
-        raise EngineCapabilityError("highlighting", self.name)
+    def apply_rule(self, display: Any, rule: DisplayRule) -> None:
+        """Record *rule* on an :class:`RDKitDisplay`; see :mod:`cnotebook.engines.rdkit.highlight`."""
+        _highlight.apply_rule(display, rule)
 
     def display_molecule(self, display: RDKitDisplay) -> Chem.Mol:
         return display.mol
