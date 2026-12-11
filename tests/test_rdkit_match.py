@@ -11,7 +11,7 @@ from rdkit import Chem
 from rdkit.Chem import rdFMCS
 
 from cnotebook import engines
-from cnotebook.core.align import create_aligner
+from cnotebook.core.align import OESubSearchAligner, create_aligner
 from cnotebook.core.errors import EngineCapabilityError, MixedToolkitError
 from cnotebook.core.types import FingerprintSpec
 from cnotebook.engines.base import MCSOptions
@@ -299,6 +299,27 @@ class TestCreateAligner:
         """A query reference does not turn an explicit fingerprint request into a substructure aligner."""
         with pytest.raises(EngineCapabilityError, match="fingerprint aligner"):
             create_aligner(Chem.MolFromSmarts("c1ccccc1"), method=method)
+
+    @pytest.mark.parametrize("method", ["fingerprint", "fp"])
+    def test_explicit_fingerprint_method_raises_for_smarts_on_rdkit_default(self, monkeypatch, method):
+        """A SMARTS string compiled by the RDKit default engine cannot take a fingerprint request."""
+        monkeypatch.setenv("CNOTEBOOK_ENGINE", "rdkit")
+        with pytest.raises(EngineCapabilityError, match="fingerprint aligner"):
+            create_aligner("c1ccccc1", method=method)
+
+    @pytest.mark.parametrize("method", [None, "substructure"])
+    def test_smarts_on_rdkit_default_uses_substructure(self, monkeypatch, method):
+        monkeypatch.setenv("CNOTEBOOK_ENGINE", "rdkit")
+        aligner = create_aligner("c1ccccc1", method=method)
+        assert isinstance(aligner, OESubSearchAligner)
+        assert aligner(Chem.MolFromSmiles("c1ccccc1CC")) is True
+
+    @pytest.mark.parametrize("method", ["fingerprint", "fp"])
+    def test_smarts_fingerprint_request_on_openeye_default_is_unchanged(self, monkeypatch, method):
+        """OpenEye has a fingerprint aligner, so a SMARTS string still gets the substructure aligner."""
+        pytest.importorskip("openeye.oechem")
+        monkeypatch.setenv("CNOTEBOOK_ENGINE", "openeye")
+        assert isinstance(create_aligner("c1ccccc1", method=method), OESubSearchAligner)
 
 
 def _ink_box(image):

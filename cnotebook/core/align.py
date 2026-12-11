@@ -406,6 +406,17 @@ _ALIGNERS = {
 }
 
 
+def _require_fingerprint_aligner(engine: Engine) -> None:
+    """Raise when *engine* cannot honour an explicit fingerprint alignment request.
+
+    :raises EngineCapabilityError: When the engine has no fingerprint aligner.
+    """
+    if Capability.FINGERPRINT_ALIGNER not in engine.capabilities:
+        raise EngineCapabilityError(
+            "fingerprint aligner", engine.name, hint="use method='mcss' or method='substructure'"
+        )
+
+
 def create_aligner(
         ref: Any,
         method: Literal["substructure", "ss", "mcss", "fp", "fingerprint"] | None = None,
@@ -439,6 +450,10 @@ def create_aligner(
             )
 
     if isinstance(ref, str):
+        if method == "fingerprint":
+            # The aligner compiles the string with the default engine, so that engine decides
+            # whether the explicit request is supported
+            _require_fingerprint_aligner(default_engine())
         log.debug("Using substructure aligner for SMARTS string alignment reference")
         return OESubSearchAligner(ref, **kwargs)
 
@@ -450,10 +465,8 @@ def create_aligner(
 
     # Section 13 policy 4: an explicit OpenEye-only request raises where it is made, before a
     # search object or query reference would quietly pick another aligner
-    if method == "fingerprint" and Capability.FINGERPRINT_ALIGNER not in engine.capabilities:
-        raise EngineCapabilityError(
-            "fingerprint aligner", engine.name, hint="use method='mcss' or method='substructure'"
-        )
+    if method == "fingerprint":
+        _require_fingerprint_aligner(engine)
     if kind in ("substructure", "query"):
         log.debug("Using substructure aligner for %s alignment reference", kind)
         return OESubSearchAligner(ref, **kwargs)
