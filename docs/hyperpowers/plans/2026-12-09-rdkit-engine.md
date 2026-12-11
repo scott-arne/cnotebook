@@ -14237,17 +14237,84 @@ Spec C4 and C6 make the user's review of the parity gallery a condition for acce
 
 **Spec section:** 6. Part C: RDKit rendering, C4. Parity measurement
 
+### Task 57: RDKit small-molecule canvas, PNG density and parity metric fixes
+
+**Risk tier:** standard — changes the RDKit layout rule and PNG output, and the parity metric that decides which gaps are recorded
+
+**Depends on:** Task 22
+
+**Repository:** cnotebook (working directory: the SDD worktree root)
+
+**Files:**
+- Modify: `cnotebook/engines/rdkit/render.py` (`layout`: minimum canvas)
+- Modify: `cnotebook/engines/rdkit/display.py` and/or `cnotebook/engines/rdkit/canvas.py` (PNG density metadata, wherever RDKit PNG bytes are produced)
+- Modify: `tests/parity.py` (bond-length metric, `KNOWN_GAPS`)
+- Modify: `tests/test_parity.py` (only if the metric change needs it)
+- Test: `tests/test_rdkit_render.py`
+
+**Interfaces:**
+- Consumes: `layout(mol, style, ctx, *, bond_px, width, height, has_title, margin=None) -> tuple[float, float, float]`, `make_display(...)`, `RDKitDisplay.render(image_format, scale=1.0)`, `RDKitCanvas.finish()` (Task 18); `Engine.display_scale(display) -> float` (Task 3); `measure_pair`, `KNOWN_GAPS`, `known_gap`, `parity_corpus`, `shared_pair` (Task 19); `MARGIN_RANGE`, `TITLE_HEIGHT_RANGE` (Task 18, `cnotebook/styles/__init__.py`).
+- Produces: no new public names. `layout` keeps its signature; RDKit PNGs carry density metadata; `measure_pair`'s `bond_length` metric keeps its name and its 3% tolerance.
+
+Spec: C4 checkpoint outcome (Task 22). The decisions there bind this task: match OpenEye's minimum canvas and PNG density metadata, measure parity bond length from atom coordinates, investigate quinine, keep the C4 tolerances, and leave title-box, stroke-width and orientation differences documented.
+
+Unknown: OpenEye's minimum-canvas rule, validate via the probe in Step 1, before Step 3 of this task.
+
+- [ ] **Step 1: Probe OpenEye's minimum canvas**
+
+With `venv/bin/python`, render through `cnotebook.core.render.make_depiction(mol, ctx=CNotebookContext(...)).display` and `get_engine("openeye").display_size(...)` for `C`, `CC`, `[H][H]`, `[He]`, `CO`, `CCO`, `C=CC`, `c1ccccc1` and aspirin, at `structure_scale` 0.6 and 1.0, title on and off, with `auto_scale` on and off and with an explicit `width`/`height`. Find the rule: which of `CNotebookContext.min_width`/`min_height` (or another option, or an OpenEye built-in) produces the 56x63 floor, whether it applies only under `auto_scale` (4.x `create_molecule_display` applied min/max only under `auto_scale`, `cnotebook/core/context.py`), how it combines with the title band, and where the structure sits inside the enlarged canvas (centred or not; read it from the OpenEye SVG atom coordinates). Record the table and the rule in the report.
+
+- [ ] **Step 2: Write the failing tests**
+
+In `tests/test_rdkit_render.py`, add a test class that, for the probe's molecules and settings, asserts the RDKit `display_size` equals the OpenEye one within the C4 canvas tolerance (5%) and that the RDKit structure is placed inside the canvas as OpenEye places it (centred, or as Step 1 found). Add a PNG test: the bytes from `render_molecule(mol, format="png")` on RDKit contain a `pHYs` chunk with the same pixels-per-metre values and unit as the OpenEye PNG of the same molecule at the same device pixel ratio (read OpenEye's chunk in the test; do not hard-code a guess). Run them and confirm they fail.
+
+- [ ] **Step 3: Apply the minimum canvas in `layout`**
+
+Implement the rule from Step 1 in `cnotebook/engines/rdkit/render.py` `layout`, under the same conditions OpenEye applies it, keeping the structure's bond length and placing the structure as OpenEye does. Molecules above the floor must keep their current sizes exactly (the existing render tests and `tests/test_golden.py` stay green without edits).
+
+- [ ] **Step 4: Write PNG density metadata**
+
+Where RDKit PNG bytes are produced (`RDKitDisplay.render` for PNG, and `RDKitCanvas` PNG output if it writes its own bytes), insert the `pHYs` chunk (and `eXIf` only if OpenEye's density relies on it; check which one browsers read from the OpenEye PNG) with the values OpenEye writes for the same device pixel ratio. Insert it before the first `IDAT` chunk with a correct CRC (`zlib.crc32`), without re-encoding the image.
+
+- [ ] **Step 5: Measure parity bond length from coordinates**
+
+In `tests/parity.py`, compute each engine's drawn bond length as the median bond length of the shared 2D coordinates (both engines get the same coordinates through `shared_pair`) times that engine's drawing scale: `Engine.display_scale(display)` for each engine, or the equivalent read from the SVG when the scale is not available there. Keep the drawn-segment median only as a cross-check if it helps, not as the metric. Update the module docstring and the `bond_length` comments.
+
+- [ ] **Step 6: Investigate quinine**
+
+Find why RDKit drew quinine about 11% wider with about 9% longer bonds (corpus entry `quinine`): compare the bond length each engine used, the measured extents and the fitted scale. If it is a renderer defect, fix it in `render.py` with a regression test; otherwise record the cause in the quinine `KNOWN_GAPS` entries.
+
+- [ ] **Step 7: Prune `KNOWN_GAPS`**
+
+Run `venv/bin/python -m pytest tests/test_parity.py -q`. Remove every entry that now XPASSes; update the measured values of entries that remain. The remaining title-box and stroke-width entries stay as accepted differences (spec C4 checkpoint outcome). Expected: PASS with no `xpassed`.
+
+- [ ] **Step 8: Regenerate the gallery and run the suites**
+
+Run the gallery with `--report` (Task 19 Step 5 command) and put the medians in the report. Run `venv/bin/python -m pytest tests/test_rdkit_render.py tests/test_parity.py tests/test_golden.py tests/test_core_imports.py -q` and then the full suite `venv/bin/python -m pytest -q`. Expected: PASS; OpenEye goldens byte-identical.
+
+- [ ] **Step 9: Lint, type-check, leak scan, commit**
+
+```bash
+ruff check cnotebook/engines/rdkit tests/parity.py tests/test_parity.py tests/test_rdkit_render.py
+mypy cnotebook
+git add cnotebook/engines/rdkit tests/parity.py tests/test_parity.py tests/test_rdkit_render.py
+git diff --cached | python3 ~/.claude/scripts/realval-scan.py
+git commit -m "fix: match OpenEye's minimum canvas and PNG density on RDKit and measure parity bonds from coordinates"
+```
+
+Expected: ruff and mypy clean, `hits: 0`.
+
 ## Stage 5: RDKit features
 
 This stage gives the RDKit engine the features that Stage 3 left out: highlighting, matching and alignment, fingerprints, loading, C3D conversion, MolGrid and summary images (spec Part D). It ends with a capability test module that checks every row of spec section 13 on both engines, then a full verification on the OpenEye-only, RDKit-only and both-toolkit environments.
 
-Tasks 23 to 26 depend only on the Stage 4 checkpoint and may run in any order; none of them relies on a particular checkpoint outcome. Any calibration constant the checkpoint changes lives in the `openeye` preset's `engine_overrides["rdkit"]`, which these tasks read rather than hard-code.
+Tasks 23 to 26 depend on the Stage 4 checkpoint and on Task 57, which it added, and may run in any order; none of them relies on a particular checkpoint outcome. Any calibration constant the checkpoint changes lives in the `openeye` preset's `engine_overrides["rdkit"]`, which these tasks read rather than hard-code.
 
 ### Task 23: RDKit highlighting
 
 **Risk tier:** standard — new engine module plus changes to `RDKitDisplay.render`, across three files
 
-**Depends on:** Task 22
+**Depends on:** Task 22, Task 57
 
 **Repository:** cnotebook (working directory: the SDD worktree root)
 
@@ -14699,7 +14766,7 @@ git commit -m "feat: draw highlights, overlays and bond colours on the RDKit eng
 
 **Risk tier:** standard — new engine module and a change to `create_aligner`'s method selection
 
-**Depends on:** Task 22
+**Depends on:** Task 22, Task 57
 
 **Repository:** cnotebook (working directory: the SDD worktree root)
 
@@ -15273,7 +15340,7 @@ git commit -m "feat: add RDKit substructure search, MCS and 2D alignment"
 
 **Risk tier:** standard — new engine module; changes the results of `fingerprint_similarity` on RDKit molecules
 
-**Depends on:** Task 22
+**Depends on:** Task 22, Task 57
 
 **Repository:** cnotebook (working directory: the SDD worktree root)
 
@@ -15643,7 +15710,7 @@ If Step 5 needed a change to `cnotebook/core/columnops.py` and `tests/test_core_
 
 **Risk tier:** standard — new engine modules plus signature changes to `load_molecules`, `load_molecule` and the C3D conversion messages
 
-**Depends on:** Task 22
+**Depends on:** Task 22, Task 57
 
 **Repository:** cnotebook (working directory: the SDD worktree root)
 
