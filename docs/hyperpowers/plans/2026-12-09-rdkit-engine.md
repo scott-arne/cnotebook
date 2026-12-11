@@ -30010,7 +30010,7 @@ git commit -m "feat: add DataFrame and LazyFrame chem namespaces, writers and ex
 
 **Risk tier:** low — adds tests only (parity inventory, F4 coverage, import isolation) and runs the suites; a regression fix found here is a code change and makes this task standard
 
-**Depends on:** Task 40, Task 44, Task 46
+**Depends on:** Task 40, Task 44, Task 46, Task 57
 
 **Repository:** rdpolars (working directory: `/Users/johnss51/Development/python/rdpolars`)
 
