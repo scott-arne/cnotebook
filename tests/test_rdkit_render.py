@@ -11,7 +11,8 @@ from PIL import Image
 
 from cnotebook.core.context import CNotebookContext
 from cnotebook.core.render import make_depiction
-from cnotebook.core.types import Color, Highlight, Match, NativeCallback, ObjectKind
+from cnotebook.core.types import Color, Highlight, Match, NativeCallback, ObjectKind, Orientation
+from cnotebook.engines.base import PrepareOptions
 from cnotebook.engines.rdkit import ENGINE
 from cnotebook.engines.rdkit.canvas import RDKitCanvas
 from cnotebook.engines.rdkit.display import RDKitDisplay
@@ -286,6 +287,54 @@ class TestRender:
         disp.multi_highlights = [({1: [Color(0, 255, 0), Color(0, 0, 255)]}, {})]
         svg = ENGINE.render_display(disp, ctx).data.decode()
         assert "#00FF00" in svg.upper() or "#0000FF" in svg.upper()
+
+
+def _ethane(orientation):
+    return ENGINE.prepare_2d(_mol("CC", title=""), PrepareOptions(clear_coords=True, orientation=orientation))
+
+
+class TestLinearMolecules:
+    """A molecule whose bonds share one axis still gets a canvas that shows its bonds."""
+
+    @pytest.mark.parametrize("orientation", [Orientation.HORIZONTAL, Orientation.VERTICAL])
+    def test_logical_size_covers_the_stroke(self, orientation):
+        """The thin axis is at least the bond stroke wide, so neither dimension collapses to 0."""
+        disp, _ = _display(_ethane(orientation))
+        stroke = disp.draw_options["bondLineWidth"]
+        assert min(disp.width, disp.height) >= stroke + 1
+        assert max(disp.width, disp.height) > 20
+
+    @pytest.mark.parametrize("orientation", [Orientation.HORIZONTAL, Orientation.VERTICAL])
+    def test_png_shows_the_bond(self, orientation):
+        """PNG pixels follow the logical size, and dark bond pixels run along the long axis."""
+        disp, ctx = _display(_ethane(orientation), image_format="png", device_pixel_ratio=2.0)
+        image = Image.open(io.BytesIO(ENGINE.render_display(disp, ctx).data)).convert("RGBA")
+        assert image.size == (round(disp.width * 2), round(disp.height * 2))
+        dark = [(x, y) for x in range(image.width) for y in range(image.height)
+                if image.getpixel((x, y))[3] > 128 and max(image.getpixel((x, y))[:3]) < 128]
+        along = {x for x, _y in dark} if orientation is Orientation.HORIZONTAL else {y for _x, y in dark}
+        long_side = image.width if orientation is Orientation.HORIZONTAL else image.height
+        assert len(along) > long_side / 2
+
+    @pytest.mark.parametrize("orientation", [Orientation.HORIZONTAL, Orientation.VERTICAL])
+    def test_svg_bond_stroke_lies_inside_the_canvas(self, orientation):
+        """The SVG has the bond path at full length, and its stroke fits inside the viewBox.
+
+        RDKit shrinks the whole drawing when the panel is thinner than it needs, so the
+        length check catches a canvas that is positive but still too thin.
+        """
+        disp, ctx = _display(_ethane(orientation), image_format="svg")
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        match = re.search(r"<path class='bond-0[^']*' d='([^']*)'[^>]*stroke-width:([\d.]+)px", svg)
+        assert match, "no bond path"
+        points = [(float(x), float(y)) for x, y in re.findall(r"(-?[\d.]+)[ ,](-?[\d.]+)", match.group(1))]
+        half = float(match.group(2)) / 2
+        across = [y for _x, y in points] if orientation is Orientation.HORIZONTAL else [x for x, _y in points]
+        thin_side = disp.height if orientation is Orientation.HORIZONTAL else disp.width
+        assert min(across) - half >= 0
+        assert max(across) + half <= thin_side
+        (x1, y1), (x2, y2) = points
+        assert ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5 == pytest.approx(disp.bond_px, rel=0.05)
 
 
 class TestRules:

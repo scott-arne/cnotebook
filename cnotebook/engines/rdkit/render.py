@@ -20,9 +20,18 @@ if TYPE_CHECKING:
     from cnotebook.core.context import CNotebookContext
 
 
+_PATH = re.compile(r"<path\b([^>]*)>")
+_PATH_DATA = re.compile(r"\bd='([^']*)'")
+_STROKE_WIDTH = re.compile(r"stroke-width:\s*(\d+(?:\.\d+)?)px")
 _PATH_POINT = re.compile(r"(-?\d+(?:\.\d+)?)[ ,](-?\d+(?:\.\d+)?)")
 _MEASURE_CANVAS = 4000
 """Side of the scratch canvas; fixed bond lengths are not drawn to scale on an auto-sized canvas."""
+_FLAT_SPAN = 0.2
+"""Path span in pixels below which an axis counts as flat.
+
+RDKit treats a range under 1e-4 coordinate units as flat; the SVG gives coordinates to
+0.1 px, so such an axis reads as 0.0 or 0.1 px wide.
+"""
 
 
 def measure_structure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> tuple[float, float]:
@@ -30,21 +39,42 @@ def measure_structure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> 
 
     RDKit ignores ``fixedBondLength`` when it sizes the canvas itself (width and height
     of -1), so the molecule is drawn on a large scratch canvas and the extent is read
-    from the path coordinates, which include the label glyphs.
+    from the path coordinates, which include the label glyphs. Each stroked path is
+    widened by half its drawn stroke width on every side, so the bonds' ink is inside
+    the extent.
+
+    An axis along which nothing extends (the bond of a horizontal ``CC``) measures
+    2 coordinate units: RDKit gives such an axis that range when it fits the drawing to
+    the panel, so a thinner panel would make it shrink the whole molecule.
     """
     drawer = rdMolDraw2D.MolDraw2DSVG(_MEASURE_CANVAS, _MEASURE_CANVAS)
     apply_draw_options(drawer.drawOptions(), values, scale=1.0, font_file=font_file)
     drawer.DrawMolecule(mol)
     drawer.FinishDrawing()
-    xs: list[float] = []
-    ys: list[float] = []
-    for path in re.findall(r"<path[^>]* d='([^']*)'", drawer.GetDrawingText()):
-        for x, y in _PATH_POINT.findall(path):
-            xs.append(float(x))
-            ys.append(float(y))
-    if not xs:
+    # Per axis: (centre line, ink) coordinates, the ink widened by half the stroke.
+    xs: tuple[list[float], list[float]] = ([], [])
+    ys: tuple[list[float], list[float]] = ([], [])
+    for element in _PATH.findall(drawer.GetDrawingText()):
+        data = _PATH_DATA.search(element)
+        if data is None:
+            continue
+        # Read from the drawing, not the snapshot: with scaleBondWidth RDKit derives the
+        # width from its drawing scale. Label glyphs are filled, not stroked.
+        stroke = _STROKE_WIDTH.search(element)
+        half = float(stroke.group(1)) / 2 if stroke and "stroke:none" not in element else 0.0
+        for x, y in _PATH_POINT.findall(data.group(1)):
+            for axis, value in ((xs, float(x)), (ys, float(y))):
+                axis[0].append(value)
+                axis[1].extend((value - half, value + half))
+    if not xs[0]:
         return 1.0, 1.0
-    return float(math.ceil(max(xs) - min(xs))), float(math.ceil(max(ys) - min(ys)))
+    return _axis_extent(*xs, values), _axis_extent(*ys, values)
+
+
+def _axis_extent(centre: list[float], ink: list[float], values: dict[str, Any]) -> float:
+    if max(centre) - min(centre) < _FLAT_SPAN:
+        return float(math.ceil(max(2.0 * values["fixedBondLength"], max(ink) - min(ink), 1.0)))
+    return float(math.ceil(max(ink) - min(ink)))
 
 
 def _fit(natural_w: float, natural_h: float, width: float, height: float) -> tuple[float, float]:
