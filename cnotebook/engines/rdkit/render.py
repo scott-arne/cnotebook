@@ -44,8 +44,8 @@ _LABEL_PAD_EM = 0.1
 
 OpenEye sizes a label box from its estimated text advance divided by 0.9: a "C" box is
 0.844 font sizes wide (ethane at four bond lengths, Task 57 fix round 2) where RDKit's
-glyph ink is 0.633. Over C, N, O, S, P, B, F, I and U the box reaches 0.09 to 0.12 font
-sizes past the ink on each side.
+glyph ink is 0.633. Bare symbols (U, F) give 0.10 to 0.11 per side; beside hydrogen text a
+side ranges from -0.05 to 0.13, so the uniform pad overshoots some labels (NH2 in CCN).
 """
 _LABEL_HALF_HEIGHT_EM = 5 / 6 / 2 / 0.9
 """Half the height of OpenEye's label box in font sizes: 5/6 of the font, divided by 0.9.
