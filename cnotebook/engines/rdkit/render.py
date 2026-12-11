@@ -58,6 +58,11 @@ def measure_structure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> 
         data = _PATH_DATA.search(element)
         if data is None:
             continue
+        # NaN coordinates would be skipped by _PATH_POINT and measure as an empty
+        # drawing; prepare_2d should never let them through, so fail loudly instead.
+        if re.search(r"nan|inf", data.group(1), re.IGNORECASE):
+            raise ValueError("RDKit drew the molecule with non-finite coordinates; "
+                             "prepare it with prepare_2d before rendering")
         # Read from the drawing, not the snapshot: with scaleBondWidth RDKit derives the
         # width from its drawing scale. Label glyphs are filled, not stroked.
         stroke = _STROKE_WIDTH.search(element)

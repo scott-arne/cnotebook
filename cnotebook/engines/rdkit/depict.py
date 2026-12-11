@@ -7,7 +7,7 @@ import statistics
 
 import numpy as np
 from rdkit import Chem
-from rdkit.Chem import rdCoordGen
+from rdkit.Chem import rdCoordGen, rdDepictor
 from rdkit.Geometry import Point3D
 
 from cnotebook.core.errors import warn_once
@@ -65,6 +65,27 @@ def _align_principal_axis(mol: Chem.Mol, *, vertical: bool) -> None:
         conf.SetAtomPosition(index, Point3D(x * cos_a - y * sin_a, x * sin_a + y * cos_a, 0.0))
 
 
+def _finite_coords(mol: Chem.Mol) -> bool:
+    return bool(np.isfinite(mol.GetConformer().GetPositions()).all())
+
+
+def _compute_coords(mol: Chem.Mol) -> None:
+    rdCoordGen.AddCoords(mol)
+    if mol.GetNumAtoms() == 0 or _finite_coords(mol):
+        return
+    # CoordGen lays out nothing without a heavy atom ([H][H], [H]) and leaves NaN.
+    # RDKit's own layout handles these, unless the process-wide CoordGen preference
+    # routes it back to CoordGen; that preference is the user's and is left alone, so
+    # the last resort is a row of atoms at the standard bond length.
+    rdDepictor.Compute2DCoords(mol)
+    if _finite_coords(mol):
+        return
+    conf = mol.GetConformer()
+    offset = (mol.GetNumAtoms() - 1) / 2
+    for index in range(mol.GetNumAtoms()):
+        conf.SetAtomPosition(index, Point3D((index - offset) * RDKIT_BOND_LENGTH, 0.0, 0.0))
+
+
 def prepare_2d(mol: Chem.Mol, options: PrepareOptions) -> Chem.Mol:
     """Return a copy of *mol* ready for 2D depiction; *mol* is never modified.
 
@@ -79,7 +100,10 @@ def prepare_2d(mol: Chem.Mol, options: PrepareOptions) -> Chem.Mol:
     sanitized molecule (hydrogen suppression, depiction hydrogens, wedging) but still get
     coordinates and orientation, as in OpenEye. Coordinates come from
     ``rdCoordGen.AddCoords`` on the private copy, so the process-wide
-    ``rdDepictor`` CoordGen preference is neither read nor changed.
+    ``rdDepictor`` CoordGen preference is never changed. CoordGen gives NaN coordinates
+    to molecules without heavy atoms (``[H][H]``); those fall back to
+    ``rdDepictor.Compute2DCoords`` and, should that also give NaN, to a row along x, so
+    the prepared copy always has finite coordinates.
     :returns: The prepared copy.
     """
     work = Chem.Mol(mol)
@@ -97,7 +121,7 @@ def prepare_2d(mol: Chem.Mol, options: PrepareOptions) -> Chem.Mol:
     # without 2D coordinates (no conformer, or 3D only).
     clear = options.clear_coords is True or not _has_2d(work)
     if clear:
-        rdCoordGen.AddCoords(work)
+        _compute_coords(work)
     orientation = options.orientation
     if orientation is Orientation.SQUARE:
         warn_once("rdkit-orientation-square",

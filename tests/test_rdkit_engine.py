@@ -2,6 +2,7 @@
 
 import warnings
 
+import numpy as np
 import pytest
 
 Chem = pytest.importorskip("rdkit.Chem")
@@ -213,6 +214,26 @@ class TestPrepare2D:
         prepared = ENGINE.prepare_2d(source, PrepareOptions(clear_coords=True))
         assert len(seen) == 1 and seen[0] is not source
         assert not prepared.GetConformer().Is3D()
+
+    @pytest.mark.parametrize("smiles", ["[H][H]", "[H]", "[2H][H]"])
+    @pytest.mark.parametrize("prefer_coordgen", [False, True])
+    def test_hydrogen_only_molecules_get_finite_coordinates(self, smiles, prefer_coordgen):
+        """CoordGen gives NaN without heavy atoms; preparation still yields finite 2D coordinates.
+
+        RDKit's own layout also returns NaN while the process-wide CoordGen preference is
+        set, so both settings are covered.
+        """
+        original = rdDepictor.GetPreferCoordGen()
+        rdDepictor.SetPreferCoordGen(prefer_coordgen)
+        try:
+            prepared = ENGINE.prepare_2d(Chem.MolFromSmiles(smiles), PrepareOptions(clear_coords=True))
+        finally:
+            rdDepictor.SetPreferCoordGen(original)
+        positions = prepared.GetConformer().GetPositions()
+        assert np.isfinite(positions).all()
+        assert not prepared.GetConformer().Is3D()
+        if prepared.GetNumAtoms() == 2:
+            assert np.linalg.norm(positions[0] - positions[1]) > 0.5
 
     def test_unsanitizable_molecule_is_prepared(self):
         """A molecule that fails sanitization still gets 2D coordinates instead of raising."""

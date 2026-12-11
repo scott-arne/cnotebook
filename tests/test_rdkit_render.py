@@ -337,6 +337,61 @@ class TestLinearMolecules:
         assert ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5 == pytest.approx(disp.bond_px, rel=0.05)
 
 
+class TestHydrogenOnlyMolecules:
+    """Molecules without heavy atoms, where CoordGen alone gives NaN coordinates, still render."""
+
+    def test_h2_display_has_a_sensible_size(self):
+        """[H][H] spans a bond plus two labels (32x8), like ethane's 28-pixel bond axis, not 1x1 or 2x2.
+
+        Unlike ethane, the H labels give the cross axis a height, so it is not padded to
+        two bond lengths.
+        """
+        disp, _ = _display(_mol("[H][H]", title=""))
+        assert disp.width >= 25 and disp.height >= 6
+        assert max(disp.width, disp.height) <= 100
+
+    def test_h2_svg_has_a_finite_bond(self):
+        """The SVG carries no NaN and draws the H-H bond at a visible length."""
+        disp, ctx = _display(_mol("[H][H]", title=""), image_format="svg")
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        assert "nan" not in svg.lower()
+        match = re.search(r"<path class='bond-0[^']*' d='([^']*)'", svg)
+        assert match, "no bond path"
+        points = [(float(x), float(y)) for x, y in re.findall(r"(-?[\d.]+)[ ,](-?[\d.]+)", match.group(1))]
+        (x1, y1), (x2, y2) = points[0], points[-1]
+        assert ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5 > 5
+
+    def test_h2_png_has_ink(self):
+        """The PNG has opaque ink (the grey hydrogen colour) on the white background."""
+        disp, ctx = _display(_mol("[H][H]", title=""), image_format="png")
+        image = Image.open(io.BytesIO(ENGINE.render_display(disp, ctx).data)).convert("RGBA")
+        ink = [(x, y) for x in range(image.width) for y in range(image.height)
+               if image.getpixel((x, y))[3] > 128 and max(image.getpixel((x, y))[:3]) < 200]
+        assert len(ink) > 20
+        assert len({x for x, _y in ink}) > image.width / 2
+
+    def test_lone_hydrogen_draws_its_label(self):
+        """[H] renders with finite coordinates and a filled label glyph."""
+        disp, ctx = _display(_mol("[H]", title=""), image_format="svg")
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        assert "nan" not in svg.lower()
+        assert re.search(r"<path class='atom-0' d='[^']*\d", svg), "no label glyph"
+        assert disp.width >= 5 and disp.height >= 5
+
+    def test_measuring_nan_coordinates_raises(self):
+        """A molecule that bypassed preparation with NaN coordinates is an error, not a 1x1 drawing."""
+        from rdkit.Chem import rdCoordGen
+
+        from cnotebook.engines.rdkit.render import measure_structure
+        from cnotebook.engines.rdkit.style import draw_options_for
+
+        mol = _mol("[H][H]", title="")
+        rdCoordGen.AddCoords(mol)
+        values = draw_options_for(OPENEYE, CNotebookContext(), mol, bond_px=22.5)
+        with pytest.raises(ValueError, match="non-finite"):
+            measure_structure(mol, values, font_path())
+
+
 class TestRules:
     """apply_rule in this stage."""
 
