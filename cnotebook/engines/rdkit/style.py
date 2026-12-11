@@ -23,7 +23,7 @@ TITLE_BASELINE_FACTOR = 0.585
 
 _SANS_FAMILIES = frozenset({"sans", "arial", "helvetica"})
 
-HIGHLIGHT_OPTIONS = ("continuousHighlight", "fillHighlights", "highlightBondWidthMultiplier")
+HIGHLIGHT_OPTIONS = ("continuousHighlight", "fillHighlights", "highlightBondWidthMultiplier", "circleAtoms")
 """``MolDrawOptions`` attributes that display rules (``highlight.py``) may set in ``draw_options``.
 
 The width multiplier counts bond line widths, which are already oversampled, so none of

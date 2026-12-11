@@ -1,5 +1,7 @@
 """RDKit display rules: highlight styles, overlays, bond colours and callbacks."""
 
+import math
+import re
 import warnings
 
 import pytest
@@ -205,3 +207,200 @@ class TestRendering:
         ).render()
         svg = image.data.decode("utf-8").upper()
         assert "#FF0000" in svg and "#0000FF" in svg
+
+
+# 2-Methylphenol: atom 0 is the methyl carbon, atoms 1-6 the ring and atom 7 the oxygen.
+PHENOL = "Cc1ccccc1O"
+ORANGE = Color(255, 128, 0)
+PHENOL_METHYL = Match((0, 1), ((0, 1),))
+HYDROXY = Match((6, 7), ((6, 7),))
+PHENOL_RING = Match((1, 2, 3, 4, 5, 6), ((1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (1, 6)))
+
+_SVG_ELEMENT = re.compile(r"<(?:path|ellipse)\b[^>]*>", re.DOTALL)
+_TRANSPARENT = re.compile(r"#[0-9A-F]{6}00\b", re.IGNORECASE)
+
+
+def _svg(*rules, **options):
+    ctx = create_local_context(image_format="svg", **options)
+    return make_depiction(Chem.MolFromSmiles(PHENOL), ctx=ctx, rules=rules).render().data.decode()
+
+
+def _shapes(svg, color):
+    """Counts of the SVG elements drawn in *color*, by the kind of shape RDKit uses for each style."""
+    paint = color.hex().upper()
+    elements = [e for e in _SVG_ELEMENT.findall(svg) if paint in e.upper()]
+    paths = [e for e in elements if e.startswith("<path")]
+    return {
+        "discs": sum(e.startswith("<ellipse") for e in elements),
+        "halos": sum(f"FILL:{paint}" in e.upper() for e in paths),
+        "lasso_outlines": sum(bool(re.match(r"<path class='atom-\d+' d=", e)) and "fill:none" in e for e in paths),
+        "label_glyphs": sum(f"FILL='{paint}'" in e.upper() for e in paths),
+    }
+
+
+def _disc_radius(svg, color, atom):
+    found = re.search(rf"<ellipse cx='[\d.]+' cy='[\d.]+' rx='([\d.]+)' ry='[\d.]+' class='atom-{atom}'  "
+                      rf"style='fill:{color.hex().upper()}", svg)
+    assert found, f"no {color.hex()} disc on atom {atom}"
+    return float(found.group(1))
+
+
+def _halo_width(svg, color):
+    """Width of the first filled bond halo in *color*: the shorter of its first two sides."""
+    found = re.search(rf"<path class='bond-\d+ atom-\d+ atom-\d+' d='([^']*)' style='fill:{color.hex().upper()}", svg)
+    assert found, f"no {color.hex()} halo"
+    points = [tuple(map(float, xy)) for xy in re.findall(r"([\d.]+),([\d.]+)", found.group(1))]
+    return min(math.dist(points[0], points[1]), math.dist(points[1], points[2]))
+
+
+def _bond_length(svg):
+    """Drawn length of the unhighlighted ring bond between atoms 3 and 4 (its outer line)."""
+    lines = re.findall(r"<path class='bond-3 atom-3 atom-4' d='M ([\d.]+),([\d.]+) L ([\d.]+),([\d.]+)' "
+                       r"style='fill:none;fill-rule:evenodd;stroke:#000000", svg)
+    assert lines, "no ring bond 3-4"
+    return max(math.hypot(float(x1) - float(x0), float(y1) - float(y0)) for x0, y0, x1, y1 in lines)
+
+
+class TestDrawnGeometry:
+    """The SVG carries each style's own shapes, alone and when rules of different styles are mixed."""
+
+    @pytest.mark.parametrize(("style", "expected"), [
+        (HighlightStyle.COLOR, {"discs": 0, "halos": 0, "lasso_outlines": 0, "label_glyphs": 2}),
+        (HighlightStyle.DEFAULT, {"discs": 0, "halos": 0, "lasso_outlines": 0, "label_glyphs": 2}),
+        (HighlightStyle.STICK, {"discs": 2, "halos": 1, "lasso_outlines": 0, "label_glyphs": 0}),
+        (HighlightStyle.BALL_AND_STICK, {"discs": 2, "halos": 1, "lasso_outlines": 0, "label_glyphs": 0}),
+        (HighlightStyle.LASSO, {"discs": 0, "halos": 0, "lasso_outlines": 2, "label_glyphs": 0}),
+        (HighlightStyle.OVERLAY_BALL_AND_STICK, {"discs": 2, "halos": 1, "lasso_outlines": 0, "label_glyphs": 0}),
+    ])
+    def test_single_rule_shapes(self, style, expected):
+        """Color recolours the hydroxyl's bond and O-H label with no discs; the others draw their shapes."""
+        assert _shapes(_svg(Highlight((HYDROXY,), ORANGE, style)), ORANGE) == expected
+
+    def test_color_on_bare_carbons_recolours_only_the_matched_bonds(self):
+        """OpenEye leaves the neighbouring bonds of a matched carbon alone; so does RDKit here."""
+        svg = _svg(Highlight((PHENOL_METHYL,), ORANGE, HighlightStyle.COLOR))
+        recoloured = re.findall(r"<path class='(bond-\d+) atom-\d+ atom-\d+' d='[^']*' style='[^']*stroke:#FF8000", svg)
+        assert recoloured and set(recoloured) == {"bond-0"}
+        assert _shapes(svg, ORANGE)["discs"] == 0
+
+    def test_ball_and_stick_discs_are_larger_than_stick_joints(self):
+        """Ball-and-stick and stick differ by their disc radius."""
+        stick = _disc_radius(_svg(Highlight((HYDROXY,), ORANGE, HighlightStyle.STICK)), ORANGE, 6)
+        ball = _disc_radius(_svg(Highlight((HYDROXY,), ORANGE, HighlightStyle.BALL_AND_STICK)), ORANGE, 6)
+        assert ball > 1.5 * stick
+
+    @pytest.mark.parametrize(("first", "second"), [
+        (HighlightStyle.COLOR, HighlightStyle.STICK),
+        (HighlightStyle.STICK, HighlightStyle.COLOR),
+        (HighlightStyle.LASSO, HighlightStyle.STICK),
+        (HighlightStyle.STICK, HighlightStyle.LASSO),
+        (HighlightStyle.LASSO, HighlightStyle.OVERLAY_BALL_AND_STICK),
+        (HighlightStyle.OVERLAY_BALL_AND_STICK, HighlightStyle.LASSO),
+        (HighlightStyle.COLOR, HighlightStyle.LASSO),
+        (HighlightStyle.LASSO, HighlightStyle.COLOR),
+        (HighlightStyle.BALL_AND_STICK, HighlightStyle.OVERLAY_BALL_AND_STICK),
+        (HighlightStyle.OVERLAY_BALL_AND_STICK, HighlightStyle.COLOR),
+    ])
+    def test_mixed_rules_keep_their_own_shapes(self, first, second):
+        """Each rule draws the shapes it draws alone, whichever order the rules come in."""
+        rule_a = Highlight((HYDROXY,), ORANGE, first)
+        rule_b = Highlight((PHENOL_METHYL,), BLUE, second)
+        mixed = _svg(rule_a, rule_b)
+        assert _shapes(mixed, ORANGE) == _shapes(_svg(rule_a), ORANGE)
+        assert _shapes(mixed, BLUE) == _shapes(_svg(rule_b), BLUE)
+
+    def test_bond_colors_keep_their_width_next_to_a_stick_rule(self):
+        """Bond colours and a stick rule use different halo widths; each keeps its own."""
+        stick = Highlight((PHENOL_METHYL,), BLUE, HighlightStyle.STICK)
+        bonds = BondColors({(6, 7): GREEN}, width_scale=0.5)
+        # A large canvas, so that SVG coordinates rounded to 0.1 px barely change the measured widths
+        size = {"width": 400, "height": 300}
+        mixed = _svg(bonds, stick, **size)
+        assert _shapes(mixed, GREEN) == _shapes(_svg(bonds), GREEN)
+        assert _shapes(mixed, BLUE) == _shapes(_svg(stick), BLUE)
+        for color, solo in ((GREEN, bonds), (BLUE, stick)):
+            # Scales differ between drawings, so the halo widths are compared in bond lengths
+            alone = _svg(solo, **size)
+            assert _halo_width(mixed, color) / _bond_length(mixed) == pytest.approx(
+                _halo_width(alone, color) / _bond_length(alone), rel=0.01)
+        assert _halo_width(mixed, GREEN) < _halo_width(mixed, BLUE)
+
+    @pytest.mark.parametrize("rules", [
+        (Highlight((PHENOL_METHYL,), BLUE, HighlightStyle.STICK),
+         Highlight((HYDROXY,), ORANGE, HighlightStyle.LASSO),
+         Highlight((PHENOL_RING,), GREEN, HighlightStyle.COLOR)),
+        # The stick pass, drawn below the color pass, highlights the labelled oxygen.
+        (Highlight((HYDROXY,), BLUE, HighlightStyle.STICK),
+         Highlight((PHENOL_RING,), GREEN, HighlightStyle.COLOR)),
+    ], ids=["stick-lasso-color", "hidden-stick-on-oxygen"])
+    def test_mixed_rules_draw_the_structure_once(self, rules):
+        """Extra drawing passes leave no hidden copy of the bonds or labels in the SVG."""
+        plain = _svg()
+        mixed = _svg(*rules)
+        assert not _TRANSPARENT.search(mixed)
+        for bond in range(8):
+            pattern = rf"<path class='bond-{bond} atom-\d+ atom-\d+' d='[^']*' style='fill:none;fill-rule:evenodd;stroke:#(?!FF8000)"
+            assert len(re.findall(pattern, mixed)) == len(re.findall(pattern, plain)), bond
+        glyphs = r"<path class='atom-7' d='[^']*' fill='"
+        assert len(re.findall(glyphs, mixed)) == len(re.findall(glyphs, plain)) == 2
+
+    @pytest.mark.parametrize("stick_first", [True, False])
+    def test_mixed_geometry_lines_up_with_the_structure(self, stick_first):
+        """A pass drawn below the structure uses the structure's placement."""
+        stick = Highlight((PHENOL_METHYL,), BLUE, HighlightStyle.STICK)
+        lasso = Highlight((HYDROXY,), ORANGE, HighlightStyle.LASSO)
+        svg = _svg(*((stick, lasso) if stick_first else (lasso, stick)))
+        disc = re.search(r"<ellipse cx='([\d.]+)' cy='([\d.]+)' rx='[\d.]+' ry='[\d.]+' class='atom-0'  "
+                         r"style='fill:#0000FF", svg)
+        bond = re.search(r"<path class='bond-0 atom-0 atom-1' d='M ([\d.]+),([\d.]+) L ([\d.]+),([\d.]+)' "
+                         r"style='fill:none;fill-rule:evenodd;stroke:#000000", svg)
+        assert disc and bond
+        centre = (float(disc.group(1)), float(disc.group(2)))
+        ends = [(float(bond.group(1)), float(bond.group(2))), (float(bond.group(3)), float(bond.group(4)))]
+        assert min(abs(centre[0] - x) + abs(centre[1] - y) for x, y in ends) < 0.2
+
+    @pytest.mark.parametrize("rules", [
+        (Highlight((PHENOL_RING,), ORANGE, HighlightStyle.LASSO), Highlight((PHENOL_METHYL,), BLUE, HighlightStyle.STICK)),
+        (Highlight((PHENOL_METHYL,), BLUE, HighlightStyle.OVERLAY_BALL_AND_STICK),
+         Highlight((PHENOL_RING,), ORANGE, HighlightStyle.LASSO)),
+    ], ids=["lasso-stick", "overlay-lasso"])
+    def test_mixed_highlights_fit_the_canvas(self, rules):
+        """On the default, tightly fitted canvas the highlights of every pass stay inside the image."""
+        svg = _svg(*rules)
+        width, height = map(float, re.search(r"viewBox='0 0 ([\d.]+) ([\d.]+)'", svg).groups())
+        points = []
+        for element in _SVG_ELEMENT.findall(svg):
+            if "#0000FF" not in element and "#FF8000" not in element:
+                continue
+            ellipse = re.search(r"cx='([\d.-]+)' cy='([\d.-]+)' rx='([\d.]+)' ry='([\d.]+)'", element)
+            if ellipse:
+                cx, cy, rx, ry = map(float, ellipse.groups())
+                points += [(cx - rx, cy - ry), (cx + rx, cy + ry)]
+            else:
+                points += [tuple(map(float, xy)) for xy in re.findall(r"(-?[\d.]+),(-?[\d.]+)", element)]
+        assert points
+        assert all(-0.5 <= x <= width + 0.5 and -0.5 <= y <= height + 0.5 for x, y in points)
+
+    def test_fields_changed_after_the_rules_are_drawn_as_changed(self):
+        """A callback that clears the highlight fields of a mixed display clears the drawing too."""
+        def clear(display):
+            display.highlight_atoms, display.highlight_bonds, display.atom_radii = {}, {}, {}
+            display.multi_highlights, display.lasso = [], False
+
+        svg = _svg(
+            Highlight((PHENOL_METHYL,), BLUE, HighlightStyle.STICK),
+            Highlight((HYDROXY,), ORANGE, HighlightStyle.LASSO),
+            NativeCallback(clear),
+        )
+        assert "#0000FF" not in svg.upper() and "#FF8000" not in svg.upper()
+
+    @pytest.mark.parametrize("image_format", ["png", "svg"])
+    def test_three_style_mixture_renders(self, image_format):
+        """A stick, a lasso and a color rule render together in both formats."""
+        ctx = create_local_context(image_format=image_format)
+        image = make_depiction(Chem.MolFromSmiles(PHENOL), ctx=ctx, rules=(
+            Highlight((PHENOL_METHYL,), BLUE, HighlightStyle.STICK),
+            Highlight((HYDROXY,), ORANGE, HighlightStyle.LASSO),
+            Highlight((PHENOL_RING,), GREEN, HighlightStyle.COLOR),
+        )).render()
+        assert image.data

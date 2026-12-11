@@ -1,14 +1,17 @@
 """Display rules applied to an :class:`RDKitDisplay`.
 
-The OpenEye engine draws each highlight as it is added. RDKit draws a molecule and all its
-highlights in one call, so rules here only record what to draw on the display, and
-:func:`draw_structure` turns the record into that one call at render time.
+The OpenEye engine draws each highlight as it is added. RDKit draws a molecule and its
+highlights in one call with one set of highlight options, so rules here only record what
+to draw on the display, and :func:`draw_structure` turns the record into drawing calls at
+render time: one call when the rules share their settings, otherwise one per group.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
-from typing import Any
+import re
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
+from typing import Any, NamedTuple
 
 from rdkit.Chem.Draw import rdMolDraw2D
 
@@ -24,7 +27,8 @@ from cnotebook.core.types import (
     NativeCallback,
     Palette,
 )
-from cnotebook.engines.rdkit.display import RDKitDisplay
+from cnotebook.engines.rdkit.display import HighlightLayer, RDKitDisplay
+from cnotebook.engines.rdkit.style import HIGHLIGHT_OPTIONS
 from cnotebook.styles import get_style
 
 #: Highlight geometry chosen to approximate OpenEye's look. The ``openeye`` preset's
@@ -73,6 +77,23 @@ def _bond_index(display: RDKitDisplay, pair: tuple[int, int]) -> int | None:
     return None if bond is None else bond.GetIdx()
 
 
+def _drawn_with_label(display: RDKitDisplay, idx: int) -> bool:
+    """Whether RDKit draws atom *idx* with a label.
+
+    Follows RDKit's rule as far as it matters here: every atom but carbon is labelled, and
+    so is a carbon that is isolated, charged, isotopic, radical, mapped or given a label.
+    An index outside the molecule counts as labelled, so it is passed on as before.
+    """
+    if not 0 <= idx < display.mol.GetNumAtoms():
+        return True
+    atom = display.mol.GetAtomWithIdx(idx)
+    if atom.GetAtomicNum() != 6 or atom.GetDegree() == 0:
+        return True
+    return bool(atom.GetFormalCharge() or atom.GetIsotope() or atom.GetNumRadicalElectrons()
+                or atom.GetAtomMapNum() or atom.HasProp("atomLabel") or atom.HasProp("_displayLabel")
+                or idx in display.draw_options.get("atomLabels", {}))
+
+
 def resolve_style(display: RDKitDisplay, style: HighlightStyle) -> HighlightStyle:
     """Map DEFAULT to the display's style preset and COGWHEEL to its RDKit fallback.
 
@@ -94,7 +115,25 @@ def resolve_style(display: RDKitDisplay, style: HighlightStyle) -> HighlightStyl
     return style
 
 
-def _add_multi(display: RDKitDisplay, coloured: Iterable[tuple[Match, Color]]) -> None:
+_RDKIT_HIGHLIGHT_DEFAULTS: dict[str, Any] = {
+    key: getattr(rdMolDraw2D.MolDrawOptions(), key) for key in HIGHLIGHT_OPTIONS
+}
+"""RDKit's own values of the single-colour highlight options, which multi-colour layers draw with."""
+
+
+def _fields_key(display: RDKitDisplay) -> str:
+    """Fingerprint of the combined highlight fields, which callbacks may change after the rules ran."""
+    return repr((display.highlight_atoms, display.highlight_bonds, display.atom_radii,
+                 display.bond_width_multipliers, display.multi_highlights, display.lasso,
+                 [display.draw_options.get(key) for key in HIGHLIGHT_OPTIONS]))
+
+
+def _add_layer(display: RDKitDisplay, layer: HighlightLayer) -> None:
+    display.highlight_layers.append(layer)
+    display.draw_options["highlightFieldsKey"] = _fields_key(display)
+
+
+def _add_multi(display: RDKitDisplay, coloured: Iterable[tuple[Match, Color]], style: str) -> None:
     atoms: dict[int, list[Color]] = {}
     bonds: dict[int, list[Color]] = {}
     for match, color in coloured:
@@ -105,54 +144,79 @@ def _add_multi(display: RDKitDisplay, coloured: Iterable[tuple[Match, Color]]) -
             if bond_idx is not None:
                 bonds.setdefault(bond_idx, []).append(color)
     display.multi_highlights.append((atoms, bonds))
+    if style == "lasso":
+        display.lasso = True
+    options = {**_RDKIT_HIGHLIGHT_DEFAULTS, "multiColourHighlightStyle": style}
+    _add_layer(display, HighlightLayer(
+        True, options, {i: list(c) for i, c in atoms.items()}, {i: list(c) for i, c in bonds.items()}))
 
 
 def _apply_highlight(display: RDKitDisplay, rule: Highlight) -> None:
     style = resolve_style(display, rule.style)
     if style is HighlightStyle.LASSO:
-        _add_multi(display, ((m, rule.color) for m in rule.matches))
-        display.lasso = True
+        _add_multi(display, ((m, rule.color) for m in rule.matches), "lasso")
         return
     if style is HighlightStyle.OVERLAY_BALL_AND_STICK:
         _apply_overlay(display, HighlightOverlay(rule.matches, Palette((rule.color,))))
         return
 
-    radius_key = "highlight_atom_radius" if style is HighlightStyle.BALL_AND_STICK else "stick_atom_radius"
+    if style is HighlightStyle.COLOR:
+        # OpenEye's color style recolours the matched bonds and atom labels and draws no
+        # shapes; RDKit does that with plain (non-continuous) highlighting and no atom circles.
+        options: dict[str, Any] = {
+            "continuousHighlight": False,
+            "fillHighlights": False,
+            "highlightBondWidthMultiplier": int(_setting(display, "color_bond_width_multiplier")),
+            "circleAtoms": False,
+        }
+        radius = None
+    else:
+        options = {
+            "continuousHighlight": True,
+            "fillHighlights": True,
+            "highlightBondWidthMultiplier": int(_setting(display, "highlight_bond_width_multiplier")),
+            "circleAtoms": True,
+        }
+        radius_key = "highlight_atom_radius" if style is HighlightStyle.BALL_AND_STICK else "stick_atom_radius"
+        radius = _setting(display, radius_key)
+
+    layer = HighlightLayer(False, options)
     for match in rule.matches:
         for idx in match.atoms:
+            if style is HighlightStyle.COLOR and not _drawn_with_label(display, idx):
+                # A highlighted atom also recolours the halves of its unmatched bonds; OpenEye
+                # recolours only matched bonds, and a bare carbon has no label to recolour.
+                continue
             display.highlight_atoms[idx] = rule.color
-            display.atom_radii[idx] = _setting(display, radius_key)
+            layer.atoms[idx] = [rule.color]
+            if radius is not None:
+                display.atom_radii[idx] = layer.radii[idx] = radius
         for pair in _bond_pairs(display, match):
             bond_idx = _bond_index(display, pair)
             if bond_idx is not None:
                 display.highlight_bonds[bond_idx] = rule.color
-
-    # RDKit has one set of highlight options per drawing, so the last rule's style decides them
-    options = display.draw_options
-    if style is HighlightStyle.COLOR:
-        options["continuousHighlight"] = False
-        options["fillHighlights"] = False
-        options["highlightBondWidthMultiplier"] = int(_setting(display, "color_bond_width_multiplier"))
-    else:
-        options["continuousHighlight"] = True
-        options["fillHighlights"] = True
-        options["highlightBondWidthMultiplier"] = int(_setting(display, "highlight_bond_width_multiplier"))
+                layer.bonds[bond_idx] = [rule.color]
+    # The combined fields carry the last rule's options; the layer keeps this rule's own.
+    display.draw_options.update(options)
+    _add_layer(display, layer)
 
 
 def _apply_overlay(display: RDKitDisplay, rule: HighlightOverlay) -> None:
     colors = rule.palette.cycle()
-    _add_multi(display, ((match, next(colors)) for match in rule.matches))
+    _add_multi(display, ((match, next(colors)) for match in rule.matches), "circle_and_line")
 
 
 def _apply_bond_colors(display: RDKitDisplay, rule: BondColors) -> None:
+    width = max(1, round(_setting(display, "overlap_bond_width_multiplier") * rule.width_scale))
+    layer = HighlightLayer(False, {**_RDKIT_HIGHLIGHT_DEFAULTS, "highlightBondWidthMultiplier": width})
     for pair, color in rule.colors.items():
         bond_idx = _bond_index(display, pair)
         if bond_idx is not None:
             display.highlight_bonds[bond_idx] = color
+            layer.bonds[bond_idx] = [color]
     display.draw_options["continuousHighlight"] = True
-    display.draw_options["highlightBondWidthMultiplier"] = max(
-        1, round(_setting(display, "overlap_bond_width_multiplier") * rule.width_scale)
-    )
+    display.draw_options["highlightBondWidthMultiplier"] = width
+    _add_layer(display, layer)
 
 
 def apply_rule(display: RDKitDisplay, rule: DisplayRule) -> None:
@@ -175,39 +239,240 @@ def apply_rule(display: RDKitDisplay, rule: DisplayRule) -> None:
         raise TypeError(f"Not a display rule: {type(rule).__name__}")
 
 
-def draw_structure(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay) -> None:
-    """Draw the display's molecule and every recorded highlight with one RDKit call.
+class _Pass(NamedTuple):
+    """One RDKit drawing call: its kind, the options it sets and what it highlights."""
+
+    multi: bool
+    options: Mapping[str, Any]
+    atoms: dict[int, list[Color]]
+    bonds: dict[int, list[Color]]
+    radii: dict[int, float]
+
+
+def _layer_passes(display: RDKitDisplay) -> list[_Pass]:
+    """One pass per group of layers with equal settings, in rule order; the color pass goes last.
+
+    Empty when the combined fields changed after the last rule (a callback edited them), so
+    that the fields, not the layers, decide what is drawn.
+    """
+    if not display.highlight_layers or display.draw_options.get("highlightFieldsKey") != _fields_key(display):
+        return []
+    groups: dict[tuple[bool, tuple[tuple[str, Any], ...]], _Pass] = {}
+    for layer in display.highlight_layers:
+        key = (layer.multi, tuple(sorted(layer.options.items())))
+        group = groups.setdefault(key, _Pass(layer.multi, layer.options, {}, {}, {}))
+        for target, source in ((group.atoms, layer.atoms), (group.bonds, layer.bonds)):
+            for idx, colors in source.items():
+                if layer.multi:
+                    target.setdefault(idx, []).extend(colors)
+                else:
+                    target[idx] = list(colors)
+        group.radii.update(layer.radii)
+    # Color changes how the structure itself is drawn, so its pass draws the visible structure.
+    return sorted(groups.values(), key=lambda p: not p.multi and p.options["continuousHighlight"] is False)
+
+
+def _field_passes(display: RDKitDisplay) -> list[_Pass]:
+    """Passes from the combined fields: the multi-colour highlights below the single-colour ones."""
+    passes = []
+    if display.multi_highlights:
+        atoms: dict[int, list[Color]] = {}
+        bonds: dict[int, list[Color]] = {}
+        for multi_atoms, multi_bonds in display.multi_highlights:
+            for idx, colors in multi_atoms.items():
+                atoms.setdefault(idx, []).extend(colors)
+            for idx, colors in multi_bonds.items():
+                bonds.setdefault(idx, []).extend(colors)
+        style = "lasso" if display.lasso else "circle_and_line"
+        passes.append(_Pass(True, {"multiColourHighlightStyle": style}, atoms, bonds, dict(display.atom_radii)))
+    if display.highlight_atoms or display.highlight_bonds or not passes:
+        # The drawer already has draw_options' highlight options, so this pass sets none.
+        passes.append(_Pass(
+            False, {}, {i: [c] for i, c in display.highlight_atoms.items()},
+            {i: [c] for i, c in display.highlight_bonds.items()}, dict(display.atom_radii)))
+    return passes
+
+
+def _passes(display: RDKitDisplay) -> list[_Pass]:
+    layered = _layer_passes(display)
+    return layered if len(layered) > 1 else _field_passes(display)
+
+
+def draws_hidden_passes(display: RDKitDisplay) -> bool:
+    """Whether :func:`draw_structure` draws *display* in more than one RDKit call."""
+    return len(_passes(display)) > 1
+
+
+_CLEAR = (0.0, 0.0, 0.0, 0.0)
+_STRUCTURE_COLOURS = ("Symbol", "Annotation", "AtomNote", "BondNote", "Query", "VariableAttachment", "Legend")
+"""``MolDrawOptions`` colours (``get<Name>Colour``/``set<Name>Colour``) used for structure, not highlights.
+
+Symbol is also the colour of highlighted heteroatom labels in continuous highlighting.
+"""
+
+
+@contextmanager
+def _hidden_structure(opts: Any) -> Iterator[None]:
+    """Draw the structure fully transparent, so that only the highlight shapes show."""
+    palette = opts.getAtomPalette()
+    colours = {name: getattr(opts, f"get{name}Colour")() for name in _STRUCTURE_COLOURS}
+    opts.setAtomPalette({z: _CLEAR for z in range(-1, 119)})
+    for name in _STRUCTURE_COLOURS:
+        getattr(opts, f"set{name}Colour")(_CLEAR)
+    try:
+        yield
+    finally:
+        opts.setAtomPalette(palette)
+        for name, colour in colours.items():
+            getattr(opts, f"set{name}Colour")(colour)
+
+
+def _draw_pass(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, drawing: _Pass) -> None:
+    opts = drawer.drawOptions()
+    for key, value in drawing.options.items():
+        if key == "multiColourHighlightStyle":
+            multi_style = rdMolDraw2D.MultiColourHighlightStyle
+            opts.multiColourHighlightStyle = multi_style.Lasso if value == "lasso" else multi_style.CircleAndLine
+        else:
+            setattr(opts, key, value)
+    if drawing.multi:
+        # RDKit's binding accepts only integer line-width multipliers here (probed on 2026.09)
+        widths = {idx: round(v) for idx, v in display.bond_width_multipliers.items()}
+        drawer.DrawMoleculeWithHighlights(
+            display.mol, "",
+            {i: [c.to_floats() for c in colors] for i, colors in drawing.atoms.items()},
+            {i: [c.to_floats() for c in colors] for i, colors in drawing.bonds.items()},
+            dict(drawing.radii), widths)
+        return
+    drawer.DrawMolecule(
+        display.mol,
+        highlightAtoms=list(drawing.atoms),
+        highlightAtomColors={i: colors[-1].to_floats() for i, colors in drawing.atoms.items()},
+        highlightAtomRadii=dict(drawing.radii),
+        highlightBonds=list(drawing.bonds),
+        highlightBondColors={i: colors[-1].to_floats() for i, colors in drawing.bonds.items()},
+    )
+
+
+_LASSO_STEP = 0.15
+"""Coordinate units by which each further lasso colour on an atom widens its ring (probed on RDKit 2026.09)."""
+
+
+def _is_color(drawing: _Pass, display: RDKitDisplay) -> bool:
+    if drawing.multi:
+        return False
+    return drawing.options.get("continuousHighlight", display.draw_options.get("continuousHighlight")) is False
+
+
+def _fit_highlights(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, passes: list[_Pass],
+                    scratch: Callable[[], rdMolDraw2D.MolDraw2D]) -> None:
+    """Scale and place the structure so that every pass's highlights fit the panel.
+
+    The passes leave highlights out of RDKit's fit, so that all of them place the structure
+    alike. A trial drawing of all highlight shapes together, as circles and lines in one
+    call, gives the scale and place one drawing would use; the passes then draw at that
+    bond length, moved by whole pixels to that place.
+    """
+    opts = drawer.drawOptions()
+    default_radius = opts.highlightRadius
+    radii: dict[int, float] = {}
+    widths: dict[int, int] = {}
+    for drawing in passes:
+        if _is_color(drawing, display):
+            continue  # color draws within the structure's own outline
+        lasso = drawing.multi and drawing.options.get("multiColourHighlightStyle") == "lasso"
+        for idx, colors in drawing.atoms.items():
+            reach = default_radius + _LASSO_STEP * (len(colors) - 1) if lasso else \
+                drawing.radii.get(idx, default_radius)
+            radii[idx] = max(radii.get(idx, 0.0), reach)
+        width = int(drawing.options.get("highlightBondWidthMultiplier", opts.highlightBondWidthMultiplier))
+        for idx in drawing.bonds:
+            widths[idx] = max(widths.get(idx, 1), width)
+    mol = display.mol
+    conf = mol.GetConformer() if mol.GetNumConformers() else None
+    if conf is None or not (radii or widths) or mol.GetNumAtoms() < 2:
+        return
+    positions = [conf.GetAtomPosition(i) for i in range(mol.GetNumAtoms())]
+    far = max(range(1, len(positions)), key=lambda i: (positions[i] - positions[0]).Length())
+    span = (positions[far] - positions[0]).Length()
+    if span < 1e-6:
+        return
+
+    trial = scratch()
+    trial.drawOptions().multiColourHighlightStyle = rdMolDraw2D.MultiColourHighlightStyle.CircleAndLine
+    black = (0.0, 0.0, 0.0, 1.0)
+    trial.DrawMoleculeWithHighlights(
+        mol, "", {i: [black] for i in radii}, {i: [black] for i in widths}, radii, widths)
+    fitted = [trial.GetDrawCoords(i) for i in range(mol.GetNumAtoms())]
+    bond_length = (fitted[far] - fitted[0]).Length() / span
+
+    plain = scratch()
+    plain.drawOptions().fixedBondLength = min(plain.drawOptions().fixedBondLength, bond_length)
+    plain.DrawMolecule(mol)
+    placed = [plain.GetDrawCoords(i) for i in range(mol.GetNumAtoms())]
+    shift_x = round(sum(f.x - q.x for f, q in zip(fitted, placed)) / len(fitted))
+    shift_y = round(sum(f.y - q.y for f, q in zip(fitted, placed)) / len(fitted))
+
+    opts.fixedBondLength = plain.drawOptions().fixedBondLength
+    offset = drawer.Offset()
+    drawer.SetOffset(round(offset.x) + shift_x, round(offset.y) + shift_y)
+
+
+def draw_structure(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay,
+                   scratch: Callable[[], rdMolDraw2D.MolDraw2D] | None = None) -> None:
+    """Draw the display's molecule and every recorded highlight.
+
+    RDKit has one set of highlight options per call, so rules whose settings differ are
+    drawn by separate calls into the same drawer: color, stick and ball-and-stick (which
+    share one call), bond colours of each width, overlay, and lasso. Every call but the last
+    draws the structure fully transparent, so only its highlight shapes show; the last call
+    draws the visible structure on top. The color group draws last, because it recolours
+    the structure itself. Every style keeps its own look in a mixture.
+
+    The calls leave highlights out of RDKit's fit, so that all of them place the structure
+    alike. With *scratch*, the structure is then scaled and placed so that the highlights of
+    all calls fit, close to (within a pixel of) where one call would put it.
+
+    A callback that changes the combined highlight fields (``highlight_atoms`` and the
+    others) after the rules ran is drawn from those fields instead: the multi-colour
+    highlights (all lasso when any rule was a lasso) below the single-colour ones, which
+    take the options of the last single-colour rule.
 
     :param drawer: A drawer whose options and offset are already set.
     :param display: The display to draw.
+    :param scratch: Makes a fresh drawer like *drawer* (same size, panel and options, no
+        offset) for trial drawings.
     """
-    mol = display.mol
-    if display.multi_highlights:
-        atom_map: dict[int, list[tuple[float, float, float, float]]] = {}
-        bond_map: dict[int, list[tuple[float, float, float, float]]] = {}
-        for atoms, bonds in display.multi_highlights:
-            for idx, colors in atoms.items():
-                atom_map.setdefault(idx, []).extend(c.to_floats() for c in colors)
-            for idx, colors in bonds.items():
-                bond_map.setdefault(idx, []).extend(c.to_floats() for c in colors)
-        # Single-colour highlights join the multi-colour call so both survive one drawing
-        for idx, color in display.highlight_atoms.items():
-            atom_map.setdefault(idx, []).append(color.to_floats())
-        for idx, color in display.highlight_bonds.items():
-            bond_map.setdefault(idx, []).append(color.to_floats())
-        multi_style = rdMolDraw2D.MultiColourHighlightStyle
-        drawer.drawOptions().multiColourHighlightStyle = multi_style.Lasso if display.lasso \
-            else multi_style.CircleAndLine
-        # RDKit's binding accepts only integer line-width multipliers here (probed on 2026.09)
-        widths = {idx: round(v) for idx, v in display.bond_width_multipliers.items()}
-        drawer.DrawMoleculeWithHighlights(mol, "", atom_map, bond_map, dict(display.atom_radii), widths)
-        return
+    passes = _passes(display)
+    if len(passes) > 1:
+        opts = drawer.drawOptions()
+        opts.drawingExtentsInclude = rdMolDraw2D.DrawElement(int(rdMolDraw2D.ALL) & ~int(rdMolDraw2D.HIGHLIGHTS))
+        if scratch is not None:
+            _fit_highlights(drawer, display, passes, scratch)
+        with _hidden_structure(opts):
+            for drawing in passes[:-1]:
+                _draw_pass(drawer, display, drawing)
+    _draw_pass(drawer, display, passes[-1])
 
-    drawer.DrawMolecule(
-        mol,
-        highlightAtoms=list(display.highlight_atoms),
-        highlightAtomColors={i: c.to_floats() for i, c in display.highlight_atoms.items()},
-        highlightAtomRadii=dict(display.atom_radii),
-        highlightBonds=list(display.highlight_bonds),
-        highlightBondColors={i: c.to_floats() for i, c in display.highlight_bonds.items()},
-    )
+
+_SVG_ELEMENT = re.compile(r"<(?:path|ellipse|polygon|polyline|line|circle|rect)\b[^>]*/>\n?|<text\b[^>]*>[^<]*</text>\n?")
+_SVG_PAINT = re.compile(r"#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?\b")
+
+
+def remove_hidden_elements(svg: str) -> str:
+    """Remove the SVG elements whose every colour is fully transparent.
+
+    These are the copies of the structure that :func:`draw_structure` draws below the
+    visible one; they show nothing, and leaving them in would put every bond and label in
+    the SVG more than once.
+
+    :param svg: SVG text written by RDKit.
+    :returns: The SVG without those elements.
+    """
+    def keep(element: re.Match[str]) -> str:
+        paints = _SVG_PAINT.findall(element.group(0))
+        if paints and all(len(paint) == 9 and paint.endswith("00") for paint in paints):
+            return ""
+        return element.group(0)
+
+    return _SVG_ELEMENT.sub(keep, svg)

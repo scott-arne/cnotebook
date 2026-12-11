@@ -114,12 +114,35 @@ def add_png_density(data: bytes) -> bytes:
 
 
 @dataclass
+class HighlightLayer:
+    """The highlights one display rule added, with the RDKit settings that rule draws them with.
+
+    RDKit has one set of highlight options per drawing call, so rules whose settings
+    differ are drawn by separate calls (see :func:`cnotebook.engines.rdkit.highlight.draw_structure`).
+
+    :param multi: Whether the layer goes through ``DrawMoleculeWithHighlights``.
+    :param options: ``MolDrawOptions`` values for the layer; a multi-colour layer holds
+        ``multiColourHighlightStyle`` as ``"lasso"`` or ``"circle_and_line"``.
+    :param atoms: Atom index to colours (one colour for a single-colour layer).
+    :param bonds: RDKit bond index to colours.
+    :param radii: Atom index to highlight radius.
+    """
+
+    multi: bool
+    options: dict[str, Any]
+    atoms: dict[int, list[Color]] = field(default_factory=dict)
+    bonds: dict[int, list[Color]] = field(default_factory=dict)
+    radii: dict[int, float] = field(default_factory=dict)
+
+
+@dataclass
 class RDKitDisplay:
     """A prepared molecule plus everything needed to draw it.
 
     Context callbacks registered for ``"rdkit"`` (or for every engine) receive the
     per-render copy and may change any field. ``mol``, ``width`` and ``height`` satisfy
-    the rdpandas/rdpolars ``MolDisplay`` protocol.
+    the rdpandas/rdpolars ``MolDisplay`` protocol. ``highlight_layers`` keeps each display
+    rule's highlights apart; the other highlight fields hold all of them together.
     """
 
     mol: Chem.Mol
@@ -137,6 +160,7 @@ class RDKitDisplay:
     style_name: str = "openeye"
     font_file: str = ""
     bond_px: float = 0.0
+    highlight_layers: list[HighlightLayer] = field(default_factory=list)
 
     def copy(self) -> RDKitDisplay:
         """Deep copy, including the molecule, so a callback cannot reach the original."""
@@ -156,6 +180,7 @@ class RDKitDisplay:
             style_name=self.style_name,
             font_file=self.font_file,
             bond_px=self.bond_px,
+            highlight_layers=_copy.deepcopy(self.highlight_layers),
         )
 
     def title_band(self) -> float:
@@ -170,15 +195,21 @@ class RDKitDisplay:
         :param image_format: ``"png"`` or ``"svg"``.
         :param scale: Oversampling factor; the canvas is ``width * scale`` by ``height * scale``.
         :returns: Encoded image bytes; a PNG carries OpenEye's density metadata
-            (:func:`add_png_density`).
+            (:func:`add_png_density`). An SVG drawn in several highlight passes leaves out
+            the invisible copies of the structure that the lower passes draw.
         :raises ValueError: If *image_format* is not supported.
         """
         if image_format not in ("png", "svg"):
             raise ValueError(f"RDKitDisplay cannot render {image_format!r}; use 'png' or 'svg'")
+        from cnotebook.engines.rdkit.highlight import draws_hidden_passes, remove_hidden_elements
+
         data = self._drawer(image_format, scale).GetDrawingText()
         if image_format == "png":
             return add_png_density(data)
-        return data if isinstance(data, bytes) else data.encode("utf-8")
+        text = data.decode("utf-8") if isinstance(data, bytes) else data
+        if draws_hidden_passes(self):
+            text = remove_hidden_elements(text)
+        return text.encode("utf-8")
 
     def _drawer(self, image_format: str, scale: float = 1.0) -> Any:
         """The finished RDKit drawer; ``GetDrawCoords`` on it gives the drawn atom centres."""
@@ -204,16 +235,20 @@ class RDKitDisplay:
         drawer_cls = rdMolDraw2D.MolDraw2DCairo if image_format == "png" else rdMolDraw2D.MolDraw2DSVG
         from cnotebook.engines.rdkit.highlight import draw_structure  # display.py is imported by highlight.py
 
-        def draw(offset: tuple[int, int]) -> Any:
+        def new_drawer() -> Any:
             drawer = drawer_cls(width_px, height_px, panel_w, panel_h)
             apply_draw_options(drawer.drawOptions(), values, scale=scale, font_file=self.font_file)
+            return drawer
+
+        def draw(offset: tuple[int, int]) -> Any:
+            drawer = new_drawer()
             if values["background"] is not None:
                 # RDKit clears only the panel, so the title band is filled here.
                 drawer.SetFillPolys(True)
                 drawer.SetColour(values["background"])
                 drawer.DrawRect(Point2D(0, 0), Point2D(width_px, height_px), rawCoords=True)
             drawer.SetOffset(*offset)
-            draw_structure(drawer, self)
+            draw_structure(drawer, self, new_drawer)
             if band:
                 self._draw_title(drawer, scale, band)
             drawer.FinishDrawing()
