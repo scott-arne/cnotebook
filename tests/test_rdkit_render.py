@@ -497,12 +497,18 @@ _PROBE_SETTINGS = {
     "auto-no-min-width-150": {"auto_scale": True, "width": 150, "min_width": None, "min_height": None},
     "auto-no-min-height-150": {"auto_scale": True, "height": 150, "min_width": None, "min_height": None},
 }
+# Task 57 fix round 3 measured the extent OpenEye's one-side AutoScale fits, in bond lengths:
+# CC 1.98 wide, CO 2.20, CCO 2.26 wide and 1.20 high, propene 1.73 wide and 1.00 high, methane
+# 0.98 by 1.09, He 1.21 by 1.02, water 1.71 by 1.09. Unlabelled molecules fit their span
+# exactly, but the room added for labels is 2.0 font sizes for ethane and methane, 2.5 for
+# helium and 3.5 for water, which neither OpenEye's label boxes nor its glyphs reproduce.
 _AUTOSCALE_FIT = ("with one side set, OpenEye's AutoScale fits more room around labels and terminal "
                   "double bonds than it draws (CCO 1.20 bond lengths high against 1.09 drawn, propene "
                   "1.73 wide against 1.50 drawn); RDKit fills the set side with OpenEye-sized label "
                   "boxes and sizes the free side from the ink it draws")
-_LONE_LABEL_FIT = ("with one side set, OpenEye fits a molecule that is only labels by its own label boxes, "
-                   "not the glyphs; OpenEye's layout puts both atoms of [H][H] on one point")
+_LONE_LABEL_FIT = ("with one side set, OpenEye fits a molecule that is only labels by an extent its label "
+                   "boxes do not give (methane 0.98 by 1.09 bond lengths, He 1.21 by 1.02); OpenEye's "
+                   "layout puts both atoms of [H][H] on one point")
 # Cases outside the C4 canvas tolerance, as {(smiles, setting): (OpenEye size, RDKit size, cause)}.
 # The test asserts these sizes, so a change in either engine shows up.
 _PROBE_DOCUMENTED = {
