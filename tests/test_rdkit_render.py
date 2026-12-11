@@ -133,12 +133,60 @@ class TestDisplay:
         assert disp.draw_options["bondLineWidth"] == OPENEYE.bond_width
         assert dup.mol is not disp.mol
 
+    def test_copy_deep_copies_nested_highlight_lists(self):
+        """Mutating nested colour lists on the copy leaves the source untouched."""
+        disp, _ = _display()
+        red = Color(255, 0, 0)
+        disp.multi_highlights.append(({0: [red]}, {0: [red]}))
+        dup = disp.copy()
+        dup.multi_highlights[0][0][0].append(Color(0, 0, 255))
+        dup.multi_highlights[0][1][0].append(Color(0, 0, 255))
+        dup.multi_highlights.append(({}, {}))
+        assert disp.multi_highlights == [({0: [red]}, {0: [red]})]
+
     def test_never_modifies_the_source(self):
         """Displaying a molecule leaves it unchanged."""
         mol = _mol()
         before = Chem.MolToMolBlock(mol)
         _display(mol)
         assert Chem.MolToMolBlock(mol) == before
+
+
+class TestBounds:
+    """Margins and title bands outside OpenEye's ranges are bounded, not fatal."""
+
+    @pytest.mark.parametrize("margin", [0, 1, 50, 60])
+    def test_margin_boundaries_render(self, margin):
+        """Any margin renders both formats; out-of-range values warn once."""
+        style = OPENEYE.derive(f"m{margin}", margin=margin)
+        disp, _ = _display(style=style)
+        assert disp.width > 0 and disp.height > 0
+        assert disp.render("png")[:4] == b"\x89PNG"
+        assert b"<svg" in disp.render("svg")
+
+    @pytest.mark.parametrize("height", [100, 150])
+    def test_title_height_boundaries_render(self, height):
+        """A title band of 100 percent or more is clamped and still renders."""
+        style = OPENEYE.derive(f"t{height}", title_height=height)
+        disp, _ = _display(style=style)
+        assert disp.title_band() < disp.height
+        assert disp.render("png")[:4] == b"\x89PNG"
+        assert b"<svg" in disp.render("svg")
+
+    @pytest.mark.parametrize("margin", [0, 1])
+    def test_small_margins_match_the_minimum(self, margin):
+        """Margins below 2.5 give the layout of 2.5."""
+        small, _ = _display(style=OPENEYE.derive("small", margin=margin))
+        minimum, _ = _display(style=OPENEYE.derive("minimum", margin=2.5))
+        assert (small.width, small.height) == (minimum.width, minimum.height)
+        assert small.draw_options["marginX"] == minimum.draw_options["marginX"]
+
+    def test_out_of_range_warns(self):
+        """A margin outside 2.5 to 50 warns through warn_once."""
+        with pytest.warns(Warning, match="margin"):
+            _display(style=OPENEYE.derive("warn-margin", margin=77))
+        with pytest.warns(Warning, match="title_height"):
+            _display(style=OPENEYE.derive("warn-title", title_height=88))
 
 
 class TestRender:

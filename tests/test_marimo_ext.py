@@ -766,6 +766,19 @@ class TestColumnStyleCell:
         assert width == max(int(small_disp.GetWidth()), int(large_disp.GetWidth()))
         assert width >= int(large_disp.GetWidth())
 
+    def test_display_column_width_accepts_rdkit_display(self):
+        """_column_width sizes a DISPLAY column from an RDKitDisplay."""
+        pytest.importorskip("rdkit")
+        from rdkit import Chem
+
+        from cnotebook.context import CNotebookContext
+        from cnotebook.core.render import make_depiction
+        from cnotebook.core.table import ColumnKind
+
+        ctx = CNotebookContext(image_format="png")
+        display = make_depiction(Chem.MolFromSmiles("c1ccccc1CCO"), ctx=ctx).display
+        assert me._column_width([display, None], ColumnKind.DISPLAY, ctx) == int(display.width) > 0
+
     def test_compute_molecule_column_width_honors_heavy_atom_limit(self):
         """Molecules exceeding max_heavy_atoms use ctx.min_width, not their structure width."""
         from cnotebook.context import CNotebookContext

@@ -222,3 +222,18 @@ class TestCallbackEngines:
         assert not invalid.IsValid()
         html = formatters.display_cell_html(invalid, CNotebookContext())
         assert "<img" not in html and "<svg" not in html
+
+
+def test_rdkit_display_cells_render():
+    """An RDKitDisplay is a valid display cell for both HTML and image formatters."""
+    pytest.importorskip("rdkit")
+    from rdkit import Chem
+
+    ctx = CNotebookContext(image_format="svg")
+    display = make_depiction(Chem.MolFromSmiles("CCO"), ctx=ctx).display
+    touched = []
+    ctx.add_callback(lambda disp: touched.append(disp))
+    assert "<svg" in display_cell_html(display, ctx)
+    assert len(touched) == 1 and touched[0] is not display
+    image = display_cell_image(display, ctx)
+    assert image is not None and image.data

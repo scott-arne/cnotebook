@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from rdkit import Chem
 from rdkit.Chem.Draw import rdMolDraw2D
 
+from cnotebook.core.errors import warn_once
 from cnotebook.engines.rdkit.display import RDKitDisplay
 from cnotebook.engines.rdkit.fonts import font_path
 from cnotebook.engines.rdkit.molecules import title as mol_title
@@ -21,6 +22,15 @@ if TYPE_CHECKING:
 
 _PATH_POINT = re.compile(r"(-?\d+(?:\.\d+)?)[ ,](-?\d+(?:\.\d+)?)")
 _MEASURE_CANVAS = 4000
+# OpenEye's SetMargins accepts 2.5 to 50 percent, so RDKit uses the same range. At 50 no
+# drawing area is left (OpenEye itself crashes or builds absurd canvases from about 45), so
+# the effective fraction is capped just below one half to keep the structure area positive.
+_MIN_MARGIN = 2.5
+_MAX_MARGIN = 50.0
+_MAX_MARGIN_FRACTION = 0.49
+# OpenEye's SetTitleHeight accepts at most 25 percent and ignores larger values; clamping to
+# that ceiling keeps the structure area positive.
+_MAX_TITLE_HEIGHT = 25.0
 """Side of the scratch canvas; fixed bond lengths are not drawn to scale on an auto-sized canvas."""
 
 
@@ -66,9 +76,9 @@ def layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: float
     and min/max sizes apply as in 4.x ``create_molecule_display``.
 
     :param margin: Margin per side in percent of the canvas dimension; ``style.margin`` when
-        ``None``. Values <= 0 are ignored, as OpenEye's ``SetMargins`` ignores them.
+        ``None``. Clamped to OpenEye's 2.5 to 50 percent range.
     """
-    title_fraction = style.title_height / 100 if has_title else 0.0
+    title_fraction = title_height_percent(style) / 100 if has_title else 0.0
     usable = 1 - 2 * margin_fraction(style, margin)
     font = font_path()
     extra = float(style.engine_overrides.get("rdkit", {}).get("canvas_extra_px", 0.0))
@@ -106,9 +116,32 @@ def layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: float
 
 
 def margin_fraction(style: Style, margin: float | None) -> float:
-    """The per-side margin as a fraction; a value <= 0 falls back to the style's, as in OpenEye."""
-    percent = margin if margin is not None and margin > 0 else style.margin
-    return max(0.0, percent) / 100
+    """The per-side margin as a fraction, bounded as OpenEye bounds it.
+
+    The percentage is clamped to 2.5 to 50 (warning once when it was outside) and the
+    fraction is capped below one half so the structure keeps a positive area.
+    """
+    percent = style.margin if margin is None else margin
+    bounded = min(max(percent, _MIN_MARGIN), _MAX_MARGIN)
+    if bounded != percent:
+        warn_once(
+            f"rdkit-style-margin-{style.name}-{percent}",
+            f"Style {style.name!r}: margin {percent} is outside the {_MIN_MARGIN} to "
+            f"{_MAX_MARGIN} percent range supported; using {bounded}",
+        )
+    return min(bounded / 100, _MAX_MARGIN_FRACTION)
+
+
+def title_height_percent(style: Style) -> float:
+    """The title band height in percent, clamped to OpenEye's ceiling (warning once)."""
+    if style.title_height > _MAX_TITLE_HEIGHT:
+        warn_once(
+            f"rdkit-style-title_height-{style.name}-{style.title_height}",
+            f"Style {style.name!r}: title_height {style.title_height} is above the "
+            f"{_MAX_TITLE_HEIGHT} percent OpenEye supports; using {_MAX_TITLE_HEIGHT}",
+        )
+        return _MAX_TITLE_HEIGHT
+    return style.title_height
 
 
 def make_display(depiction: Any, ctx: CNotebookContext, style: Style | None, *,
@@ -143,7 +176,7 @@ def make_display(depiction: Any, ctx: CNotebookContext, style: Style | None, *,
         has_title=bool(title), margin=margin,
     )
     values = draw_options_for(style, ctx, mol, bond_px=used)
-    values["titleBand"] = h * style.title_height / 100 if title else 0.0
+    values["titleBand"] = h * title_height_percent(style) / 100 if title else 0.0
     fraction = margin_fraction(style, margin)
     values["marginX"] = w * fraction
     values["marginY"] = (h - values["titleBand"]) * fraction

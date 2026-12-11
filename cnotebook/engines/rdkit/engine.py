@@ -54,7 +54,10 @@ class RDKitEngine:
     def copy(self, mol: Chem.Mol) -> Chem.Mol:
         return Chem.Mol(mol)
 
-    def is_valid(self, mol: Chem.Mol) -> bool:
+    def is_valid(self, mol: Chem.Mol | RDKitDisplay) -> bool:
+        # Core code asks displays too, as OpenEye's OE2DMolDisplay answers IsValid().
+        if isinstance(mol, RDKitDisplay):
+            return molecules.is_valid(mol.mol)
         return molecules.is_valid(mol)
 
     def num_atoms(self, mol: Chem.Mol) -> int:
