@@ -128,6 +128,23 @@ def _fields_key(display: RDKitDisplay) -> str:
                  [display.draw_options.get(key) for key in HIGHLIGHT_OPTIONS]))
 
 
+def _check_fields(display: RDKitDisplay) -> None:
+    """Give up on the layers for good when a callback changed the combined fields since the last rule.
+
+    The layers cannot hold a callback's change, and a later rule's fingerprint would
+    otherwise make them look current again. Before the first rule the fields are expected
+    to be empty.
+    """
+    values = display.draw_options
+    if "highlightFieldsKey" in values:
+        unchanged = values["highlightFieldsKey"] == _fields_key(display)
+    else:
+        unchanged = not (display.highlight_atoms or display.highlight_bonds or display.atom_radii
+                         or display.bond_width_multipliers or display.multi_highlights or display.lasso)
+    if not unchanged:
+        values["highlightLayersStale"] = True
+
+
 def _add_layer(display: RDKitDisplay, layer: HighlightLayer) -> None:
     display.highlight_layers.append(layer)
     display.draw_options["highlightFieldsKey"] = _fields_key(display)
@@ -226,6 +243,8 @@ def apply_rule(display: RDKitDisplay, rule: DisplayRule) -> None:
     :param rule: Any display rule from :mod:`cnotebook.core.types`.
     :raises TypeError: For an object that is not a display rule.
     """
+    if isinstance(rule, (Highlight, HighlightOverlay, BondColors)):
+        _check_fields(display)
     if isinstance(rule, Highlight):
         _apply_highlight(display, rule)
     elif isinstance(rule, HighlightOverlay):
@@ -252,10 +271,12 @@ class _Pass(NamedTuple):
 def _layer_passes(display: RDKitDisplay) -> list[_Pass]:
     """One pass per group of layers with equal settings, in rule order; the color pass goes last.
 
-    Empty when the combined fields changed after the last rule (a callback edited them), so
-    that the fields, not the layers, decide what is drawn.
+    Empty when a callback changed the combined fields before, between or after the rules,
+    so that the fields, not the layers, decide what is drawn.
     """
-    if not display.highlight_layers or display.draw_options.get("highlightFieldsKey") != _fields_key(display):
+    values = display.draw_options
+    if (not display.highlight_layers or values.get("highlightLayersStale")
+            or values.get("highlightFieldsKey") != _fields_key(display)):
         return []
     groups: dict[tuple[bool, tuple[tuple[str, Any], ...]], _Pass] = {}
     for layer in display.highlight_layers:
@@ -433,10 +454,11 @@ def draw_structure(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay,
     alike. With *scratch*, the structure is then scaled and placed so that the highlights of
     all calls fit, close to (within a pixel of) where one call would put it.
 
-    A callback that changes the combined highlight fields (``highlight_atoms`` and the
-    others) after the rules ran is drawn from those fields instead: the multi-colour
-    highlights (all lasso when any rule was a lasso) below the single-colour ones, which
-    take the options of the last single-colour rule.
+    When a callback changes the combined highlight fields (``highlight_atoms`` and the
+    others) before, between or after the rules, the display is drawn from those fields
+    instead, so that the callback's change stays and later rules add to it: the
+    multi-colour highlights (all lasso when any rule was a lasso) below the single-colour
+    ones, which take the options of the last single-colour rule.
 
     :param drawer: A drawer whose options and offset are already set.
     :param display: The display to draw.

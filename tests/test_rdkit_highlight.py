@@ -394,6 +394,44 @@ class TestDrawnGeometry:
         )
         assert "#0000FF" not in svg.upper() and "#FF8000" not in svg.upper()
 
+    @pytest.mark.parametrize("stick_first", [True, False])
+    def test_highlights_cleared_between_rules_stay_cleared(self, stick_first):
+        """A later rule of another style does not bring back what a callback before it cleared."""
+        def clear(display):
+            display.highlight_atoms, display.highlight_bonds, display.atom_radii = {}, {}, {}
+            display.multi_highlights, display.lasso = [], False
+
+        stick = Highlight((PHENOL_METHYL,), BLUE, HighlightStyle.STICK)
+        lasso = Highlight((HYDROXY,), ORANGE, HighlightStyle.LASSO)
+        first, second = (stick, lasso) if stick_first else (lasso, stick)
+        svg = _svg(first, NativeCallback(clear), second)
+        assert first.color.hex().upper() not in svg.upper()
+        assert _shapes(svg, second.color) == _shapes(_svg(second), second.color)
+
+    @pytest.mark.parametrize("position", [0, 1])
+    @pytest.mark.parametrize("stick_first", [True, False])
+    def test_highlights_added_before_later_rules_are_drawn(self, stick_first, position):
+        """A highlight a callback adds before or between two differently styled rules is drawn with both."""
+        def add(display):
+            display.highlight_atoms[3] = GREEN
+
+        stick = Highlight((PHENOL_METHYL,), BLUE, HighlightStyle.STICK)
+        lasso = Highlight((HYDROXY,), ORANGE, HighlightStyle.LASSO)
+        rules = [stick, lasso] if stick_first else [lasso, stick]
+        rules.insert(position, NativeCallback(add))
+        svg = _svg(*rules)
+        assert re.search(r"<ellipse [^>]*class='atom-3'  style='fill:#008000", svg)
+        assert _shapes(svg, BLUE) == _shapes(_svg(stick), BLUE)
+        assert _shapes(svg, ORANGE) == _shapes(_svg(lasso), ORANGE)
+
+    def test_callback_that_changes_nothing_keeps_each_rule_style(self):
+        """A callback between rules that leaves the highlights alone does not merge the rules' styles."""
+        color = Highlight((HYDROXY,), ORANGE, HighlightStyle.COLOR)
+        stick = Highlight((PHENOL_METHYL,), BLUE, HighlightStyle.STICK)
+        svg = _svg(color, NativeCallback(lambda display: None), stick)
+        assert _shapes(svg, ORANGE) == _shapes(_svg(color), ORANGE)
+        assert _shapes(svg, BLUE) == _shapes(_svg(stick), BLUE)
+
     @pytest.mark.parametrize("image_format", ["png", "svg"])
     def test_three_style_mixture_renders(self, image_format):
         """A stick, a lasso and a color rule render together in both formats."""
