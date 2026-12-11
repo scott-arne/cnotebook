@@ -18,6 +18,7 @@ from cnotebook.core.types import (
 )
 from cnotebook.engines.base import AlignmentReference, Capability, FingerprintOverlap, MCSOptions, PrepareOptions
 from cnotebook.engines.rdkit import depict, molecules, render
+from cnotebook.engines.rdkit import fingerprints as _fingerprints
 from cnotebook.engines.rdkit import highlight as _highlight
 from cnotebook.engines.rdkit import match as _match
 from cnotebook.engines.rdkit.canvas import RDKitCanvas
@@ -162,18 +163,18 @@ class RDKitEngine:
     def align_to_fingerprint(self, mol: Any, ref: Any, spec: FingerprintSpec, threshold: float) -> bool:
         _match.align_to_fingerprint(mol, ref, spec, threshold)
 
-    # fingerprints (Stage 5)
+    # fingerprints
     def fingerprint(self, mol: Any, spec: FingerprintSpec) -> Any:
-        _not_yet("fingerprint")
+        return _fingerprints.make_fingerprint(mol, spec)
 
     def tanimoto(self, fp_a: Any, fp_b: Any) -> float:
-        _not_yet("tanimoto")
+        return _fingerprints.tanimoto(fp_a, fp_b)
 
     def fingerprint_overlap(self, ref: Any, mol: Any, spec: FingerprintSpec) -> dict[tuple[int, int], int] | None:
-        _not_yet("fingerprint_overlap")
+        return _fingerprints.fingerprint_overlap(ref, mol, spec)
 
     def fingerprint_overlap_detail(self, ref: Any, mol: Any, spec: FingerprintSpec) -> FingerprintOverlap | None:
-        _not_yet("fingerprint_overlap_detail")
+        return _fingerprints.fingerprint_overlap_detail(ref, mol, spec)
 
     # 3D and I/O (Stage 5)
     def ensure_3d(self, mol: Any, *, generate: bool) -> tuple[Any, bool]:

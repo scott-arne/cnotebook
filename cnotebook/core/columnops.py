@@ -39,7 +39,7 @@ from cnotebook.core.types import (
     overlap_gradient,
 )
 from cnotebook.engines import Engine, default_engine, engine_for, find_molecule_engine
-from cnotebook.engines.base import PrepareOptions
+from cnotebook.engines.base import Capability, PrepareOptions
 
 # Cell values may hold several SMARTS patterns separated by pipes, newlines or tabs. Commas are
 # not delimiters: they are valid SMARTS, as in the atom list [C,N].
@@ -585,7 +585,12 @@ def fingerprint_similarity(
         ref_prepared = prepare_depiction_copy(ref_mol, clear_coords=False)
         target_prepared = prepare_depiction_copy(target_mol, clear_coords=False)
         if target_rule is not None:
-            engine.align_to_fingerprint(target_prepared, ref_prepared, spec, 0.0)
+            # The alignment is implicit here, so an engine without a fingerprint aligner falls
+            # back to MCS, as create_aligner does for a molecule reference
+            if Capability.FINGERPRINT_ALIGNER in engine.capabilities:
+                engine.align_to_fingerprint(target_prepared, ref_prepared, spec, 0.0)
+            else:
+                engine.align_to_mcs(target_prepared, ref_prepared)
 
         # Depictions are built without context callbacks; the formatters apply those per render
         result.reference.append(Depiction(

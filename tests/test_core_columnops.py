@@ -507,6 +507,34 @@ def test_fingerprint_similarity_matches_an_independent_tanimoto():
     assert result.tanimotos[0] == pytest.approx(expected)
 
 
+def test_fingerprint_similarity_aligns_by_mcs_without_a_fingerprint_aligner(monkeypatch):
+    """An engine with no fingerprint aligner lays the target out on its MCS with the reference."""
+    Chem = pytest.importorskip("rdkit.Chem")
+    engine = get_engine("rdkit")
+    calls = []
+    original = engine.align_to_mcs
+
+    def spy(mol, ref, *args, **kwargs):
+        calls.append((mol, ref))
+        return original(mol, ref, *args, **kwargs)
+
+    monkeypatch.setattr(engine, "align_to_mcs", spy)
+    result = columnops.fingerprint_similarity(
+        [Chem.MolFromSmiles("Oc1ccccc1")], Chem.MolFromSmiles("Cc1ccccc1"), fptype="path", ctx=CNotebookContext(),
+    )
+    target, reference = result.target[0].mol, result.reference[0].mol
+    assert calls == [(target, reference)]
+
+    def ring_positions(mol):
+        conformer = mol.GetConformer()
+        return {
+            (round(conformer.GetAtomPosition(i).x, 3), round(conformer.GetAtomPosition(i).y, 3))
+            for i in range(1, 7)
+        }
+
+    assert ring_positions(target) == ring_positions(reference)
+
+
 def test_fingerprint_similarity_glyph_colours_bonds_by_overlap():
     ctx = CNotebookContext(image_format="svg")
     result = columnops.fingerprint_similarity([_mol("c1ccccc1OC")], _mol("c1ccccc1O"), ctx=ctx)
