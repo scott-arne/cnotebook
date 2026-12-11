@@ -13,6 +13,7 @@ from typing import Any
 from cnotebook.core.errors import MoleculeReadError
 from cnotebook.core.vocabulary import BINARY_MOLECULE_FORMATS, MOLECULE_FORMATS
 from cnotebook.engines import default_engine, get_engine
+from cnotebook.engines.base import Engine
 
 
 class MoleculeParseError(ValueError):
@@ -55,24 +56,31 @@ def _decode(data: str, format: str, encoding: str) -> bytes | str:
     raise MoleculeParseError(f"Unknown encoding '{encoding}'.", format)
 
 
+def _resolve_engine(engine: str | None) -> Engine:
+    """The named engine, or the default engine when *engine* is ``None``."""
+    return get_engine(engine) if engine is not None else default_engine()
+
+
 def _check_format(format: str) -> None:
     if format not in MOLECULE_FORMATS or format == "oedu":
         raise MoleculeParseError(f"Unsupported molecule format '{format}'.", format)
 
 
-def load_molecules(data: str, format: str, encoding: str = "utf8") -> list[Any]:
-    """Parse every record in *data* into molecules of the default engine.
+def load_molecules(data: str, format: str, encoding: str = "utf8", *, engine: str | None = None) -> list[Any]:
+    """Parse every record in *data* into molecules of the chosen engine.
 
     :param data: Structure text (or base64 for binary formats).
     :param format: One of :data:`cnotebook.core.vocabulary.MOLECULE_FORMATS` (not ``oedu``).
     :param encoding: ``"utf8"`` or ``"base64"``.
+    :param engine: ``"openeye"`` or ``"rdkit"``; ``None`` uses the default engine.
     :returns: A list of parsed molecules (possibly length 1).
     :raises MoleculeParseError: On unknown format, decode failure, or unreadable input.
+    :raises EngineCapabilityError: When the engine cannot read *format* (for example ``oeb`` on RDKit).
     """
     _check_format(format)
     decoded = _decode(data, format, encoding)
     try:
-        mols = list(default_engine().read(decoded, format))
+        mols = list(_resolve_engine(engine).read(decoded, format))
     except MoleculeReadError as exc:
         raise MoleculeParseError(str(exc), format) from exc
     if not mols:
@@ -80,15 +88,17 @@ def load_molecules(data: str, format: str, encoding: str = "utf8") -> list[Any]:
     return mols
 
 
-def load_molecule(data: str, format: str, encoding: str = "utf8") -> Any:
+def load_molecule(data: str, format: str, encoding: str = "utf8", *, engine: str | None = None) -> Any:
     """Parse the FIRST record from *data*; later records are not parsed.
 
+    :param engine: ``"openeye"`` or ``"rdkit"``; ``None`` uses the default engine.
     :raises MoleculeParseError: As in :func:`load_molecules`.
+    :raises EngineCapabilityError: When the engine cannot read *format* (for example ``oeb`` on RDKit).
     """
     _check_format(format)
     decoded = _decode(data, format, encoding)
     try:
-        first = next(iter(default_engine().read(decoded, format)), None)
+        first = next(iter(_resolve_engine(engine).read(decoded, format)), None)
     except MoleculeReadError as exc:
         raise MoleculeParseError(str(exc), format) from exc
     if first is None:

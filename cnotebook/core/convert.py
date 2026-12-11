@@ -24,8 +24,10 @@ __all__ = ["MapData", "MoleculeData", "convert_conformers", "convert_design_unit
 
 _SUPPORTED_MAP_FORMATS = _BINARY_MAP_FORMATS | _TEXT_MAP_FORMATS
 
-# The generator named in the "lacks 3D coordinates" warning
-_CONFORMER_GENERATOR = {"openeye": "OEOmega", "rdkit": "ETKDG"}
+#: Conformer generator named in the warning when cnotebook generates 3D coordinates
+CONFORMER_GENERATORS: dict[str, str] = {"openeye": "OEOmega", "rdkit": "ETKDGv3"}
+#: What to call for several conformers, named in the convert_conformers error
+CONFORMER_HINTS: dict[str, str] = {"openeye": "OEOmega", "rdkit": "AllChem.EmbedMultipleConfs"}
 
 
 def convert_molecule(mol: Any, name: str | None = None, disabled: bool = False, *, generate_3d: bool = True) -> MoleculeData:
@@ -48,7 +50,7 @@ def convert_molecule(mol: Any, name: str | None = None, disabled: bool = False, 
 
     work, generated = engine.ensure_3d(mol, generate=generate_3d)
     if generated:
-        generator = _CONFORMER_GENERATOR.get(engine.name, engine.name)
+        generator = CONFORMER_GENERATORS.get(engine.name, engine.name)
         warn(f"Molecule '{engine.title(mol) or 'untitled'}' lacks 3D coordinates; generating with {generator}.")
 
     if engine.has_residue_info(work):
@@ -84,7 +86,8 @@ def convert_conformers(mol: Any, name: str | None = None, disabled: bool = False
     if len(confs) < 2:
         raise ValueError(
             f"A frames entry needs more than one conformer; this molecule has {len(confs)}. "
-            "Generate conformers first, or add the molecule with add_molecule() instead."
+            f"Generate conformers with {CONFORMER_HINTS.get(engine.name, 'a conformer generator')}, "
+            "or add the molecule with add_molecule() instead."
         )
     return MoleculeData(
         name=name or engine.title(mol) or "conformers",

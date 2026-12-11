@@ -93,12 +93,9 @@ class TestMolecules:
         assert dup is not mol
         assert not mol.HasProp("_Name")
 
-    def test_stage5_methods_raise_capability_error(self):
-        """Until Stage 5, I/O reports a capability error, not AttributeError."""
-        from cnotebook.core.types import EngineCapabilityError
-
-        with pytest.raises(EngineCapabilityError):
-            ENGINE.to_sdf(Chem.MolFromSmiles("CCO"))
+    def test_to_sdf_writes_one_record(self):
+        """Stage 5 I/O is implemented: to_sdf writes one terminated SDF record."""
+        assert ENGINE.to_sdf(Chem.MolFromSmiles("CCO")).count("$$$$") == 1
 
     def test_openeye_only_members_raise(self):
         """Design units and scalar grids are OpenEye-only for good, with a capability error."""

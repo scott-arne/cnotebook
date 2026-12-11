@@ -19,8 +19,10 @@ from cnotebook.core.types import (
 from cnotebook.engines.base import AlignmentReference, Capability, FingerprintOverlap, MCSOptions, PrepareOptions
 from cnotebook.engines.rdkit import depict, molecules, render
 from cnotebook.engines.rdkit import fingerprints as _fingerprints
+from cnotebook.engines.rdkit import formats as _formats
 from cnotebook.engines.rdkit import highlight as _highlight
 from cnotebook.engines.rdkit import match as _match
+from cnotebook.engines.rdkit import threed as _threed
 from cnotebook.engines.rdkit.canvas import RDKitCanvas
 from cnotebook.engines.rdkit.display import RDKitDisplay
 
@@ -176,24 +178,24 @@ class RDKitEngine:
     def fingerprint_overlap_detail(self, ref: Any, mol: Any, spec: FingerprintSpec) -> FingerprintOverlap | None:
         return _fingerprints.fingerprint_overlap_detail(ref, mol, spec)
 
-    # 3D and I/O (Stage 5)
+    # 3D and I/O
     def ensure_3d(self, mol: Any, *, generate: bool) -> tuple[Any, bool]:
-        _not_yet("ensure_3d")
+        return _threed.ensure_3d(mol, generate=generate)
 
     def conformers(self, mol: Any) -> list[Any]:
-        _not_yet("conformers")
+        return _threed.conformers(mol)
 
     def to_sdf(self, mol: Any) -> str:
-        _not_yet("to_sdf")
+        return _formats.to_sdf(mol)
 
     def to_pdb(self, mol: Any) -> str:
-        _not_yet("to_pdb")
+        return _formats.to_pdb(mol)
 
     def has_residue_info(self, mol: Any) -> bool:
-        _not_yet("has_residue_info")
+        return _formats.has_residue_info(mol)
 
     def read(self, data: str | bytes, fmt: str) -> Iterator[Any]:
-        _not_yet("read")
+        return _formats.read(data, fmt)
 
     # OpenEye-only (spec section 13): permanent capability errors
     def read_design_unit(self, data: bytes) -> NoReturn:
