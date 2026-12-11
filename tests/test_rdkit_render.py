@@ -496,29 +496,23 @@ _PROBE_SETTINGS = {
     "auto-no-min-width-150": {"auto_scale": True, "width": 150, "min_width": None, "min_height": None},
     "auto-no-min-height-150": {"auto_scale": True, "height": 150, "min_width": None, "min_height": None},
 }
-_ETHANE_LABEL_BOX = ("OpenEye's box around a 'C' label is about 2 px per side wider at font 18 than "
-                     "the glyph RDKit draws, and ethane's width is all bond and labels")
 _AUTOSCALE_FIT = ("with one side set, OpenEye's AutoScale fits more room around labels and terminal "
                   "double bonds than it draws (CCO 1.20 bond lengths high against 1.09 drawn, propene "
-                  "1.73 wide against 1.50 drawn); RDKit fits the extent it draws")
+                  "1.73 wide against 1.50 drawn); RDKit fills the set side with OpenEye-sized label "
+                  "boxes and sizes the free side from the ink it draws")
 _LONE_LABEL_FIT = ("with one side set, OpenEye fits a molecule that is only labels by its own label boxes, "
                    "not the glyphs; OpenEye's layout puts both atoms of [H][H] on one point")
 # Cases outside the C4 canvas tolerance, as {(smiles, setting): (OpenEye size, RDKit size, cause)}.
 # The test asserts these sizes, so a change in either engine shows up.
 _PROBE_DOCUMENTED = {
-    ("CC", "fixed-1.0"): ((59, 50), (55, 50), _ETHANE_LABEL_BOX),
-    ("CC", "fixed-1.0-untitled"): ((59, 50), (55, 50), _ETHANE_LABEL_BOX),
-    ("CC", "auto-no-min"): ((59, 50), (55, 50), _ETHANE_LABEL_BOX),
-    ("CC", "auto-no-min-untitled"): ((59, 50), (55, 50), _ETHANE_LABEL_BOX),
     ("[H][H]", "auto-no-min-width-150"): ((150, 80), (150, 56), _LONE_LABEL_FIT),
     ("[H][H]", "auto-no-min-height-150"): ((50, 150), (82, 150), _LONE_LABEL_FIT),
     ("[He]", "auto-no-min-width-150"): ((150, 64), (150, 57), _LONE_LABEL_FIT),
     ("[He]", "auto-no-min-height-150"): ((94, 150), (76, 150), _LONE_LABEL_FIT),
-    ("CCO", "auto-height-150"): ((231, 150), (258, 150), _AUTOSCALE_FIT),
-    ("CCO", "auto-no-min-width-150"): ((150, 81), (150, 88), _AUTOSCALE_FIT),
-    ("CCO", "auto-no-min-height-150"): ((231, 150), (258, 150), _AUTOSCALE_FIT),
+    ("CCO", "auto-height-150"): ((231, 150), (244, 150), _AUTOSCALE_FIT),
+    ("CCO", "auto-no-min-width-150"): ((150, 81), (150, 86), _AUTOSCALE_FIT),
+    ("CCO", "auto-no-min-height-150"): ((231, 150), (244, 150), _AUTOSCALE_FIT),
     ("C=CC", "auto-no-min-width-150"): ((150, 85), (150, 108), _AUTOSCALE_FIT),
-    (_ASPIRIN, "auto-no-min-height-150"): ((104, 150), (112, 150), _AUTOSCALE_FIT),
 }
 
 
@@ -617,6 +611,114 @@ class TestMinimumCanvas:
         assert (disp.width, disp.height) == (150, 50)
         bare, _ = _display(_mol("CCCC", title=""), width=150)
         assert bare.height < 50
+
+
+class TestOpenEyeLabelBoxes:
+    """RDKit sizes its canvas from OpenEye-sized label boxes and still draws its own glyphs (Task 57)."""
+
+    @staticmethod
+    def _extent(smiles, scale=1.0):
+        from cnotebook.engines.rdkit.fonts import font_path
+        from cnotebook.engines.rdkit.render import _measure
+        from cnotebook.engines.rdkit.style import draw_options_for
+        from cnotebook.styles import OPENEYE
+
+        ctx = CNotebookContext(title=False, structure_scale=scale)
+        mol = make_depiction(_mol(smiles, title=""), ctx=ctx).mol
+        values = draw_options_for(OPENEYE, ctx, mol, bond_px=37.5 * scale)
+        return _measure(mol, values, font_path()), values
+
+    def test_box_reaches_past_the_glyphs(self):
+        """Ethane's two "C" boxes each reach 0.1 font sizes (1.8 px) past the outer side of the glyph."""
+        extent, values = self._extent("CC")
+        assert values["fixedFontSize"] == 18
+        assert extent.width - extent.drawn[0] == pytest.approx(2 * 0.1 * 18, abs=1.0)
+
+    def test_box_height_is_openeye_s(self):
+        """A lone label's box is 5/6 of the font divided by 0.9 tall (OpenEye: 0.926 font sizes)."""
+        extent, values = self._extent("[He]", scale=3.0)
+        assert extent.height == pytest.approx(5 / 6 / 0.9 * values["fixedFontSize"], abs=1.0)
+        assert extent.drawn[1] < extent.height - 5
+
+    def test_ethane_canvas_is_openeye_s_and_the_drawing_is_rdkit_s(self):
+        """Ethane at the default bond length gets OpenEye's 59x50; RDKit's bond and font are unchanged."""
+        disp, ctx = _display(_mol("CC", title=""), image_format="svg", structure_scale=1.0)
+        assert (disp.width, disp.height) == (59, 50)
+        assert disp.draw_options["fixedBondLength"] == pytest.approx(37.5)
+        assert disp.draw_options["fixedFontSize"] == 18
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        xs = [float(x) for d in re.findall(r"<path class='(?:atom|bond)-[^']*' d='([^']*)'", svg)
+              for x, _y in re.findall(r"(-?[\d.]+)[ ,](-?[\d.]+)", d)]
+        assert (min(xs) + max(xs)) / 2 == pytest.approx(disp.width / 2, abs=1.0)
+        assert max(xs) - min(xs) == pytest.approx(self._extent("CC")[0].drawn[0], abs=1.5)
+
+
+_RULE_MOLECULES = (
+    "COC", "CSC", "CNC", "C=CCC", "CC=CC", "CC#CC", "CCOCC", "CCC[N+](C)(C)C", "c1ccncc1", "C[n+]1ccccc1",
+    "CC#N", "C=O", "C#N", "OC=O", "C=C=C", "N#N", "C=N", "CCN", "CC(=C)C", "CCCO", "CCCCl", "CCC", "CCCC",
+    "Cc1ccccc1", "O", "F", "Cl", "Br", "S", "I", "N", "[Na+]", "[He]",
+)
+_RULE_SETTINGS = {
+    "0.6": {"structure_scale": 0.6}, "0.6-untitled": {"structure_scale": 0.6, "title": False},
+    "1.0": {"structure_scale": 1.0}, "1.0-untitled": {"structure_scale": 1.0, "title": False},
+}
+_H_BELOW = ("OpenEye draws dimethylamine's H below the N, which makes the canvas 63 high; RDKit draws "
+            "it beside the N, so the label reaches past the atoms sideways and the 50 px floor applies")
+_NH2_INK = ("RDKit's NH2 glyphs already reach 0.035 font sizes past OpenEye's box on the hydrogen side, "
+            "and the label box adds 0.1 more (53 against 55 before the boxes)")
+_DOUBLE_BOND_INK = ("OpenEye leaves its double-bond lines out of the canvas; RDKit's canvas holds the "
+                    "outer line of isobutene's terminal double bond")
+# {(smiles, setting): (OpenEye size, RDKit size, cause)} for cases outside the 5% canvas tolerance.
+_RULE_DOCUMENTED = {
+    ("CNC", "1.0"): ((63, 70), (66, 52), _H_BELOW),
+    ("CNC", "1.0-untitled"): ((63, 63), (66, 50), _H_BELOW),
+    ("CCN", "0.6"): ((53, 50), (56, 50), _NH2_INK),
+    ("CCN", "0.6-untitled"): ((53, 50), (56, 50), _NH2_INK),
+    ("CC(=C)C", "1.0"): ((63, 82), (69, 86), _DOUBLE_BOND_INK),
+    ("CC(=C)C", "1.0-untitled"): ((63, 73), (69, 77), _DOUBLE_BOND_INK),
+}
+
+
+class TestMinimumCanvasRule:
+    """OpenEye's square and per-side minimum canvas, decided from its label boxes (Task 57 fix round 2)."""
+
+    @pytest.mark.parametrize("setting", list(_RULE_SETTINGS))
+    @pytest.mark.parametrize("smiles", _RULE_MOLECULES)
+    def test_canvas_matches_openeye(self, smiles, setting):
+        """Small molecules get OpenEye's canvas within 5%: square, 50 px floor or the square's side.
+
+        Butane, dimethyl ether, butyne and N-methylpyridinium (narrow side) keep the square's
+        56 px on a short side; ethanol, acetonitrile and pyridine (narrow side) get 50; lone
+        halides and water switch to 50x50 at the default bond length.
+        """
+        from tests.parity import shared_pair
+
+        oe_engine = _openeye_engine()
+        oemol, rdmol = shared_pair(smiles)
+        ctx = CNotebookContext(**_RULE_SETTINGS[setting])
+        oe_size = oe_engine.display_size(make_depiction(oemol, ctx=ctx).display)
+        rd_size = ENGINE.display_size(make_depiction(rdmol, ctx=ctx).display)
+        documented = _RULE_DOCUMENTED.get((smiles, setting))
+        if documented is not None:
+            assert oe_size == pytest.approx(documented[0], abs=1)
+            assert rd_size == pytest.approx(documented[1], abs=1)
+            return
+        assert rd_size[0] == pytest.approx(oe_size[0], rel=0.05)
+        assert rd_size[1] == pytest.approx(oe_size[1], rel=0.05)
+
+    @pytest.mark.parametrize("scale", [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5])
+    @pytest.mark.parametrize("smiles", ["CC", "CO", "CF", "CC#N", "CCO", "O", "F", "C#N"])
+    def test_square_switch_follows_openeye(self, smiles, scale):
+        """Across bond lengths of 19 to 56 px the square/50 px switch lands where OpenEye's does."""
+        from tests.parity import shared_pair
+
+        oe_engine = _openeye_engine()
+        oemol, rdmol = shared_pair(smiles)
+        ctx = CNotebookContext(title=False, structure_scale=scale)
+        oe_w, oe_h = oe_engine.display_size(make_depiction(oemol, ctx=ctx).display)
+        rd_w, rd_h = ENGINE.display_size(make_depiction(rdmol, ctx=ctx).display)
+        assert rd_w == pytest.approx(oe_w, rel=0.05)
+        assert rd_h == pytest.approx(oe_h, rel=0.05)
 
 
 def _oe_atom_centroid(display):
