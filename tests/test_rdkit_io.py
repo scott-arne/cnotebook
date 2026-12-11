@@ -98,7 +98,7 @@ class TestLoadMolecules:
         with pytest.raises(EngineCapabilityError):
             engines.get_engine("rdkit").read(b"", fmt)
 
-    def test_default_engine_preference(self, monkeypatch):
+    def test_default_engine_preference(self):
         """engine=None uses the default engine."""
         engines.set_engine_preference("rdkit")
         try:
