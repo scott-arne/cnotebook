@@ -4,44 +4,20 @@ from __future__ import annotations
 
 import math
 import statistics
-import threading
-from collections.abc import Iterator
-from contextlib import contextmanager
 
 import numpy as np
 from rdkit import Chem
-from rdkit.Chem import rdDepictor
+from rdkit.Chem import rdCoordGen
 from rdkit.Geometry import Point3D
 
 from cnotebook.core.errors import warn_once
 from cnotebook.core.types import Orientation
 from cnotebook.engines.base import PrepareOptions
-from cnotebook.engines.rdkit.molecules import is_query
+from cnotebook.engines.rdkit.molecules import is_query, is_valid
 
 # RDKit's own 2D layout uses bonds of this length; it is also the fallback when a
 # molecule has no bonds to measure.
 RDKIT_BOND_LENGTH = 1.5
-
-
-# Serialises the whole get/set/compute/restore region: two threads interleaving it could
-# each save the other's temporary True and leave CoordGen switched on for the session.
-_COORDGEN_LOCK = threading.RLock()
-
-
-@contextmanager
-def coordgen() -> Iterator[None]:
-    """Prefer CoordGen for the enclosed block and restore the caller's setting afterwards.
-
-    ``SetPreferCoordGen`` is process-wide, so leaving it changed would alter every
-    later depiction in the user's session. The block holds ``_COORDGEN_LOCK``.
-    """
-    with _COORDGEN_LOCK:
-        previous = rdDepictor.GetPreferCoordGen()
-        rdDepictor.SetPreferCoordGen(True)
-        try:
-            yield
-        finally:
-            rdDepictor.SetPreferCoordGen(previous)
 
 
 def median_bond_length(mol: Chem.Mol) -> float:
@@ -98,13 +74,22 @@ def prepare_2d(mol: Chem.Mol, options: PrepareOptions) -> Chem.Mol:
         when the molecule has none or only 3D ones (as OpenEye does). Only freshly computed
         coordinates get the default orientation. ``preserve_type`` changes nothing: RDKit
         has one molecule class.
+
+    Molecules that fail sanitization (and empty ones) skip the steps that need a
+    sanitized molecule (hydrogen suppression, depiction hydrogens, wedging) but still get
+    coordinates and orientation, as in OpenEye. Coordinates come from
+    ``rdCoordGen.AddCoords`` on the private copy, so the process-wide
+    ``rdDepictor`` CoordGen preference is neither read nor changed.
     :returns: The prepared copy.
     """
     work = Chem.Mol(mol)
     query = is_query(work)
-    if options.suppress_hydrogens and not query:
+    # Hydrogen handling and wedging need valence information, which an unsanitized
+    # molecule lacks; such a molecule must still be depicted rather than abort a column.
+    chemistry = not query and is_valid(work)
+    if options.suppress_hydrogens and chemistry:
         work = Chem.RemoveHs(work)
-    if options.add_depiction_hydrogens and not query:
+    if options.add_depiction_hydrogens and chemistry:
         atoms = _depiction_hydrogen_atoms(work)
         if atoms:
             work = Chem.AddHs(work, onlyOnAtoms=atoms, addCoords=_has_2d(work))
@@ -112,8 +97,7 @@ def prepare_2d(mol: Chem.Mol, options: PrepareOptions) -> Chem.Mol:
     # without 2D coordinates (no conformer, or 3D only).
     clear = options.clear_coords is True or not _has_2d(work)
     if clear:
-        with coordgen():
-            rdDepictor.Compute2DCoords(work)
+        rdCoordGen.AddCoords(work)
     orientation = options.orientation
     if orientation is Orientation.SQUARE:
         warn_once("rdkit-orientation-square",
@@ -123,6 +107,6 @@ def prepare_2d(mol: Chem.Mol, options: PrepareOptions) -> Chem.Mol:
         _align_principal_axis(work, vertical=False)
     elif orientation is Orientation.VERTICAL:
         _align_principal_axis(work, vertical=True)
-    if options.perceive_bond_stereo and not query:
+    if options.perceive_bond_stereo and chemistry:
         Chem.WedgeMolBonds(work, work.GetConformer())
     return work

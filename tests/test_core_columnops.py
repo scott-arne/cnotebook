@@ -136,6 +136,18 @@ def test_recalculate_depiction_coordinates_replaces_copies():
     assert new[0] is not mol and new[0].GetDimension() == 2 and mol.GetDimension() == 0 and new[1] is None
 
 
+def test_recalculate_keeps_an_unsanitizable_rdkit_molecule():
+    pytest.importorskip("rdkit")
+    engine = get_engine("rdkit")
+    valid = engine.from_smiles("CCO")
+    invalid = engine.from_smiles("C(C)(C)(C)(C)C")
+    col = ListColumnAdapter([valid, invalid])
+    columnops.recalculate_depiction_coordinates(col)
+    new_valid, new_invalid = col.molecules()
+    assert new_valid.GetNumConformers() == 1 and not new_valid.GetConformer().Is3D()
+    assert new_invalid.GetNumAtoms() == 6 and new_invalid.GetNumConformers() == 1
+
+
 def test_build_highlight_column_owners_and_colors():
     ctx = CNotebookContext(image_format="svg")
     mols = [_mol("c1ccccc1O"), None, _mol("CCO")]

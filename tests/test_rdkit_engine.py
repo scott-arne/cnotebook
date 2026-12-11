@@ -131,7 +131,7 @@ class TestMolecules:
 
 
 class TestPrepare2D:
-    """prepare_2d works on a copy, keeps or computes coordinates, and restores CoordGen."""
+    """prepare_2d works on a copy, keeps or computes coordinates, and leaves the CoordGen preference alone."""
 
     def test_never_modifies_the_source(self):
         """The caller's molecule keeps its atoms, conformers and coordinates."""
@@ -159,25 +159,6 @@ class TestPrepare2D:
         prepared = ENGINE.prepare_2d(mol, PrepareOptions())
         assert not prepared.GetConformer().Is3D()
 
-    @pytest.mark.parametrize("previous", [False, True])
-    def test_coordgen_used_and_restored(self, monkeypatch, previous):
-        """CoordGen is on during the computation and the caller's setting is restored."""
-        seen = []
-        real = rdDepictor.Compute2DCoords
-
-        def spy(mol, *args, **kwargs):
-            seen.append(rdDepictor.GetPreferCoordGen())
-            return real(mol, *args, **kwargs)
-
-        monkeypatch.setattr(depict.rdDepictor, "Compute2DCoords", spy)
-        rdDepictor.SetPreferCoordGen(previous)
-        try:
-            ENGINE.prepare_2d(Chem.MolFromSmiles("c1ccccc1O"), PrepareOptions(clear_coords=True))
-            assert seen == [True]
-            assert rdDepictor.GetPreferCoordGen() is previous
-        finally:
-            rdDepictor.SetPreferCoordGen(False)
-
     def test_clear_coords_false_computes_2d_for_coordinate_less_input(self):
         """clear_coords=False on a SMILES molecule computes 2D coordinates, as OpenEye does."""
         mol = Chem.MolFromSmiles("C[C@H](N)O")
@@ -204,67 +185,46 @@ class TestPrepare2D:
         assert (kept.GetConformer().GetPositions() == before).all()
 
     @pytest.mark.parametrize("previous", [False, True])
-    def test_coordgen_restored_after_exception(self, monkeypatch, previous):
-        """The setting is restored when coordinate generation raises."""
-        def boom(*args, **kwargs):
-            raise RuntimeError("coordinate generation failed")
-
-        monkeypatch.setattr(depict.rdDepictor, "Compute2DCoords", boom)
+    def test_global_coordgen_preference_untouched(self, monkeypatch, previous):
+        """prepare_2d neither sets nor changes the process-wide CoordGen preference."""
+        calls = []
+        original = rdDepictor.GetPreferCoordGen()
         rdDepictor.SetPreferCoordGen(previous)
         try:
-            with pytest.raises(RuntimeError, match="coordinate generation failed"):
-                ENGINE.prepare_2d(Chem.MolFromSmiles("CCO"), PrepareOptions(clear_coords=True))
+            monkeypatch.setattr(rdDepictor, "SetPreferCoordGen", lambda value: calls.append(value))
+            ENGINE.prepare_2d(Chem.MolFromSmiles("c1ccccc1O"), PrepareOptions(clear_coords=True))
+            monkeypatch.undo()
+            assert calls == []
             assert rdDepictor.GetPreferCoordGen() is previous
         finally:
-            rdDepictor.SetPreferCoordGen(False)
+            rdDepictor.SetPreferCoordGen(original)
 
-    def test_coordgen_concurrent_preparations_restore_setting(self, monkeypatch):
-        """Overlapping preparations in two threads never leave CoordGen on.
-
-        The losing interleaving without the lock: thread 2 saves thread 1's temporary
-        True, thread 1 restores False, then thread 2 restores True. The spy forces it:
-        the first call blocks until thread 2 has had the chance to enter, and the second
-        call blocks until thread 1 has finished. With the lock, thread 2 cannot enter the
-        block before thread 1 leaves it, so its wait returns at once.
-        """
-        import threading
-
-        real = rdDepictor.Compute2DCoords
-        calls = []
-        first_inside = threading.Event()
-        second_inside = threading.Event()
-        release_first = threading.Event()
-        first_done = threading.Event()
+    def test_coordinates_come_from_rdcoordgen(self, monkeypatch):
+        """Coordinate generation goes through rdCoordGen.AddCoords on the private copy."""
+        seen = []
+        real = depict.rdCoordGen.AddCoords
 
         def spy(mol, *args, **kwargs):
-            calls.append(1)
-            if len(calls) == 1:
-                first_inside.set()
-                release_first.wait(timeout=5)
-            else:
-                second_inside.set()
-                first_done.wait(timeout=5)
+            seen.append(mol)
             return real(mol, *args, **kwargs)
 
-        monkeypatch.setattr(depict.rdDepictor, "Compute2DCoords", spy)
-        rdDepictor.SetPreferCoordGen(False)
-        try:
-            first = threading.Thread(target=ENGINE.prepare_2d,
-                                     args=(Chem.MolFromSmiles("CCO"), PrepareOptions(clear_coords=True)))
-            second = threading.Thread(target=ENGINE.prepare_2d,
-                                      args=(Chem.MolFromSmiles("CCN"), PrepareOptions(clear_coords=True)))
-            first.start()
-            assert first_inside.wait(timeout=5)
-            second.start()
-            second_inside.wait(timeout=0.5)  # reached only without the lock
-            release_first.set()
-            first.join(timeout=10)
-            first_done.set()
-            second.join(timeout=10)
-            assert len(calls) == 2
-            assert rdDepictor.GetPreferCoordGen() is False
-        finally:
-            rdDepictor.SetPreferCoordGen(False)
+        monkeypatch.setattr(depict.rdCoordGen, "AddCoords", spy)
+        source = Chem.MolFromSmiles("c1ccccc1O")
+        prepared = ENGINE.prepare_2d(source, PrepareOptions(clear_coords=True))
+        assert len(seen) == 1 and seen[0] is not source
+        assert not prepared.GetConformer().Is3D()
+
+    def test_unsanitizable_molecule_is_prepared(self):
+        """A molecule that fails sanitization still gets 2D coordinates instead of raising."""
+        mol = ENGINE.from_smiles("C(C)(C)(C)(C)C")
+        prepared = ENGINE.prepare_2d(mol, PrepareOptions())
+        assert prepared.GetNumAtoms() == 6
+        assert prepared.GetNumConformers() == 1 and not prepared.GetConformer().Is3D()
+        assert mol.GetNumConformers() == 0
+
+    def test_empty_molecule_is_prepared(self):
+        """An empty molecule is returned without raising."""
+        assert ENGINE.prepare_2d(Chem.Mol(), PrepareOptions()).GetNumAtoms() == 0
 
     def test_horizontal_and_vertical(self):
         """The principal axis lies along x for horizontal and along y for vertical."""
