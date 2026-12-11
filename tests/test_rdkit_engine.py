@@ -235,6 +235,15 @@ class TestPrepare2D:
         if prepared.GetNumAtoms() == 2:
             assert np.linalg.norm(positions[0] - positions[1]) > 0.5
 
+    @pytest.mark.parametrize("clear_coords", [None, False])
+    def test_non_finite_2d_coordinates_are_recomputed(self, clear_coords):
+        """Kept 2D coordinates holding NaN are replaced, not passed on to rendering."""
+        mol = Chem.MolFromSmiles("CCO")
+        rdDepictor.Compute2DCoords(mol)
+        mol.GetConformer().SetAtomPosition(1, (float("nan"), 0.0, 0.0))
+        prepared = ENGINE.prepare_2d(mol, PrepareOptions(clear_coords=clear_coords))
+        assert np.isfinite(prepared.GetConformer().GetPositions()).all()
+
     def test_unsanitizable_molecule_is_prepared(self):
         """A molecule that fails sanitization still gets 2D coordinates instead of raising."""
         mol = ENGINE.from_smiles("C(C)(C)(C)(C)C")

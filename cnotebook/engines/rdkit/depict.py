@@ -118,8 +118,8 @@ def prepare_2d(mol: Chem.Mol, options: PrepareOptions) -> Chem.Mol:
         if atoms:
             work = Chem.AddHs(work, onlyOnAtoms=atoms, addCoords=_has_2d(work))
     # ``clear`` means the coordinates are computed here, so False cannot leave a molecule
-    # without 2D coordinates (no conformer, or 3D only).
-    clear = options.clear_coords is True or not _has_2d(work)
+    # without 2D coordinates (no conformer, 3D only, or non-finite).
+    clear = options.clear_coords is True or not _has_2d(work) or not _finite_coords(work)
     if clear:
         _compute_coords(work)
     orientation = options.orientation
