@@ -258,6 +258,16 @@ Frozen dataclass. Fields and their `openeye` preset values:
   - title band position and height within 2 px
 - Measurement uses SVG output parsed for path and text geometry; the test helper lives in `tests/parity.py`.
 
+#### C4 checkpoint outcome (Task 22, 2026-12-10)
+
+The user reviewed the unhighlighted gallery and the 57 `KNOWN_GAPS` entries left after calibration (all four `engine_overrides["rdkit"]` values stayed neutral). Drug-sized molecules are close enough, including double-bond spacing, wedges and hashes, and charge and isotope labels; no override tuning follows. One task (Task 57) runs before Stage 5:
+
+- **Minimum canvas.** OpenEye gives very small molecules a minimum canvas (about 56x63 px at the default size), and RDKit had none, so methane, helium, ethane, H2, metal complexes and salts drew 20-86% smaller on RDKit and their title bands were misplaced. Task 57 probes OpenEye's rule (structure scale, title on and off, `auto_scale` and fixed scale) and applies the same rule in the RDKit layout.
+- **PNG density.** OpenEye PNGs carry 144-dpi density metadata at device pixel ratio 2 and RDKit PNGs carried none, so a saved RDKit PNG opened at double size in viewers that honour the metadata. RDKit PNGs get the same metadata.
+- **Bond-length metric.** The parity bond length is measured from atom coordinates times the drawing scale instead of drawn segments, so label-shortened and inner double-bond lines no longer produce false gaps.
+- **Quinine.** RDKit drew quinine about 11% wider with 9% longer bonds; Task 57 finds the cause and fixes it if it is a renderer defect, otherwise documents it.
+- **Accepted differences.** Title-box offsets that remain after the minimum-canvas fix (up to about 6 px on large molecules), the two 1 px stroke-width gaps and the orientation of freshly computed coordinates (CoordGen with the long axis horizontal; aspirin from SMILES is portrait on OpenEye and landscape on RDKit) stay documented in `KNOWN_GAPS` or as known differences. The C4 tolerances are not relaxed.
+
 ### C5. Notebook integration for RDKit
 
 - IPython: `for_type_by_name("rdkit.Chem.rdchem", "Mol", ...)` and the same for `RDKitDisplay`, registered only when RDKit is importable. cnotebook's formatter takes precedence over RDKit's `IPythonConsole` `_repr_*_` patches because IPython checks type printers first; a test covers a session where `rdkit.Chem.Draw.IPythonConsole` was imported before and after cnotebook.
@@ -584,6 +594,10 @@ Policy:
 - **RDKit display objects through a `MolDisplay` protocol.** `RDKitDisplay` lives in cnotebook; rdpandas/rdpolars accept any object satisfying the protocol. Rejected: defining the display class in rdpandas (rdpolars and cnotebook would depend on it).
 - **Gap policy.** Silent for differences by nature, adaptive defaults, warn on rendering fallbacks, raise on explicit OpenEye-only requests. Rejected: warning on every difference by nature (noise in ordinary RDKit notebooks).
 - **Byte-identical OpenEye goldens from 4.x as the refactor's acceptance check.** Rejected: tolerance-based image comparison for OpenEye (would let small regressions through).
+- **RDKit matches OpenEye's minimum canvas and PNG density metadata (Task 22 checkpoint).** Tiny molecules then draw at the same size on both engines and saved PNGs open at the same size. Rejected: accepting smaller RDKit canvases as a documented difference.
+- **Parity bond length from atom coordinates; quinine investigated (Task 22 checkpoint).** Rejected: relaxing the title and stroke tolerances, and accepting every remaining gap without investigation.
+- **CoordGen layout with the long axis horizontal stays the RDKit orientation for fresh coordinates (Task 22 checkpoint).** The toolkits' layouts differ anyway, so matching orientation alone would not make fresh layouts identical. Rejected: probing and imitating OpenEye's default orientation rule.
+- **Style margins capped at 40% and title heights clamped to 5-25% on both engines (Task 18).** OpenEye segfaults at margins 45 and 50 and ignores title heights outside 5-25; both engines clamp with a one-time warning. Rejected: keeping OpenEye's 50% margin limit, and imitating OpenEye's silent fallback for out-of-range title heights.
 
 ## 15. Risks
 
