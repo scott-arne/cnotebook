@@ -166,7 +166,8 @@ class RDKitDisplay:
         panel_h = max(1, round((self.height - band - 2 * margin_y) * scale))
         top = margin_y + (band if self.title_location == "top" else 0.0)
         offset_x, offset_y = round(margin_x * scale), round(top * scale)
-        if self._ink_fits(self.width, self.height - band):
+        full_scale = self._ink_fits(self.width, self.height - band)
+        if full_scale:
             # RDKit fits its own label boxes, which are larger than the glyphs it draws,
             # into the panel and shrinks the structure below fixedBondLength when they do
             # not fit (glycine zwitterion by 5%). OpenEye draws at its scale whenever the
@@ -175,19 +176,51 @@ class RDKitDisplay:
             offset_x, offset_y = offset_x - panel_w, offset_y - panel_h
             panel_w, panel_h = 3 * panel_w, 3 * panel_h
         drawer_cls = rdMolDraw2D.MolDraw2DCairo if image_format == "png" else rdMolDraw2D.MolDraw2DSVG
-        drawer = drawer_cls(width_px, height_px, panel_w, panel_h)
-        apply_draw_options(drawer.drawOptions(), values, scale=scale, font_file=self.font_file)
-        if values["background"] is not None:
-            # RDKit clears only the panel, so the title band is filled here.
-            drawer.SetFillPolys(True)
-            drawer.SetColour(values["background"])
-            drawer.DrawRect(Point2D(0, 0), Point2D(width_px, height_px), rawCoords=True)
-        drawer.SetOffset(offset_x, offset_y)
-        self._draw_structure(drawer)
-        if band:
-            self._draw_title(drawer, scale, band)
-        drawer.FinishDrawing()
+
+        def draw(offset: tuple[int, int]) -> Any:
+            drawer = drawer_cls(width_px, height_px, panel_w, panel_h)
+            apply_draw_options(drawer.drawOptions(), values, scale=scale, font_file=self.font_file)
+            if values["background"] is not None:
+                # RDKit clears only the panel, so the title band is filled here.
+                drawer.SetFillPolys(True)
+                drawer.SetColour(values["background"])
+                drawer.DrawRect(Point2D(0, 0), Point2D(width_px, height_px), rawCoords=True)
+            drawer.SetOffset(*offset)
+            self._draw_structure(drawer)
+            if band:
+                self._draw_title(drawer, scale, band)
+            drawer.FinishDrawing()
+            return drawer
+
+        drawer = draw((offset_x, offset_y))
+        if full_scale and "placement" in values:
+            shift = self._placement_shift(drawer, scale, top, band)
+            if shift != (0, 0):
+                drawer = draw((offset_x + shift[0], offset_y + shift[1]))
         return drawer
+
+    def _placement_shift(self, drawer: Any, scale: float, top: float, band: float) -> tuple[int, int]:
+        """Device pixels to move the structure by so it sits where OpenEye puts it.
+
+        RDKit centres its own label boxes; OpenEye centres the point ``placement`` gives
+        (relative to the middle of the atom centres; see ``render._anchor``). The move is
+        limited so that RDKit's ink (``placement``'s box) stays on the canvas, half a pixel
+        in from each edge so that rounding to whole device pixels cannot push it off.
+        """
+        anchor_x, anchor_y, ink_x0, ink_x1, ink_y0, ink_y1 = self.draw_options["placement"]
+        points = [drawer.GetDrawCoords(i) for i in range(self.mol.GetNumAtoms())]
+        if not points:
+            return 0, 0
+        mid_x = (min(p.x for p in points) + max(p.x for p in points)) / 2 / scale
+        mid_y = (min(p.y for p in points) + max(p.y for p in points)) / 2 / scale
+        area_x = self.width / 2
+        area_y = top + (self.height - band - 2 * float(self.draw_options["marginY"])) / 2
+        inset = _INK_SLACK_PX
+        target_x = min(max(area_x - anchor_x, inset - ink_x0), self.width - inset - ink_x1)
+        low = (band if self.title_location == "top" else 0.0) + inset
+        high = self.height - (band if self.title_location == "bottom" else 0.0) - inset
+        target_y = min(max(area_y - anchor_y, low - ink_y0), high - ink_y1)
+        return round((target_x - mid_x) * scale), round((target_y - mid_y) * scale)
 
     def _ink_fits(self, width: float, height: float) -> bool:
         """Whether the drawn structure fits a *width* by *height* canvas area at ``fixedBondLength``.

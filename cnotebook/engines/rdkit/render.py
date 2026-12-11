@@ -85,6 +85,8 @@ class _Extent(NamedTuple):
     the atom centres. *overhang* is how far the decorations OpenEye draws around the atoms
     (label boxes, and the outer lines of double and triple bonds outside rings, which
     OpenEye centres on the bond) reach past the atom centres, as (left, right, top, bottom).
+    *ink_box* (all of RDKit's ink) and *label_box* (atom centres and label boxes) are
+    (x0, x1, y0, y1) relative to the middle of the atom centres, for placing the structure.
     """
 
     width: float
@@ -95,6 +97,8 @@ class _Extent(NamedTuple):
     overhang: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
     core: tuple[float, float] = (0.0, 0.0)
     fit: tuple[float, float] = (1.0, 1.0)
+    ink_box: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+    label_box: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
 
 
 def measure_structure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> tuple[float, float]:
@@ -182,18 +186,22 @@ def _measure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> _Extent:
     box_y = [v for box in boxes.values() for v in box[2:]]
     fit = (_axis_extent(xs[0], xs[1] + glyph_ink[0] + side_lines[0] + box_x, values),
            _axis_extent(ys[0], ys[1] + glyph_ink[1] + side_lines[1] + box_y, values))
+    atom_x = [drawer.GetDrawCoords(i).x for i in range(mol.GetNumAtoms())]
+    atom_y = [drawer.GetDrawCoords(i).y for i in range(mol.GetNumAtoms())]
+    # Placement boxes, relative to the middle of the atom centres (RDKitDisplay places them).
+    mid_x, mid_y = (min(atom_x) + max(atom_x)) / 2, (min(atom_y) + max(atom_y)) / 2
+    ink_x, ink_y = xs[1] + glyph_ink[0] + side_lines[0], ys[1] + glyph_ink[1] + side_lines[1]
+    ink_box = (min(ink_x) - mid_x, max(ink_x) - mid_x, min(ink_y) - mid_y, max(ink_y) - mid_y)
+    labelled_x, labelled_y = atom_x + box_x, atom_y + box_y
+    label_box = (min(labelled_x) - mid_x, max(labelled_x) - mid_x, min(labelled_y) - mid_y, max(labelled_y) - mid_y)
     # OpenEye's canvas extent is the atom centres plus the label boxes.
-    for i in range(mol.GetNumAtoms()):
-        point = drawer.GetDrawCoords(i)
-        xs[1].append(point.x)
-        ys[1].append(point.y)
-    xs[1].extend(box_x)
-    ys[1].extend(box_y)
+    xs[1].extend(atom_x + box_x)
+    ys[1].extend(atom_y + box_y)
     span, overhang = _decorations(mol, drawer, list(boxes.values()), glyphs, float(values["multipleBondOffset"]))
     # RDKit's glyphs and side lines only have to fit the canvas, not its structure area
     # (layout's natural()): OpenEye's own text and lines reach into the margins too.
     return _Extent(_axis_extent(*xs, values), _axis_extent(*ys, values), drawn, bool(glyphs), span, overhang, core,
-                   fit)
+                   fit, ink_box, label_box)
 
 
 def _beside_bond(mol: Chem.Mol, drawer: Any, bond: int, begin: int, end: int, points: list[tuple[float, float]],
@@ -501,13 +509,14 @@ def layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: float
 
 def _layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: float | None,
             width: float, height: float, has_title: bool,
-            margin: float | None) -> tuple[float, float, float, Callable[[float], _Extent]]:
-    """:func:`layout`, plus the cached measurement of the structure at a given bond length."""
+            margin: float | None) -> tuple[float, float, float, Callable[[float], _Extent], tuple[bool, bool]]:
+    """:func:`layout`, plus the cached measurement at a given bond length and which sides the square minimum raised."""
     title_fraction = title_height_percent(style) / 100 if has_title else 0.0
     usable = 1 - 2 * margin_fraction(style, margin)
     font = font_path()
     extra = float(style.engine_overrides.get("rdkit", {}).get("canvas_extra_px", 0.0))
     extents: dict[float, _Extent] = {}
+    square = [(False, False)]
 
     def extent(bpx: float) -> _Extent:
         if bpx not in extents:
@@ -530,15 +539,21 @@ def _layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: floa
         canvas_w = max(math.ceil((extent_w + extra) / usable), math.ceil(measured.drawn[0] + _INK_GUARD_PX))
         panel_h = max((extent_h + extra) / usable, measured.drawn[1] + _INK_GUARD_PX)
         canvas_h = math.ceil(panel_h / (1 - title_fraction)) if title_fraction else math.ceil(panel_h)
-        return _minimum_canvas(canvas_w, canvas_h, measured, bpx, free_w=free_w, free_h=free_h,
+        w, h = _minimum_canvas(canvas_w, canvas_h, measured, bpx, free_w=free_w, free_h=free_h,
                                decorated=measured.labels or _has_chain_multiple_bond(mol), usable=usable,
                                title_fraction=title_fraction)
+        # Sides raised to the square's side, where OpenEye places as in its square canvas (render._anchor).
+        side = math.ceil(_MIN_STRUCTURE_PX / usable)
+        side_h = math.ceil(side / (1 - title_fraction)) if title_fraction else side
+        both = free_w and free_h
+        square[0] = (both and w == side > canvas_w, both and h == side_h > canvas_h)
+        return w, h
 
     if bond_px is not None:
         if width and height:
-            return width, height, bond_px, extent
+            return width, height, bond_px, extent, (False, False)
         w, h = natural(bond_px, free_w=not width, free_h=not height)
-        return (width or w), (height or h), bond_px, extent
+        return (width or w), (height or h), bond_px, extent, square[0]
 
     # OpenEye's AutoScale with no requested size draws at the style's bond length.
     reference = style.bond_length
@@ -559,6 +574,7 @@ def _layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: floa
         default bond length and OpenEye's minimum canvas, in which RDKit centres the
         structure.
         """
+        square[0] = (False, False)
         if set_w and set_h:
             extent_w, extent_h = extent(reference).fit
             room_w, room_h = inner(set_w, set_h)
@@ -586,7 +602,26 @@ def _layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: floa
         w, h, bpx = autoscaled(ctx.max_width, 0)
     elif ctx.max_height is not None and h > ctx.max_height:
         w, h, bpx = autoscaled(0, ctx.max_height)
-    return w, h, bpx, extent
+    return w, h, bpx, extent, square[0]
+
+
+def _anchor(mol: Chem.Mol, measured: _Extent, bond_px: float,
+            square: tuple[bool, bool]) -> tuple[float, float]:
+    """The point OpenEye centres in the structure area, relative to the middle of the atom centres.
+
+    Probed on OpenEye 2026.1 (Task 57 fix round 3). On a side its minimum canvas raises to
+    the square's side, OpenEye centres the atom centres alone, and an axis along which they
+    do not spread counts as half a bond length to the right and upwards: methane, helium,
+    sodium and water sit a quarter bond length left of and below the middle (5.6 px at
+    0.6), as does butyne in its 56 px height from 0.6 to 1.5. Otherwise it centres the atom
+    centres together with its label boxes (ethanol at 0.6 to 1.5; butyne at 2.0, once its
+    height is no longer raised).
+    """
+    flat = _flat_axes(mol)
+    x0, x1, y0, y1 = measured.label_box
+    anchor_x = (bond_px / 4 if flat[0] else 0.0) if square[0] else (x0 + x1) / 2
+    anchor_y = (-bond_px / 4 if flat[1] else 0.0) if square[1] else (y0 + y1) / 2
+    return anchor_x, anchor_y
 
 
 def margin_fraction(style: Style, margin: float | None) -> float:
@@ -631,15 +666,17 @@ def make_display(depiction: Any, ctx: CNotebookContext, style: Style | None, *,
         bond_px = None
     else:
         bond_px = style.bond_length * ctx.structure_scale
-    w, h, used, extent = _layout(
+    w, h, used, extent, square = _layout(
         mol, style, ctx, bond_px=bond_px,
         width=ctx.width if width is None else width,
         height=ctx.height if height is None else height,
         has_title=bool(title), margin=margin,
     )
     values = draw_options_for(style, ctx, mol, bond_px=used)
-    # The display draws at fixedBondLength whenever this ink fits its panel (RDKitDisplay._ink_fits).
-    values["inkExtent"] = (values["fixedBondLength"], *extent(used).drawn)
+    measured = extent(used)
+    # The display draws at fixedBondLength whenever this ink fits its canvas (RDKitDisplay._ink_fits).
+    values["inkExtent"] = (values["fixedBondLength"], *measured.drawn)
+    values["placement"] = (*_anchor(mol, measured, used, square), *measured.ink_box)
     values["titleBand"] = h * title_height_percent(style) / 100 if title else 0.0
     fraction = margin_fraction(style, margin)
     values["marginX"] = w * fraction

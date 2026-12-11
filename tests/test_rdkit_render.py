@@ -737,6 +737,19 @@ def _ink_in_panel(display, svg):
                band + values["marginY"] - min(ys), max(ys) - (display.height - values["marginY"]))
 
 
+def _ink_past_canvas(display, svg):
+    """How far the structure's ink reaches past the canvas, title band excluded (negative when on it)."""
+    xs, ys = [], []
+    for d in re.findall(r"<path class='(?:atom|bond)[^']*' d='([^']*)'", svg):
+        for x, y in re.findall(r"(-?[\d.]+)[ ,](-?[\d.]+)", d):
+            xs.append(float(x))
+            ys.append(float(y))
+    band = display.title_band()
+    top = band if display.title_location == "top" else 0.0
+    bottom = display.height - (band if display.title_location == "bottom" else 0.0)
+    return max(-min(xs), max(xs) - display.width, top - min(ys), max(ys) - bottom)
+
+
 _SHRINKING = ("[NH3+]CC(=O)[O-]", "O[C@H]([C@@H](O)C(=O)O)C(=O)O", "C[Mg]Br", "[13CH3]O", "C[C@H](N)C(=O)O")
 
 
@@ -750,13 +763,17 @@ class TestDrawnAtTheBondLength:
     @pytest.mark.parametrize("scale", [0.6, 1.0])
     @pytest.mark.parametrize("smiles", _SHRINKING)
     def test_labelled_molecules_are_not_shrunk(self, smiles, scale):
-        """Glycine zwitterion, tartaric acid and others were drawn 1.4 to 6.5 percent too small."""
+        """Glycine zwitterion, tartaric acid and others were drawn 1.4 to 6.5 percent too small.
+
+        Placed where OpenEye puts its label boxes, the glyphs may reach into the margins
+        (by up to 2 px at 1.0, alanine), as OpenEye's text does, but stay on the canvas.
+        """
         from tests.parity import shared_pair
 
         _oemol, rdmol = shared_pair(smiles)
         disp, ctx = _display(rdmol, image_format="svg", structure_scale=scale)
         assert _drawn_unit(disp) == pytest.approx(disp.draw_options["fixedBondLength"], rel=0.002)
-        assert _ink_in_panel(disp, ENGINE.render_display(disp, ctx).data.decode()) <= 0.6
+        assert _ink_past_canvas(disp, ENGINE.render_display(disp, ctx).data.decode()) <= 0.0
 
     @pytest.mark.parametrize("smiles", _SHRINKING)
     def test_filled_canvas_keeps_the_ink_inside(self, smiles):
@@ -788,7 +805,7 @@ class TestDrawnAtTheBondLength:
         disp = ENGINE.make_display(dep, ctx, None, margin=margin)
         svg = ENGINE.render_display(disp, ctx).data.decode()
         values = disp.draw_options
-        assert _ink_in_panel(disp, svg) < min(values["marginX"], values["marginY"])
+        assert _ink_past_canvas(disp, svg) <= 0.0
         if disp.mol.GetNumBonds():
             assert _drawn_unit(disp) == pytest.approx(values["fixedBondLength"], rel=0.002)
 
@@ -875,17 +892,10 @@ def _rd_atom_centroid(display):
     return (sum(p.x for p in points) / len(points), sum(p.y for p in points) / len(points))
 
 
-_LABEL_BOX_PLACEMENT = ("in a minimum canvas OpenEye centres its own label box, which reaches higher above "
-                        "the atom (and, for H2O, to the left) than the glyphs RDKit centres")
-# RDKit's atom centroid minus OpenEye's, in pixels, at the default size (0.6, titled).
-_PLACEMENT_DOCUMENTED = {
-    "C": (0.0, -7.5),
-    "[He]": (2.6, -5.8),
-    "[Na+]": (0.5, -5.8),
-    "O": (11.1, -7.5),
-    "CC": (0.0, -5.8),
-    "CO": (-5.0, -5.8),
-}
+# OpenEye's square minimum canvas, and sides it raises to the square's side (butyne's
+# 56 px height up to 1.5): Task 57 fix round 3 found RDKit 5.8 to 14.2 px off here.
+_MINIMUM_PLACEMENT = [("C", 0.6), ("[He]", 0.6), ("[Na+]", 0.6), ("O", 0.6), ("CC", 0.6), ("CO", 0.6),
+                      ("C#CC", 1.0), ("C#CC", 1.5), ("CC#CC", 0.6), ("CC#CC", 1.0), ("C=C=C", 1.0)]
 
 
 class TestLabelledPlacement:
@@ -893,10 +903,15 @@ class TestLabelledPlacement:
 
     @pytest.mark.parametrize(("smiles", "scale"), [
         ("CCO", 0.6), ("CCO", 1.0), (_ASPIRIN, 0.6), (_ASPIRIN, 1.0), ("CC(=O)[O-]", 1.0),
-        ("C[n+]1ccccc1", 1.0), ("CC", 1.0), ("CO", 1.0),
+        ("C[n+]1ccccc1", 1.0), ("CC", 1.0), ("CO", 1.0), ("CCO", 1.5), ("CCCCl", 1.5), ("[13CH3]O", 1.0),
+        ("[NH3+]CC(=O)[O-]", 1.0), ("C[Mg]Br", 1.0), ("CC#N", 1.0), ("[He]", 1.0), ("O", 1.5),
     ])
     def test_atoms_sit_where_openeye_puts_them(self, smiles, scale):
-        """Above the minimum canvas, the atom centroids agree within 3 px plus half the canvas difference."""
+        """Above the minimum canvas, the atom centroids agree within 1 px once the canvases' size difference is split.
+
+        OpenEye centres the atom centres together with its label boxes; RDKit is moved to
+        the same place (Task 57 fix round 3; it centred its own boxes, up to 11 px away).
+        """
         from tests.parity import shared_pair
 
         oe_engine = _openeye_engine()
@@ -908,20 +923,23 @@ class TestLabelledPlacement:
             r"class='atom-\d+'", ENGINE.render_display(rd_disp, ctx).data.decode())
         (oe_x, oe_y), (rd_x, rd_y) = _oe_atom_centroid(oe_disp), _rd_atom_centroid(rd_disp)
         oe_w, oe_h = oe_engine.display_size(oe_disp)
-        assert rd_x == pytest.approx(oe_x, abs=3 + abs(rd_disp.width - oe_w) / 2)
-        assert rd_y == pytest.approx(oe_y, abs=3 + abs(rd_disp.height - oe_h) / 2)
+        assert rd_x - (rd_disp.width - oe_w) / 2 == pytest.approx(oe_x, abs=1.0)
+        assert rd_y - (rd_disp.height - oe_h) / 2 == pytest.approx(oe_y, abs=1.0)
 
-    @pytest.mark.parametrize("smiles", list(_PLACEMENT_DOCUMENTED))
-    def test_minimum_canvas_offset_is_documented(self, smiles):
-        """In the minimum canvas RDKit's labelled atoms sit by the documented offset from OpenEye's."""
+    @pytest.mark.parametrize(("smiles", "scale"), _MINIMUM_PLACEMENT)
+    def test_minimum_canvas_placement_matches_openeye(self, smiles, scale):
+        """Where OpenEye's minimum canvas sets a side, RDKit's atoms sit within 1 px of OpenEye's."""
         from tests.parity import shared_pair
 
-        _openeye_engine()
+        oe_engine = _openeye_engine()
         oemol, rdmol = shared_pair(smiles)
-        ctx = CNotebookContext(image_format="svg")
-        (oe_x, oe_y) = _oe_atom_centroid(make_depiction(oemol, ctx=ctx).display)
-        (rd_x, rd_y) = _rd_atom_centroid(make_depiction(rdmol, ctx=ctx).display)
-        assert (rd_x - oe_x, rd_y - oe_y) == pytest.approx(_PLACEMENT_DOCUMENTED[smiles], abs=1.0)
+        ctx = CNotebookContext(image_format="svg", structure_scale=scale)
+        oe_disp = make_depiction(oemol, ctx=ctx).display
+        rd_disp = make_depiction(rdmol, ctx=ctx).display
+        (oe_x, oe_y), (rd_x, rd_y) = _oe_atom_centroid(oe_disp), _rd_atom_centroid(rd_disp)
+        oe_w, oe_h = oe_engine.display_size(oe_disp)
+        assert rd_x - (rd_disp.width - oe_w) / 2 == pytest.approx(oe_x, abs=1.0)
+        assert rd_y - (rd_disp.height - oe_h) / 2 == pytest.approx(oe_y, abs=1.0)
 
 
 class TestCarbonLabels:
