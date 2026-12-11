@@ -86,6 +86,27 @@ class TestFingerprintTypes:
         spec = FingerprintSpec(type="path", options={"branchedPaths": False})
         assert rd.fingerprint(TOLUENE, spec) == expected
 
+    def test_circular_options_pass_through_to_the_generator(self, rd):
+        """Generator arguments the spec does not map reach the Morgan generator unchanged."""
+        mol = Chem.MolFromSmiles("C[C@H](N)O")
+        expected = rdFingerprintGenerator.GetMorganGenerator(
+            radius=4, fpSize=4096, includeChirality=True).GetFingerprint(mol)
+        spec = FingerprintSpec(type="circular", options={"includeChirality": True})
+        assert rd.fingerprint(mol, spec) == expected
+        assert expected != rd.fingerprint(mol, FingerprintSpec(type="circular"))
+
+    @pytest.mark.parametrize("fptype,key,field", [
+        ("path", "fpSize", "num_bits"), ("path", "minPath", "min_distance"), ("path", "maxPath", "max_distance"),
+        ("circular", "fpSize", "num_bits"), ("circular", "radius", "max_distance"),
+    ])
+    def test_options_cannot_override_mapped_arguments(self, rd, fptype, key, field):
+        """An option the spec already maps is a ValueError naming the key and the spec field."""
+        spec = FingerprintSpec(type=fptype, options={key: 2})
+        with pytest.raises(ValueError, match=rf"{key}.*FingerprintSpec\.{field}"):
+            rd.fingerprint(TOLUENE, spec)
+        with pytest.raises(ValueError, match=key):
+            rd.fingerprint_overlap(PHENOL, TOLUENE, spec)
+
 
 class TestTanimotoAndOverlap:
     """Similarity and per-bond attribution."""
@@ -127,6 +148,65 @@ class TestTanimotoAndOverlap:
     def test_empty_molecule_has_no_fingerprint(self, rd):
         """A molecule with no atoms gives None, the engine contract for an invalid fingerprint."""
         assert rd.fingerprint(Chem.Mol(), FingerprintSpec()) is None
+
+
+def _unsanitized(smiles):
+    return Chem.MolFromSmiles(smiles, sanitize=False)
+
+
+class TestUnsanitizedMolecules:
+    """Valid molecules that were never sanitized are fingerprinted from a sanitized copy."""
+
+    @pytest.mark.parametrize("fptype", ["path", "circular", "maccs"])
+    def test_fingerprint_matches_the_sanitized_molecule(self, rd, fptype):
+        """An unsanitized but valid molecule gives the sanitized molecule's fingerprint."""
+        raw = _unsanitized("Oc1ccccc1")
+        assert rd.is_valid(raw)
+        spec = FingerprintSpec(type=fptype)
+        assert rd.fingerprint(raw, spec) == rd.fingerprint(PHENOL, spec)
+
+    @pytest.mark.parametrize("fptype", ["path", "circular"])
+    def test_overlap_matches_the_sanitized_molecules(self, rd, fptype):
+        """Overlap keys refer to the caller's atom numbering, which sanitization keeps."""
+        spec = FingerprintSpec(type=fptype)
+        raw_ref, raw_mol = _unsanitized("Oc1ccccc1"), _unsanitized("Cc1ccccc1")
+        assert rd.fingerprint_overlap(raw_ref, raw_mol, spec) == rd.fingerprint_overlap(PHENOL, TOLUENE, spec)
+        assert rd.fingerprint_overlap_detail(raw_ref, raw_mol, spec) == rd.fingerprint_overlap_detail(
+            PHENOL, TOLUENE, spec)
+
+    @pytest.mark.parametrize("fptype", ["path", "circular", "maccs"])
+    def test_caller_molecule_is_not_sanitized(self, rd, fptype):
+        """The sanitization happens on a copy; the caller's molecule keeps its stale state."""
+        raw_ref, raw_mol = _unsanitized("Oc1ccccc1"), _unsanitized("Cc1ccccc1")
+        spec = FingerprintSpec(type=fptype)
+        rd.fingerprint(raw_mol, spec)
+        rd.fingerprint_overlap_detail(raw_ref, raw_mol, spec)
+        for mol in (raw_ref, raw_mol):
+            # SanitizeMol computes every atom's valence, which clears this flag
+            assert all(atom.NeedsUpdatePropertyCache() for atom in mol.GetAtoms())
+
+    @pytest.mark.parametrize("fptype", ["path", "circular", "maccs"])
+    def test_molecule_that_fails_sanitization_has_no_fingerprint(self, rd, fptype):
+        """A molecule whose copy does not sanitize is invalid, so its fingerprint is None."""
+        bad = _unsanitized("C(C)(C)(C)(C)C")
+        assert not rd.is_valid(bad)
+        spec = FingerprintSpec(type=fptype)
+        assert rd.fingerprint(bad, spec) is None
+        assert rd.fingerprint_overlap(PHENOL, bad, spec) is None
+        assert rd.fingerprint_overlap_detail(bad, PHENOL, spec) is None
+
+    @pytest.mark.parametrize("fptype", ["path", "circular"])
+    def test_fingerprint_similarity_on_unsanitized_molecules(self, fptype):
+        """The column operation scores and colours unsanitized molecules as their sanitized forms."""
+        ctx = create_local_context()
+        raw = fingerprint_similarity([_unsanitized("Oc1ccccc1")], _unsanitized("Cc1ccccc1"), fptype=fptype, ctx=ctx)
+        sanitized = fingerprint_similarity([PHENOL], TOLUENE, fptype=fptype, ctx=ctx)
+        assert raw.tanimotos == sanitized.tanimotos
+        for raw_depiction, depiction in ((raw.target[0], sanitized.target[0]),
+                                         (raw.reference[0], sanitized.reference[0])):
+            raw_rules = [r for r in raw_depiction.rules if isinstance(r, BondColors)]
+            assert raw_rules == [r for r in depiction.rules if isinstance(r, BondColors)]
+            assert raw_rules
 
 
 class TestFingerprintSimilarity:

@@ -39,11 +39,23 @@ def is_valid(mol: Chem.Mol) -> bool:
         return False
     if is_query(mol):
         return True
+    return sanitized_copy(mol) is not None
+
+
+def sanitized_copy(mol: Chem.Mol) -> Chem.Mol | None:
+    """A sanitized copy of *mol*, or ``None`` when it has no atoms or does not sanitize.
+
+    Sanitization keeps the atom and bond numbering, so indices computed on the copy refer to
+    *mol*, which is not modified.
+    """
+    if mol.GetNumAtoms() == 0:
+        return None
+    work = Chem.Mol(mol)
     try:
-        Chem.SanitizeMol(Chem.Mol(mol))
+        Chem.SanitizeMol(work)
     except Exception:  # noqa: BLE001 - every sanitization failure means "invalid"
-        return False
-    return True
+        return None
+    return work
 
 
 def from_smiles(text: str) -> Chem.Mol:
