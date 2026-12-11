@@ -17,7 +17,7 @@ from cnotebook.engines.rdkit.canvas import RDKitCanvas
 from cnotebook.engines.rdkit.display import RDKitDisplay
 from cnotebook.engines.rdkit.fonts import font_path
 from cnotebook.engines.rdkit.style import LIBERATION_CAP_HEIGHT, label_font_px, title_font_px
-from cnotebook.styles import OPENEYE
+from cnotebook.styles import OPENEYE, TITLE_HEIGHT_RANGE
 
 
 def _mol(smiles="c1ccccc1CCO", title="MOL 1234"):
@@ -155,7 +155,7 @@ class TestDisplay:
 class TestBounds:
     """Margins and title bands outside OpenEye's ranges are bounded, not fatal."""
 
-    @pytest.mark.parametrize("margin", [0, 1, 50, 60])
+    @pytest.mark.parametrize("margin", [0, 1, 40, 50, 60])
     def test_margin_boundaries_render(self, margin):
         """Any margin renders both formats; out-of-range values warn once."""
         style = OPENEYE.derive(f"m{margin}", margin=margin)
@@ -181,12 +181,37 @@ class TestBounds:
         assert (small.width, small.height) == (minimum.width, minimum.height)
         assert small.draw_options["marginX"] == minimum.draw_options["marginX"]
 
+    @pytest.mark.parametrize("margin", [45, 50])
+    def test_large_margins_match_the_maximum(self, margin):
+        """Margins above 40 give the layout of 40."""
+        large, _ = _display(style=OPENEYE.derive("large", margin=margin))
+        maximum, _ = _display(style=OPENEYE.derive("maximum", margin=40))
+        assert (large.width, large.height) == (maximum.width, maximum.height)
+        assert large.draw_options["marginX"] == maximum.draw_options["marginX"]
+
     def test_out_of_range_warns(self):
-        """A margin outside 2.5 to 50 warns through warn_once."""
+        """A margin outside 2.5 to 40 warns through warn_once."""
         with pytest.warns(Warning, match="margin"):
             _display(style=OPENEYE.derive("warn-margin", margin=77))
         with pytest.warns(Warning, match="title_height"):
             _display(style=OPENEYE.derive("warn-title", title_height=88))
+        with pytest.warns(Warning, match="title_height"):
+            _display(style=OPENEYE.derive("warn-title-low", title_height=2))
+
+    @pytest.mark.parametrize(("height", "bound"), [(1, TITLE_HEIGHT_RANGE[0]), (88, TITLE_HEIGHT_RANGE[1])])
+    def test_title_height_clamps_both_ends(self, height, bound):
+        """A title height outside the range gives the layout of the nearest bound."""
+        out, _ = _display(style=OPENEYE.derive("t-out", title_height=height))
+        edge, _ = _display(style=OPENEYE.derive("t-edge", title_height=bound))
+        assert (out.width, out.height) == (edge.width, edge.height)
+        assert out.title_band() == edge.title_band()
+
+    def test_title_font_uses_the_clamped_height(self):
+        """The title font for an oversized title_height equals the font for the range maximum."""
+        ctx = CNotebookContext()
+        huge = OPENEYE.derive("t-huge", title_height=100)
+        top = OPENEYE.derive("t-top", title_height=TITLE_HEIGHT_RANGE[1])
+        assert title_font_px(huge, ctx, 200) == title_font_px(top, ctx, 200)
 
 
 class TestRender:

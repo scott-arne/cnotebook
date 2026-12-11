@@ -30,6 +30,12 @@ HYDROGEN_FLAGS: Mapping[str, int] = MappingProxyType({
     "explicit_terminal": 32,
     "explicit_all": 64,
 })
+# Margin percent both engines accept. The floor is OpenEye's SetMargins minimum; the 40 percent
+# ceiling is below OpenEye's accepted 50 because OpenEye segfaults on some molecules at 45 and 50.
+MARGIN_RANGE: tuple[float, float] = (2.5, 40.0)
+# Title band percent OpenEye's SetTitleHeight accepts (probed to 0.1: 5.0 to 25.0); it silently
+# ignores values outside this range, so both engines clamp to it.
+TITLE_HEIGHT_RANGE: tuple[float, float] = (5.0, 25.0)
 PLACEHOLDER_KEYS: tuple[str, ...] = ("empty", "invalid", "exceeds", "apo", "design_unit_label", "title")
 BUILTIN_STYLES: frozenset[str] = frozenset({"openeye"})
 

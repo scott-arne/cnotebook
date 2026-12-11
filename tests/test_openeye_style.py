@@ -1,6 +1,8 @@
 """The OpenEye engine draws from the context's Style (spec B3)."""
 
 import re
+import subprocess
+import sys
 import warnings
 
 import pytest
@@ -109,10 +111,10 @@ class TestStyledOutput:
 
     @pytest.mark.parametrize(
         ("margin", "used"),
-        [(0.0, 2.5), (1.0, 2.5), (2.4, 2.5), (2.5, 2.5), (8.0, 8.0), (50.0, 50.0), (51.0, 50.0), (100.0, 50.0)],
+        [(0.0, 2.5), (1.0, 2.5), (2.4, 2.5), (2.5, 2.5), (8.0, 8.0), (40.0, 40.0), (45.0, 40.0), (50.0, 40.0), (100.0, 40.0)],
     )
     def test_unsupported_margin_clamps_with_warning(self, margin, used, capfd):
-        """OpenEye accepts margins of 2.5 to 50; the engine clamps to that range, warns, and stays quiet."""
+        """The engines accept margins of 2.5 to 40; the engine clamps to that range, warns, and stays quiet."""
         from cnotebook.core import errors
 
         errors._reset_warn_once()
@@ -129,6 +131,46 @@ class TestStyledOutput:
             assert "tight" in str(cn[0].message) and str(margin) in str(cn[0].message)
             assert str(used) in str(cn[0].message)
         assert "invalid margin" not in capfd.readouterr().err
+
+    @pytest.mark.parametrize(
+        ("height", "used"), [(1.0, 5.0), (4.9, 5.0), (5.0, 5.0), (25.0, 25.0), (25.1, 25.0), (100.0, 25.0)]
+    )
+    def test_title_height_clamps_with_warning(self, height, used):
+        """OpenEye ignores title heights outside 5 to 25; the engine clamps, warns once, and sets the bound."""
+        from cnotebook.core import errors
+
+        errors._reset_warn_once()
+        style = OPENEYE.derive("band", title_height=height)
+        opts = oedepict.OE2DMolDisplayOptions()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            apply_style(opts, style)
+        assert opts.GetTitleHeight() == used
+        cn = [w for w in caught if issubclass(w.category, CNotebookWarning)]
+        assert len(cn) == (1 if used != height else 0)
+        if cn:
+            assert "band" in str(cn[0].message) and "title_height" in str(cn[0].message)
+
+    @pytest.mark.parametrize("margin", [45.0, 50.0])
+    def test_large_margin_renders_phenol_without_crashing(self, margin):
+        """OpenEye segfaults on phenol at margins of 45 and 50; the clamp to 40 keeps the process alive."""
+        code = (
+            "import dataclasses\n"
+            "from openeye import oechem\n"
+            "from cnotebook.core.context import CNotebookContext\n"
+            "from cnotebook.core.render import make_depiction\n"
+            "from cnotebook.styles import OPENEYE\n"
+            "def size(margin):\n"
+            "    mol = oechem.OEGraphMol()\n"
+            "    oechem.OESmilesToMol(mol, 'c1ccccc1O')\n"
+            "    ctx = CNotebookContext(style=dataclasses.replace(OPENEYE, margin=margin))\n"
+            "    disp = make_depiction(mol, ctx=ctx).display\n"
+            "    return (disp.GetWidth(), disp.GetHeight())\n"
+            f"print(size({margin}) == size(40.0))\n"
+        )
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
+        assert out.returncode == 0, (out.returncode, out.stderr)
+        assert out.stdout.strip().endswith("True")
 
     def test_unknown_font_family_warns_once(self):
         """A font family OpenEye cannot draw falls back to Arial with one warning per session."""

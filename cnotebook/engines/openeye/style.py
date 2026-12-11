@@ -11,7 +11,7 @@ from openeye import oechem, oedepict
 
 from cnotebook.core.errors import warn_once
 from cnotebook.engines.openeye.convert import oe_color
-from cnotebook.styles import Style, hydrogen_flags
+from cnotebook.styles import MARGIN_RANGE, TITLE_HEIGHT_RANGE, Style, hydrogen_flags
 from cnotebook.styles.presets import OPENEYE
 
 if TYPE_CHECKING:
@@ -19,10 +19,6 @@ if TYPE_CHECKING:
 
 __all__ = ["apply_style", "changed_fields", "oe_color", "structure_scale_px"]
 
-# OpenEye's SetMargins accepts 2.5 to 50 percent and silently keeps its default outside that
-# range (probed: 2.4 and 50.0001 are rejected, 2.5 and 50 accepted).
-_MIN_MARGIN = 2.5
-_MAX_MARGIN = 50.0
 _MAX_ATOMIC_NUMBER = 118
 _FONT_FAMILIES = {
     "sans": oedepict.OEFontFamily_Arial,
@@ -127,7 +123,15 @@ def apply_style(opts: oedepict.OE2DMolDisplayOptions, style: Style) -> None:
         font.SetColor(oe_color(style.title_color))
         opts.SetTitleFont(font)
     if "title_height" in changed:
-        opts.SetTitleHeight(style.title_height)
+        low, high = TITLE_HEIGHT_RANGE
+        height = min(max(style.title_height, low), high)
+        if height != style.title_height:
+            warn_once(
+                f"openeye-style-title_height-{style.name}-{style.title_height}",
+                f"Style {style.name!r}: title_height {style.title_height} is outside the {low} to "
+                f"{high} percent range OpenEye supports; using {height}",
+            )
+        opts.SetTitleHeight(height)
     if "atom_label_font_size" in changed:
         font = opts.GetAtomLabelFont()
         font.SetSize(round(style.atom_label_font_size))
@@ -143,12 +147,13 @@ def apply_style(opts: oedepict.OE2DMolDisplayOptions, style: Style) -> None:
     if "hydrogen_style" in changed:
         opts.SetHydrogenStyle(hydrogen_flags(style.hydrogen_style))
     if "margin" in changed:
-        margin = min(max(style.margin, _MIN_MARGIN), _MAX_MARGIN)
+        low, high = MARGIN_RANGE
+        margin = min(max(style.margin, low), high)
         if margin != style.margin:
             warn_once(
                 f"openeye-style-margin-{style.name}-{style.margin}",
-                f"Style {style.name!r}: margin {style.margin} is outside the {_MIN_MARGIN} to "
-                f"{_MAX_MARGIN} percent range OpenEye supports; using {margin}",
+                f"Style {style.name!r}: margin {style.margin} is outside the {low} to "
+                f"{high} percent range supported; using {margin}",
             )
         with _quiet_toolkit():
             opts.SetMargins(margin)

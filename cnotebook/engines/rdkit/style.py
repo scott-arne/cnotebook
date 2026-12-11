@@ -9,7 +9,7 @@ from rdkit import Chem
 
 from cnotebook.core.errors import warn_once
 from cnotebook.engines.rdkit.depict import median_bond_length
-from cnotebook.styles import Style
+from cnotebook.styles import TITLE_HEIGHT_RANGE, Style
 from cnotebook.styles.presets import OPENEYE, REFERENCE_BOND_LENGTH
 
 if TYPE_CHECKING:
@@ -39,9 +39,25 @@ def label_font_px(style: Style, ctx: CNotebookContext, bond_px: float) -> int:
     return max(1, round(size * float(_overrides(style).get("label_font_factor", 1.0))))
 
 
+def title_height_percent(style: Style) -> float:
+    """The title band height in percent, clamped to :data:`~cnotebook.styles.TITLE_HEIGHT_RANGE`.
+
+    Warns once when the style's value was outside the range.
+    """
+    low, high = TITLE_HEIGHT_RANGE
+    height = min(max(style.title_height, low), high)
+    if height != style.title_height:
+        warn_once(
+            f"rdkit-style-title_height-{style.name}-{style.title_height}",
+            f"Style {style.name!r}: title_height {style.title_height} is outside the {low} to "
+            f"{high} percent range OpenEye supports; using {height}",
+        )
+    return height
+
+
 def title_font_px(style: Style, ctx: CNotebookContext, total_height: float) -> int:
-    """Title font size in pixels: ``title_height`` percent of the image height (OpenEye rule)."""
-    return max(1, math.floor(total_height * style.title_height / 100 * ctx.title_font_scale))
+    """Title font size in pixels: clamped ``title_height`` percent of the image height (OpenEye rule)."""
+    return max(1, math.floor(total_height * title_height_percent(style) / 100 * ctx.title_font_scale))
 
 
 def _warn_unexpressible(style: Style) -> None:
