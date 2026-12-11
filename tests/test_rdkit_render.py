@@ -165,6 +165,21 @@ class TestRender:
         assert "stroke-width:2.0px" in svg
         assert re.search(r"<path class='atom-\d+'[^>]*fill='" + OPENEYE.atom_colors[8].hex().upper() + "'", svg)
 
+    def test_sparse_atom_palette_uses_default_atom_color(self):
+        """Elements missing from atom_colors take default_atom_color, not RDKit's own colour."""
+        import dataclasses
+
+        style = dataclasses.replace(
+            OPENEYE, name="sparse", atom_colors={6: OPENEYE.atom_colors[6]},
+            default_atom_color=Color(0, 255, 0),
+        )
+        disp, ctx = _display(_mol("C[Se]CO", title=""), image_format="svg", style=style)
+        palette = disp.draw_options["atomPalette"]
+        assert set(range(1, 119)) <= set(palette)
+        assert palette[34] == palette[8] == (0.0, 1.0, 0.0)
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        assert len(re.findall(r"<path class='atom-\d+'[^>]*fill='#00FF00'", svg, re.IGNORECASE)) >= 2
+
     def test_label_glyph_height(self):
         """Atom label capitals are fixedFontSize * the Liberation Sans cap height tall."""
         disp, ctx = _display(_mol("C=O", title=""), image_format="svg", structure_scale=1.0)

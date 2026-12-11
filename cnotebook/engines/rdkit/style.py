@@ -75,7 +75,9 @@ def draw_options_for(style: Style, ctx: CNotebookContext, mol: Chem.Mol, *, bond
     _warn_unexpressible(style)
     overrides = _overrides(style)
     default = style.default_atom_color.to_floats()[:3]
-    palette = {z: color.to_floats()[:3] for z, color in style.atom_colors.items()}
+    # updateAtomPalette merges into RDKit's per-element colours, so every element must be
+    # set explicitly for unlisted ones to fall back to default_atom_color.
+    palette = {z: style.atom_colors.get(z, style.default_atom_color).to_floats()[:3] for z in range(1, 119)}
     palette[0] = default
     palette[-1] = default
     return {
