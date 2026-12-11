@@ -121,7 +121,7 @@ exclude = ["*test*"]
 [tool.setuptools.package-data]
 
 # Include static files (JS, CSS) in the package
-cnotebook = ["py.typed", "grid/static/*", "c3d/static/*", "core/static/*"]
+cnotebook = ["py.typed", "grid/static/*", "c3d/static/*", "core/static/*", "fonts/*"]
 
 
 [tool.setuptools.dynamic]

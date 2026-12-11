@@ -1,0 +1,270 @@
+"""RDKit display, style application, rendering and canvas (spec C2, C3)."""
+
+import io
+import re
+from pathlib import Path
+
+import pytest
+
+Chem = pytest.importorskip("rdkit.Chem")
+from PIL import Image
+
+from cnotebook.core.context import CNotebookContext
+from cnotebook.core.render import make_depiction
+from cnotebook.core.types import Color, Highlight, Match, NativeCallback, ObjectKind
+from cnotebook.engines.rdkit import ENGINE
+from cnotebook.engines.rdkit.canvas import RDKitCanvas
+from cnotebook.engines.rdkit.display import RDKitDisplay
+from cnotebook.engines.rdkit.fonts import font_path
+from cnotebook.engines.rdkit.style import LIBERATION_CAP_HEIGHT, label_font_px, title_font_px
+from cnotebook.styles import OPENEYE
+
+
+def _mol(smiles="c1ccccc1CCO", title="MOL 1234"):
+    mol = Chem.MolFromSmiles(smiles)
+    if title:
+        mol.SetProp("_Name", title)
+    return mol
+
+
+def _display(mol=None, **ctx_options):
+    ctx = CNotebookContext(**ctx_options)
+    return make_depiction(mol if mol is not None else _mol(), ctx=ctx).display, ctx
+
+
+def _glyph_ys(svg, with_class):
+    pattern = r"<path class='atom-\d+' d='([^']*)'" if with_class else r"<path d='([^']*)' fill='#[0-9A-Fa-f]{6}'"
+    ys = []
+    for d in re.findall(pattern, svg):
+        ys += [float(y) for _x, y in re.findall(r"(-?[\d.]+)[ ,](-?[\d.]+)", d)]
+    return ys
+
+
+class TestFonts:
+    """The bundled font ships with its licence."""
+
+    def test_font_files(self):
+        """Regular and bold TrueType files exist next to the OFL licence."""
+        for bold in (False, True):
+            path = Path(font_path(bold=bold))
+            assert path.is_file()
+            assert path.read_bytes()[:4] == b"\x00\x01\x00\x00"
+        licence = (Path(font_path()).parent / "LICENSE-LiberationSans.txt").read_text()
+        assert "SIL OPEN FONT LICENSE Version 1.1" in licence
+        assert "Liberation" in licence
+
+
+class TestFontRules:
+    """Label and title sizes follow the OpenEye rules measured in the dev venv."""
+
+    @pytest.mark.parametrize(
+        ("bond_px", "font_scale", "expected"),
+        [(15, 1.0, 6), (22.5, 1.0, 9), (37.5, 1.0, 16), (75, 1.0, 32),
+         (15, 1.15, 6), (22.5, 1.15, 10), (30, 1.15, 13), (37.5, 1.15, 18), (75, 1.15, 36)],
+    )
+    def test_label_font_px(self, bond_px, font_scale, expected):
+        """floor(floor(12 * 4/3 * bond_px / 37.5) * atom_label_font_scale)."""
+        ctx = CNotebookContext(atom_label_font_scale=font_scale)
+        assert label_font_px(OPENEYE, ctx, bond_px) == expected
+
+    @pytest.mark.parametrize(("height", "expected"), [(53, 5), (79, 7), (132, 13), (263, 26)])
+    def test_title_font_px(self, height, expected):
+        """floor(title_height% of the image height)."""
+        assert title_font_px(OPENEYE, CNotebookContext(), height) == expected
+
+
+class TestDisplay:
+    """make_display builds an RDKitDisplay sized by the 4.x rules."""
+
+    def test_kind_and_fields(self):
+        """The display is a DISPLAY of this engine and carries the style's options."""
+        disp, _ctx = _display()
+        assert isinstance(disp, RDKitDisplay)
+        assert ENGINE.kind(disp) is ObjectKind.DISPLAY
+        assert disp.title == "MOL 1234"
+        assert disp.style_name == "openeye"
+        assert disp.draw_options["bondLineWidth"] == OPENEYE.bond_width
+        assert disp.bond_px == pytest.approx(OPENEYE.bond_length * 0.6)
+
+    def test_title_off(self):
+        """ctx.title=False and title_location='hidden' both remove the band."""
+        no_title, _ = _display(title=False)
+        hidden, _ = _display(style=OPENEYE.derive("hidden", title_location="hidden"))
+        with_title, _ = _display()
+        assert no_title.title == "" and hidden.title == ""
+        assert no_title.title_band() == 0.0
+        assert with_title.height > no_title.height
+
+    def test_fixed_scale_grows_with_structure_scale(self):
+        """A larger structure_scale gives a larger canvas."""
+        small, _ = _display(structure_scale=0.6)
+        big, _ = _display(structure_scale=1.2)
+        assert big.width > 1.7 * small.width
+
+    def test_explicit_size(self):
+        """Explicit width and height set the canvas."""
+        disp, _ = _display(width=300, height=200)
+        assert (disp.width, disp.height) == (300, 200)
+
+    def test_margin_is_percent_per_side(self):
+        """margin= replaces style.margin (5 percent); auto-scaled bonds shrink with 1 - 2m."""
+        ctx = CNotebookContext(auto_scale=True, width=200, height=200, title=False)
+        dep = make_depiction(_mol(), ctx=ctx)
+        at5 = ENGINE.make_display(dep, ctx, None)
+        at20 = ENGINE.make_display(dep, ctx, None, margin=20.0)
+        assert at20.bond_px / at5.bond_px == pytest.approx(0.6 / 0.9, rel=0.02)
+        assert at20.draw_options["marginX"] == pytest.approx(40.0)
+        assert at5.draw_options["marginX"] == pytest.approx(10.0)
+
+    def test_auto_scale_min_and_max(self):
+        """Under auto_scale, min sizes grow small drawings and max sizes shrink big ones."""
+        tiny, _ = _display(_mol("C", title=""), auto_scale=True, min_width=250, min_height=None)
+        assert tiny.width == pytest.approx(250)
+        huge, _ = _display(_mol("C" * 40, title=""), auto_scale=True, max_width=150)
+        assert huge.width == pytest.approx(150)
+
+    def test_copy_is_independent(self):
+        """copy() duplicates the molecule and every mutable field."""
+        disp, _ = _display()
+        dup = disp.copy()
+        dup.highlight_atoms[0] = Color(1, 2, 3)
+        dup.draw_options["bondLineWidth"] = 9.0
+        assert disp.highlight_atoms == {}
+        assert disp.draw_options["bondLineWidth"] == OPENEYE.bond_width
+        assert dup.mol is not disp.mol
+
+    def test_never_modifies_the_source(self):
+        """Displaying a molecule leaves it unchanged."""
+        mol = _mol()
+        before = Chem.MolToMolBlock(mol)
+        _display(mol)
+        assert Chem.MolToMolBlock(mol) == before
+
+
+class TestRender:
+    """PNG and SVG output."""
+
+    def test_png_size_follows_device_pixel_ratio(self):
+        """PNG pixels are the logical size times device_pixel_ratio; the logical size is kept."""
+        disp, ctx = _display(image_format="png", device_pixel_ratio=2.0)
+        image = ENGINE.render_display(disp, ctx)
+        assert image.mime_type == "image/png"
+        assert (image.logical_width, image.logical_height) == (disp.width, disp.height)
+        assert Image.open(io.BytesIO(image.data)).size == (round(disp.width * 2), round(disp.height * 2))
+
+    def test_svg_is_not_oversampled(self):
+        """SVG is written at the logical size."""
+        disp, ctx = _display(image_format="svg", device_pixel_ratio=2.0)
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        assert f"width='{round(disp.width)}px'" in svg
+
+    def test_bond_stroke_and_colours(self):
+        """Bonds use the style's width; oxygen's label uses the style's oxygen colour."""
+        disp, ctx = _display(image_format="svg")
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        assert "stroke-width:2.0px" in svg
+        assert re.search(r"<path class='atom-\d+'[^>]*fill='" + OPENEYE.atom_colors[8].hex().upper() + "'", svg)
+
+    def test_label_glyph_height(self):
+        """Atom label capitals are fixedFontSize * the Liberation Sans cap height tall."""
+        disp, ctx = _display(_mol("C=O", title=""), image_format="svg", structure_scale=1.0)
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        ys = _glyph_ys(svg, with_class=True)
+        expected = disp.draw_options["fixedFontSize"] * LIBERATION_CAP_HEIGHT
+        assert max(ys) - min(ys) == pytest.approx(expected, rel=0.1)
+
+    def test_title_glyphs_sit_in_the_band(self):
+        """The title is drawn with the bundled font inside the top band."""
+        disp, ctx = _display(image_format="svg", structure_scale=1.0)
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        ys = _glyph_ys(svg, with_class=False)
+        assert ys, "no title glyphs found"
+        assert max(ys) <= disp.title_band() + 1.0
+        assert max(ys) - min(ys) == pytest.approx(disp.draw_options["titleFontSize"] * LIBERATION_CAP_HEIGHT, rel=0.15)
+
+    def test_background(self):
+        """The background covers the whole canvas, including the title band; None is transparent."""
+        disp, ctx = _display(image_format="png", style=OPENEYE.derive("grey", background="#808080"))
+        corner = Image.open(io.BytesIO(ENGINE.render_display(disp, ctx).data)).convert("RGBA").getpixel((1, 1))
+        assert corner[:3] == (128, 128, 128)
+        clear, ctx = _display(image_format="png", style=OPENEYE.derive("clear", background=None))
+        corner = Image.open(io.BytesIO(ENGINE.render_display(clear, ctx).data)).convert("RGBA").getpixel((1, 1))
+        assert corner[3] == 0
+
+    def test_highlight_fields_render(self):
+        """Highlight fields set directly on the display are drawn (rules arrive in Task 23)."""
+        disp, ctx = _display(image_format="svg")
+        disp.highlight_atoms = {0: Color(255, 0, 0)}
+        disp.multi_highlights = [({1: [Color(0, 255, 0), Color(0, 0, 255)]}, {})]
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        assert "#00FF00" in svg.upper() or "#0000FF" in svg.upper()
+
+
+class TestRules:
+    """apply_rule in this stage."""
+
+    def test_native_callback_runs_for_rdkit_and_any(self):
+        """Callbacks restricted to rdkit or unrestricted run; openeye-only ones are skipped."""
+        disp, _ = _display()
+        seen = []
+        ENGINE.apply_rule(disp, NativeCallback(lambda d: seen.append("any"), None))
+        ENGINE.apply_rule(disp, NativeCallback(lambda d: seen.append("rdkit"), "rdkit"))
+        ENGINE.apply_rule(disp, NativeCallback(lambda d: seen.append("openeye"), "openeye"))
+        assert seen == ["any", "rdkit"]
+
+    def test_highlight_not_yet(self):
+        """Highlight rules report a capability error until Task 23."""
+        from cnotebook.core.types import EngineCapabilityError, HighlightStyle
+
+        disp, _ = _display()
+        with pytest.raises(EngineCapabilityError):
+            ENGINE.apply_rule(disp, Highlight((Match((0,)),), Color(255, 0, 0), HighlightStyle.STICK))
+
+    def test_context_callback_receives_rdkit_display(self):
+        """A context callback gets the per-render RDKitDisplay and may change its fields."""
+        def recolour(display):
+            assert isinstance(display, RDKitDisplay)
+            display.highlight_atoms = {0: Color(255, 0, 0)}
+
+        ctx = CNotebookContext(image_format="svg")
+        ctx.add_callback(recolour)
+        dep = make_depiction(_mol(), ctx=ctx)
+        assert dep.display.highlight_atoms == {0: Color(255, 0, 0)}
+
+
+class TestCanvas:
+    """RDKitCanvas draws text and composes displays."""
+
+    def test_text_svg(self):
+        """Text is drawn with the bundled font; baseline at y."""
+        canvas = RDKitCanvas(200, 200, "svg")
+        canvas.draw_text(100, 100, "EMPTY", size=20, color=Color(0, 0, 128))
+        image = canvas.finish()
+        assert image.mime_type == "image/svg+xml"
+        ys = _glyph_ys(image.data.decode(), with_class=False)
+        assert max(ys) == pytest.approx(100, abs=1.0)
+        assert max(ys) - min(ys) == pytest.approx(20 * LIBERATION_CAP_HEIGHT, rel=0.1)
+        assert "#000080" in image.data.decode().upper()
+
+    def test_png_with_display(self):
+        """A PNG canvas composes a display and honours the scale."""
+        disp, _ = _display()
+        canvas = RDKitCanvas(400, 300, "png", scale=2.0)
+        canvas.draw_display(disp, 10, 10, disp.width, disp.height)
+        canvas.draw_text(200, 290, "label", size=12, color=Color(0, 0, 0), align="center", bold=True)
+        image = canvas.finish()
+        assert Image.open(io.BytesIO(image.data)).size == (800, 600)
+        assert (image.logical_width, image.logical_height) == (400, 300)
+
+    def test_svg_with_display(self):
+        """An SVG canvas nests the display's SVG at the requested position."""
+        disp, _ = _display()
+        canvas = RDKitCanvas(400, 300, "svg")
+        canvas.draw_display(disp, 25, 30, disp.width, disp.height)
+        svg = canvas.finish().data.decode()
+        assert re.search(r"<svg[^>]* x='25(\.0)?' y='30(\.0)?'", svg)
+
+    def test_rejects_foreign_displays(self):
+        """Only RDKitDisplay objects can be drawn."""
+        with pytest.raises(TypeError):
+            RDKitCanvas(10, 10, "svg").draw_display(object(), 0, 0, 10, 10)

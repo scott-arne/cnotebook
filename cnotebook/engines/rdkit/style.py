@@ -1,0 +1,117 @@
+"""Turn a :class:`~cnotebook.styles.Style` into RDKit ``MolDrawOptions`` values."""
+
+from __future__ import annotations
+
+import math
+from typing import TYPE_CHECKING, Any
+
+from rdkit import Chem
+
+from cnotebook.core.errors import warn_once
+from cnotebook.engines.rdkit.depict import median_bond_length
+from cnotebook.styles import Style
+from cnotebook.styles.presets import OPENEYE, REFERENCE_BOND_LENGTH
+
+if TYPE_CHECKING:
+    from cnotebook.core.context import CNotebookContext
+
+LIBERATION_CAP_HEIGHT = 0.688
+"""Cap height of Liberation Sans as a fraction of the font size (1409/2048 units)."""
+
+TITLE_BASELINE_FACTOR = 0.585
+"""OpenEye puts the title baseline this many font sizes below the middle of the title band."""
+
+_SANS_FAMILIES = frozenset({"sans", "arial", "helvetica"})
+
+
+def _overrides(style: Style) -> dict[str, Any]:
+    return dict(style.engine_overrides.get("rdkit", {}))
+
+
+def label_font_px(style: Style, ctx: CNotebookContext, bond_px: float) -> int:
+    """Atom label font size in pixels.
+
+    OpenEye rounds twice: ``floor(floor(size * 4/3 * bond_px / 37.5) * label_font_scale)``,
+    measured for bond lengths 15-75 px and font scales 1.0 and 1.15.
+    """
+    base = math.floor(style.atom_label_font_size * 4 / 3 * bond_px / REFERENCE_BOND_LENGTH)
+    size = math.floor(base * ctx.atom_label_font_scale)
+    return max(1, round(size * float(_overrides(style).get("label_font_factor", 1.0))))
+
+
+def title_font_px(style: Style, ctx: CNotebookContext, total_height: float) -> int:
+    """Title font size in pixels: ``title_height`` percent of the image height (OpenEye rule)."""
+    return max(1, math.floor(total_height * style.title_height / 100 * ctx.title_font_scale))
+
+
+def _warn_unexpressible(style: Style) -> None:
+    # Only values that differ from the openeye preset warn; the preset itself is
+    # calibrated for RDKit, so ordinary RDKit notebooks stay quiet (spec section 13, policy 3).
+    if style.font_family.lower() not in _SANS_FAMILIES:
+        warn_once("rdkit-style-font_family",
+                  f"Style {style.name!r}: RDKit draws text with the bundled Liberation Sans; "
+                  f"font_family {style.font_family!r} is ignored")
+    if style.bond_color != style.atom_colors.get(6, style.default_atom_color):
+        warn_once("rdkit-style-bond_color",
+                  f"Style {style.name!r}: RDKit colours carbon bonds with the carbon atom colour; "
+                  "bond_color is ignored")
+    if style.wedge_style != OPENEYE.wedge_style:
+        warn_once("rdkit-style-wedge_style",
+                  f"Style {style.name!r}: RDKit has one hashed wedge style; wedge_style is ignored")
+    if style.aromatic_style == "circle":
+        warn_once("rdkit-style-aromatic_style",
+                  f"Style {style.name!r}: RDKit draws Kekule structures; aromatic_style 'circle' is ignored")
+    if style.hydrogen_style != OPENEYE.hydrogen_style:
+        warn_once("rdkit-style-hydrogen_style",
+                  f"Style {style.name!r}: RDKit uses its own hydrogen labelling; hydrogen_style is ignored")
+
+
+def draw_options_for(style: Style, ctx: CNotebookContext, mol: Chem.Mol, *, bond_px: float) -> dict[str, Any]:
+    """Snapshot of the drawing values for *style* at *bond_px*, in logical pixels.
+
+    ``titleBand`` and ``titleFontSize`` depend on the final canvas height and are added
+    by :func:`cnotebook.engines.rdkit.render.make_display`.
+    """
+    _warn_unexpressible(style)
+    overrides = _overrides(style)
+    default = style.default_atom_color.to_floats()[:3]
+    palette = {z: color.to_floats()[:3] for z, color in style.atom_colors.items()}
+    palette[0] = default
+    palette[-1] = default
+    return {
+        "fixedBondLength": bond_px / median_bond_length(mol),
+        "bondLineWidth": style.bond_width,
+        "scaleBondWidth": bool(ctx.bond_width_scaling or style.bond_width_scaling),
+        "multipleBondOffset": style.double_bond_offset * float(overrides.get("multiple_bond_offset_factor", 1.0)),
+        "fixedFontSize": label_font_px(style, ctx, bond_px),
+        "atomPalette": palette,
+        "background": None if style.background is None else style.background.to_floats(),
+        "highlightColour": style.highlight_color.to_floats(),
+        "titleColour": style.title_color.to_floats(),
+        "titleBaselineShift": float(overrides.get("title_baseline_shift", 0.0)),
+        "canvasExtraPx": float(overrides.get("canvas_extra_px", 0.0)),
+    }
+
+
+def apply_draw_options(opts: Any, values: dict[str, Any], *, scale: float, font_file: str) -> None:
+    """Write a snapshot into an RDKit ``MolDrawOptions``, oversampled by *scale*.
+
+    The font file takes effect at the next ``DrawMolecule`` call, so callers that only
+    draw text must call ``DrawMolecule(Chem.Mol())`` first.
+    """
+    opts.fixedBondLength = values["fixedBondLength"] * scale
+    opts.scaleBondWidth = values["scaleBondWidth"]
+    # A fixed (unscaled) stroke is in canvas pixels, so it must grow with the oversampling.
+    opts.bondLineWidth = values["bondLineWidth"] * (1.0 if values["scaleBondWidth"] else scale)
+    opts.multipleBondOffset = values["multipleBondOffset"]
+    font_size = max(1, round(values["fixedFontSize"] * scale))
+    opts.minFontSize = 1
+    opts.maxFontSize = max(1000, font_size)
+    opts.fixedFontSize = font_size
+    opts.padding = 0.0
+    opts.fontFile = font_file
+    opts.addStereoAnnotation = False
+    opts.prepareMolsBeforeDrawing = True
+    opts.clearBackground = False
+    opts.updateAtomPalette(values["atomPalette"])
+    opts.setHighlightColour(values["highlightColour"][:3])

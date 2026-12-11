@@ -40,7 +40,7 @@ _EXTRAS = {
     "dev": {"invoke": "", "build": "", "twine": "", "pytest": "", "ruff": "~=0.16.6", "mypy": "~=2.3.1"},
 }
 
-_PACKAGE_DATA = ["py.typed", "grid/static/*", "c3d/static/*", "core/static/*"]
+_PACKAGE_DATA = ["py.typed", "grid/static/*", "c3d/static/*", "core/static/*", "fonts/*"]
 
 
 def _pyproject():

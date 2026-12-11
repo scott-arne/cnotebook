@@ -22,6 +22,11 @@ def kind(obj: object) -> ObjectKind | None:
     """Classify an RDKit object; ``None`` for anything this engine does not own."""
     if isinstance(obj, Chem.Mol):
         return ObjectKind.QUERY if is_query(obj) else ObjectKind.MOLECULE
+    # Imported here because display imports style, which imports depict.
+    from cnotebook.engines.rdkit.display import RDKitDisplay
+
+    if isinstance(obj, RDKitDisplay):
+        return ObjectKind.DISPLAY
     return None
 
 

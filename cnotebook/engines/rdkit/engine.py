@@ -8,9 +8,18 @@ from typing import Any, Literal, NoReturn
 
 from rdkit import Chem, rdBase
 
-from cnotebook.core.types import EngineCapabilityError, FingerprintSpec, Match, ObjectKind
+from cnotebook.core.types import (
+    EngineCapabilityError,
+    FingerprintSpec,
+    Match,
+    NativeCallback,
+    ObjectKind,
+    RenderedImage,
+)
 from cnotebook.engines.base import AlignmentReference, Capability, FingerprintOverlap, MCSOptions, PrepareOptions
-from cnotebook.engines.rdkit import depict, molecules
+from cnotebook.engines.rdkit import depict, molecules, render
+from cnotebook.engines.rdkit.canvas import RDKitCanvas
+from cnotebook.engines.rdkit.display import RDKitDisplay
 
 _DEFAULT_PREPARE = PrepareOptions()
 _DEFAULT_MCS = MCSOptions()
@@ -84,29 +93,38 @@ class RDKitEngine:
 
     def make_display(self, depiction: Any, ctx: Any, style: Any, *, width: float | None = None,
                      height: float | None = None, scale: float | None = None,
-                     hide_title: bool = False, margin: float | None = None) -> Any:
-        _not_yet("make_display")
+                     hide_title: bool = False, margin: float | None = None) -> RDKitDisplay:
+        return render.make_display(depiction, ctx, style, width=width, height=height,
+                                   scale=scale, hide_title=hide_title, margin=margin)
 
-    def apply_rule(self, display: Any, rule: Any) -> None:
-        _not_yet("apply_rule")
+    def apply_rule(self, display: RDKitDisplay, rule: Any) -> None:
+        if isinstance(rule, NativeCallback):
+            if rule.engine in (None, self.name):
+                rule.func(display)
+            return
+        # Task 23 implements Highlight, HighlightOverlay and BondColors.
+        raise EngineCapabilityError("highlighting", self.name)
 
-    def display_molecule(self, display: Any) -> Any:
-        _not_yet("display_molecule")
+    def display_molecule(self, display: RDKitDisplay) -> Chem.Mol:
+        return display.mol
 
-    def display_size(self, display: Any) -> tuple[float, float]:
-        _not_yet("display_size")
+    def display_size(self, display: RDKitDisplay) -> tuple[float, float]:
+        return display.width, display.height
 
-    def display_scale(self, display: Any) -> float:
-        _not_yet("display_scale")
+    def display_scale(self, display: RDKitDisplay) -> float:
+        return display.bond_px
 
-    def copy_display(self, display: Any) -> Any:
-        _not_yet("copy_display")
+    def copy_display(self, display: RDKitDisplay) -> RDKitDisplay:
+        return display.copy()
 
-    def render_display(self, display: Any, ctx: Any) -> Any:
-        _not_yet("render_display")
+    def render_display(self, display: RDKitDisplay, ctx: Any) -> RenderedImage:
+        fmt = ctx.image_format
+        oversample = ctx.device_pixel_ratio if fmt == "png" else 1.0
+        mime = "image/png" if fmt == "png" else "image/svg+xml"
+        return RenderedImage(display.render(fmt, oversample), mime, display.width, display.height)
 
-    def canvas(self, width: float, height: float, image_format: str, *, scale: float = 1.0) -> Any:
-        _not_yet("canvas")
+    def canvas(self, width: float, height: float, image_format: str, *, scale: float = 1.0) -> RDKitCanvas:
+        return RDKitCanvas(width, height, image_format, scale=scale)
 
     def scale_bond_widths(self, display: Any, factor: float) -> None:
         _not_yet("scale_bond_widths")
