@@ -598,6 +598,7 @@ Policy:
 - **Parity bond length from atom coordinates; quinine investigated (Task 22 checkpoint).** Rejected: relaxing the title and stroke tolerances, and accepting every remaining gap without investigation.
 - **CoordGen layout with the long axis horizontal stays the RDKit orientation for fresh coordinates (Task 22 checkpoint).** The toolkits' layouts differ anyway, so matching orientation alone would not make fresh layouts identical. Rejected: probing and imitating OpenEye's default orientation rule.
 - **Style margins capped at 40% and title heights clamped to 5-25% on both engines (Task 18).** OpenEye segfaults at margins 45 and 50 and ignores title heights outside 5-25; both engines clamp with a one-time warning. Rejected: keeping OpenEye's 50% margin limit, and imitating OpenEye's silent fallback for out-of-range title heights.
+- **One-side AutoScale fit room is an accepted difference (Task 57, 2026-12-11).** With one side set under `auto_scale`, OpenEye fits each molecule into more room than its label boxes or glyphs need (CCO fits 1.20 bond lengths high and draws 1.09), and three fix rounds could not model it. The nine cases this leaves outside 5% (CCO at three one-side settings +5.6% to +6.2%, propene +15.3%, [He] and [H][H] with no minimum size, methane at `min_height` 70 +5.9%) stay asserted with their measured sizes in `tests/test_rdkit_render.py`. Placement under `auto_scale` is not asserted. Every other C4 tolerance still holds. Rejected: a fourth fix round on the fit room.
 
 ## 15. Risks
 
