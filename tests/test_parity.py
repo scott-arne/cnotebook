@@ -45,3 +45,43 @@ class TestParity:
         if metric not in metrics:
             pytest.skip(f"{name} has nothing to measure for {metric}")
         assert metric not in failures(metrics), f"{name} {metric} = {metrics[metric]:.4f}"
+
+
+class TestDrawingUnit:
+    """The RDKit bond scale comes from the atom centres RDKit drew, not from ``fixedBondLength``."""
+
+    @staticmethod
+    def _rd_display(smiles, **ctx_options):
+        _oemol, rdmol = shared_pair(smiles)
+        return make_depiction(rdmol, ctx=CNotebookContext(image_format="svg", **ctx_options)).display
+
+    def test_unlabelled_bonds_are_drawn_at_the_fixed_bond_length(self):
+        """Butane fits its panel, so the drawn scale is the configured one."""
+        disp = self._rd_display("CCCC")
+        assert drawing_unit_px(disp) == pytest.approx(disp.draw_options["fixedBondLength"], rel=0.01)
+
+    @pytest.mark.parametrize("smiles", ["C[Mg]Br", "N.N.Cl[Pt]Cl", "[13CH3]O"])
+    def test_detects_shrinking_when_every_bond_touches_a_label(self, smiles):
+        """With every bond at a labelled atom, a panel too small for the structure shows up as a shorter bond.
+
+        Halving the canvas makes RDKit shrink the structure; ``fixedBondLength`` stays the same.
+        """
+        disp = self._rd_display(smiles, structure_scale=1.0)
+        small = disp.copy()
+        small.width, small.height = disp.width / 2, disp.height / 2
+        assert small.draw_options["fixedBondLength"] == disp.draw_options["fixedBondLength"]
+        assert drawing_unit_px(small) < 0.75 * drawing_unit_px(disp)
+
+    def test_metric_reports_the_drawn_shrinkage(self):
+        """Methylmagnesium bromide is drawn smaller than fixedBondLength at 1.0; bond_length says so."""
+        oemol, rdmol = shared_pair("C[Mg]Br")
+        ctx = CNotebookContext(image_format="svg", structure_scale=1.0)
+        rd_disp = make_depiction(rdmol, ctx=ctx).display
+        oe_unit = drawing_unit_px(make_depiction(oemol, ctx=ctx).display)
+        rd_unit = drawing_unit_px(rd_disp)
+        assert rd_unit < 0.97 * rd_disp.draw_options["fixedBondLength"]
+        metrics = measure_pair(render_molecule(oemol, format="svg", ctx=ctx).decode(),
+                               render_molecule(rdmol, format="svg", ctx=ctx).decode(), rdmol, OPENEYE,
+                               oe_unit_px=oe_unit, rd_unit_px=rd_unit)
+        assert metrics["bond_length"] == pytest.approx(rd_unit / oe_unit - 1.0)
+        assert metrics["bond_length"] < -TOLERANCES["bond_length"]

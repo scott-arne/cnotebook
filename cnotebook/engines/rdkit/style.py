@@ -82,6 +82,25 @@ def _warn_unexpressible(style: Style) -> None:
                   f"Style {style.name!r}: RDKit uses its own hydrogen labelling; hydrogen_style is ignored")
 
 
+def carbon_labels(mol: Chem.Mol) -> dict[int, str]:
+    """Labels for carbons that OpenEye draws with a symbol and RDKit would leave bare.
+
+    OpenEye labels both carbons of a molecule that is nothing but two bonded carbons
+    (ethane, ethene, ethyne) with a plain "C", so the molecule is not drawn as a bare
+    line; probed on OpenEye 2026.1 (Task 57). A carbon RDKit labels anyway (charge,
+    isotope, radical, atom map) keeps RDKit's label.
+    """
+    if mol.GetNumAtoms() != 2 or mol.GetNumBonds() != 1:
+        return {}
+    if any(atom.GetAtomicNum() != 6 for atom in mol.GetAtoms()):
+        return {}
+    return {
+        atom.GetIdx(): "C" for atom in mol.GetAtoms()
+        if not (atom.GetFormalCharge() or atom.GetIsotope() or atom.GetNumRadicalElectrons()
+                or atom.GetAtomMapNum())
+    }
+
+
 def draw_options_for(style: Style, ctx: CNotebookContext, mol: Chem.Mol, *, bond_px: float) -> dict[str, Any]:
     """Snapshot of the drawing values for *style* at *bond_px*, in logical pixels.
 
@@ -108,6 +127,7 @@ def draw_options_for(style: Style, ctx: CNotebookContext, mol: Chem.Mol, *, bond
         "titleColour": style.title_color.to_floats(),
         "titleBaselineShift": float(overrides.get("title_baseline_shift", 0.0)),
         "canvasExtraPx": float(overrides.get("canvas_extra_px", 0.0)),
+        "atomLabels": carbon_labels(mol),
     }
 
 
@@ -131,5 +151,7 @@ def apply_draw_options(opts: Any, values: dict[str, Any], *, scale: float, font_
     opts.addStereoAnnotation = False
     opts.prepareMolsBeforeDrawing = True
     opts.clearBackground = False
+    for index, label in values.get("atomLabels", {}).items():
+        opts.atomLabels[index] = label
     opts.updateAtomPalette(values["atomPalette"])
     opts.setHighlightColour(values["highlightColour"][:3])

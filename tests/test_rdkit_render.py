@@ -10,7 +10,7 @@ Chem = pytest.importorskip("rdkit.Chem")
 from PIL import Image
 
 from cnotebook.core.context import CNotebookContext
-from cnotebook.core.render import make_depiction
+from cnotebook.core.render import make_depiction, render_molecule
 from cnotebook.core.types import Color, Highlight, Match, NativeCallback, ObjectKind, Orientation
 from cnotebook.engines.base import PrepareOptions
 from cnotebook.engines.rdkit import ENGINE
@@ -289,8 +289,9 @@ class TestRender:
         assert "#00FF00" in svg.upper() or "#0000FF" in svg.upper()
 
 
-def _ethane(orientation):
-    return ENGINE.prepare_2d(_mol("CC", title=""), PrepareOptions(clear_coords=True, orientation=orientation))
+def _linear(orientation):
+    # But-2-yne: drawn without labels on both engines; ethane gets OpenEye's "C" labels.
+    return ENGINE.prepare_2d(_mol("CC#CC", title=""), PrepareOptions(clear_coords=True, orientation=orientation))
 
 
 class TestLinearMolecules:
@@ -299,7 +300,7 @@ class TestLinearMolecules:
     @pytest.mark.parametrize("orientation", [Orientation.HORIZONTAL, Orientation.VERTICAL])
     def test_logical_size_covers_the_stroke(self, orientation):
         """The thin axis is at least the bond stroke wide, so neither dimension collapses to 0."""
-        disp, _ = _display(_ethane(orientation))
+        disp, _ = _display(_linear(orientation))
         stroke = disp.draw_options["bondLineWidth"]
         assert min(disp.width, disp.height) >= stroke + 1
         assert max(disp.width, disp.height) > 20
@@ -308,9 +309,9 @@ class TestLinearMolecules:
     def test_png_shows_the_bond(self, orientation):
         """PNG pixels follow the logical size, and dark bond pixels run the bond's length.
 
-        Ethane is smaller than OpenEye's minimum canvas, so the canvas is wider than the bond.
+        But-2-yne's thin side is raised to OpenEye's minimum canvas.
         """
-        disp, ctx = _display(_ethane(orientation), image_format="png", device_pixel_ratio=2.0)
+        disp, ctx = _display(_linear(orientation), image_format="png", device_pixel_ratio=2.0)
         image = Image.open(io.BytesIO(ENGINE.render_display(disp, ctx).data)).convert("RGBA")
         assert image.size == (round(disp.width * 2), round(disp.height * 2))
         dark = [(x, y) for x in range(image.width) for y in range(image.height)
@@ -325,7 +326,7 @@ class TestLinearMolecules:
         RDKit shrinks the whole drawing when the panel is thinner than it needs, so the
         length check catches a canvas that is positive but still too thin.
         """
-        disp, ctx = _display(_ethane(orientation), image_format="svg")
+        disp, ctx = _display(_linear(orientation), image_format="svg")
         svg = ENGINE.render_display(disp, ctx).data.decode()
         match = re.search(r"<path class='bond-0[^']*' d='([^']*)'[^>]*stroke-width:([\d.]+)px", svg)
         assert match, "no bond path"
@@ -489,26 +490,41 @@ _PROBE_SETTINGS = {
     "width-150": {"width": 150},
     "height-150": {"height": 150},
     "width-height-150": {"width": 150, "height": 150},
+    "auto-width-150": {"auto_scale": True, "width": 150},
+    "auto-height-150": {"auto_scale": True, "height": 150},
+    "auto-width-height-150": {"auto_scale": True, "width": 150, "height": 150},
+    "auto-no-min-width-150": {"auto_scale": True, "width": 150, "min_width": None, "min_height": None},
+    "auto-no-min-height-150": {"auto_scale": True, "height": 150, "min_width": None, "min_height": None},
 }
-# Differences that are not about the minimum canvas (spec C4 checkpoint outcome).
-_PROBE_EXCLUDED = {
-    ("CC", "fixed-1.0"): "ethane: OpenEye labels both methyls, RDKit draws a bare bond with a 2-unit cross axis",
-    ("CC", "fixed-1.0-untitled"): "ethane: as above",
-    ("CC", "auto-no-min"): "ethane: as above",
-    ("CC", "auto-no-min-untitled"): "ethane: as above",
-    ("CC", "width-150"): "ethane: as above (OpenEye's labels give it the 50-pixel minimum)",
-    ("CC", "height-150"): "ethane: as above (OpenEye's labels give it the 50-pixel minimum)",
+_ETHANE_LABEL_BOX = ("OpenEye's box around a 'C' label is about 2 px per side wider at font 18 than "
+                     "the glyph RDKit draws, and ethane's width is all bond and labels")
+_AUTOSCALE_FIT = ("with one side set, OpenEye's AutoScale fits more room around labels and terminal "
+                  "double bonds than it draws (CCO 1.20 bond lengths high against 1.09 drawn, propene "
+                  "1.73 wide against 1.50 drawn); RDKit fits the extent it draws")
+_LONE_LABEL_FIT = ("with one side set, OpenEye fits a molecule that is only labels by its own label boxes, "
+                   "not the glyphs; OpenEye's layout puts both atoms of [H][H] on one point")
+# Cases outside the C4 canvas tolerance, as {(smiles, setting): (OpenEye size, RDKit size, cause)}.
+# The test asserts these sizes, so a change in either engine shows up.
+_PROBE_DOCUMENTED = {
+    ("CC", "fixed-1.0"): ((59, 50), (55, 50), _ETHANE_LABEL_BOX),
+    ("CC", "fixed-1.0-untitled"): ((59, 50), (55, 50), _ETHANE_LABEL_BOX),
+    ("CC", "auto-no-min"): ((59, 50), (55, 50), _ETHANE_LABEL_BOX),
+    ("CC", "auto-no-min-untitled"): ((59, 50), (55, 50), _ETHANE_LABEL_BOX),
+    ("[H][H]", "auto-no-min-width-150"): ((150, 80), (150, 56), _LONE_LABEL_FIT),
+    ("[H][H]", "auto-no-min-height-150"): ((50, 150), (82, 150), _LONE_LABEL_FIT),
+    ("[He]", "auto-no-min-width-150"): ((150, 64), (150, 57), _LONE_LABEL_FIT),
+    ("[He]", "auto-no-min-height-150"): ((94, 150), (76, 150), _LONE_LABEL_FIT),
+    ("CCO", "auto-height-150"): ((231, 150), (258, 150), _AUTOSCALE_FIT),
+    ("CCO", "auto-no-min-width-150"): ((150, 81), (150, 88), _AUTOSCALE_FIT),
+    ("CCO", "auto-no-min-height-150"): ((231, 150), (258, 150), _AUTOSCALE_FIT),
+    ("C=CC", "auto-no-min-width-150"): ((150, 85), (150, 108), _AUTOSCALE_FIT),
+    (_ASPIRIN, "auto-no-min-height-150"): ((104, 150), (112, 150), _AUTOSCALE_FIT),
 }
 
 
 def _probe_params():
-    params = []
-    for smiles in _PROBE_MOLECULES:
-        for setting in _PROBE_SETTINGS:
-            reason = _PROBE_EXCLUDED.get((smiles, setting))
-            marks = [pytest.mark.skip(reason=reason)] if reason else []
-            params.append(pytest.param(smiles, setting, id=f"{smiles}-{setting}", marks=marks))
-    return params
+    return [pytest.param(smiles, setting, id=f"{smiles}-{setting}")
+            for smiles in _PROBE_MOLECULES for setting in _PROBE_SETTINGS]
 
 
 def _ink_box(svg, band_top, band_bottom):
@@ -527,7 +543,10 @@ class TestMinimumCanvas:
 
     @pytest.mark.parametrize(("smiles", "setting"), _probe_params())
     def test_canvas_matches_openeye(self, smiles, setting):
-        """RDKit's canvas is within the C4 canvas tolerance (5%) of OpenEye's."""
+        """RDKit's canvas is within the C4 canvas tolerance (5%) of OpenEye's.
+
+        The few cases outside it are listed, with their cause, in ``_PROBE_DOCUMENTED``.
+        """
         from tests.parity import shared_pair
 
         oe_engine = _openeye_engine()
@@ -535,6 +554,12 @@ class TestMinimumCanvas:
         ctx = CNotebookContext(**_PROBE_SETTINGS[setting])
         oe_w, oe_h = oe_engine.display_size(make_depiction(oemol, ctx=ctx).display)
         rd_w, rd_h = ENGINE.display_size(make_depiction(rdmol, ctx=ctx).display)
+        documented = _PROBE_DOCUMENTED.get((smiles, setting))
+        if documented is not None:
+            oe_size, rd_size, _cause = documented
+            assert (oe_w, oe_h) == pytest.approx(oe_size, abs=1)
+            assert (rd_w, rd_h) == pytest.approx(rd_size, abs=1)
+            return
         assert rd_w == pytest.approx(oe_w, rel=0.05)
         assert rd_h == pytest.approx(oe_h, rel=0.05)
 
@@ -592,6 +617,168 @@ class TestMinimumCanvas:
         assert (disp.width, disp.height) == (150, 50)
         bare, _ = _display(_mol("CCCC", title=""), width=150)
         assert bare.height < 50
+
+
+def _oe_atom_centroid(display):
+    mol = display.GetMolecule()
+    points = [display.GetAtomDisplay(atom).GetCoords() for atom in mol.GetAtoms()]
+    return (sum(p.GetX() for p in points) / len(points), sum(p.GetY() for p in points) / len(points))
+
+
+def _rd_atom_centroid(display):
+    drawer = display._drawer("svg")
+    points = [drawer.GetDrawCoords(i) for i in range(display.mol.GetNumAtoms())]
+    return (sum(p.x for p in points) / len(points), sum(p.y for p in points) / len(points))
+
+
+_LABEL_BOX_PLACEMENT = ("in a minimum canvas OpenEye centres its own label box, which reaches higher above "
+                        "the atom (and, for H2O, to the left) than the glyphs RDKit centres")
+# RDKit's atom centroid minus OpenEye's, in pixels, at the default size (0.6, titled).
+_PLACEMENT_DOCUMENTED = {
+    "C": (0.0, -7.5),
+    "[He]": (2.6, -5.8),
+    "[Na+]": (0.5, -5.8),
+    "O": (11.1, -7.5),
+    "CC": (0.0, -5.8),
+    "CO": (-5.0, -5.8),
+}
+
+
+class TestLabelledPlacement:
+    """Where labelled molecules sit on the canvas, against OpenEye on the same coordinates."""
+
+    @pytest.mark.parametrize(("smiles", "scale"), [
+        ("CCO", 0.6), ("CCO", 1.0), (_ASPIRIN, 0.6), (_ASPIRIN, 1.0), ("CC(=O)[O-]", 1.0),
+        ("C[n+]1ccccc1", 1.0), ("CC", 1.0), ("CO", 1.0),
+    ])
+    def test_atoms_sit_where_openeye_puts_them(self, smiles, scale):
+        """Above the minimum canvas, the atom centroids agree within 3 px plus half the canvas difference."""
+        from tests.parity import shared_pair
+
+        oe_engine = _openeye_engine()
+        oemol, rdmol = shared_pair(smiles)
+        ctx = CNotebookContext(image_format="svg", structure_scale=scale)
+        oe_disp = make_depiction(oemol, ctx=ctx).display
+        rd_disp = make_depiction(rdmol, ctx=ctx).display
+        assert rd_disp.draw_options["atomLabels"] or re.search(
+            r"class='atom-\d+'", ENGINE.render_display(rd_disp, ctx).data.decode())
+        (oe_x, oe_y), (rd_x, rd_y) = _oe_atom_centroid(oe_disp), _rd_atom_centroid(rd_disp)
+        oe_w, oe_h = oe_engine.display_size(oe_disp)
+        assert rd_x == pytest.approx(oe_x, abs=3 + abs(rd_disp.width - oe_w) / 2)
+        assert rd_y == pytest.approx(oe_y, abs=3 + abs(rd_disp.height - oe_h) / 2)
+
+    @pytest.mark.parametrize("smiles", list(_PLACEMENT_DOCUMENTED))
+    def test_minimum_canvas_offset_is_documented(self, smiles):
+        """In the minimum canvas RDKit's labelled atoms sit by the documented offset from OpenEye's."""
+        from tests.parity import shared_pair
+
+        _openeye_engine()
+        oemol, rdmol = shared_pair(smiles)
+        ctx = CNotebookContext(image_format="svg")
+        (oe_x, oe_y) = _oe_atom_centroid(make_depiction(oemol, ctx=ctx).display)
+        (rd_x, rd_y) = _rd_atom_centroid(make_depiction(rdmol, ctx=ctx).display)
+        assert (rd_x - oe_x, rd_y - oe_y) == pytest.approx(_PLACEMENT_DOCUMENTED[smiles], abs=1.0)
+
+
+class TestCarbonLabels:
+    """OpenEye labels both carbons of a two-carbon molecule; RDKit does the same (Task 57)."""
+
+    @pytest.mark.parametrize(("smiles", "expected"), [
+        ("CC", {0: "C", 1: "C"}), ("C=C", {0: "C", 1: "C"}), ("C#C", {0: "C", 1: "C"}),
+        ("[CH2]C", {1: "C"}), ("[13CH3]C", {1: "C"}), ("C", {}), ("CO", {}), ("CCC", {}),
+        ("CC.CC", {}), ("CC.O", {}), ("C.C", {}),
+    ])
+    def test_labels(self, smiles, expected):
+        """Only a molecule that is two bonded carbons gets labels, and only on carbons RDKit leaves bare."""
+        from cnotebook.engines.rdkit.style import carbon_labels
+
+        assert carbon_labels(Chem.MolFromSmiles(smiles)) == expected
+
+    def test_ethane_svg_draws_both_labels(self):
+        """Both carbons get a label glyph, and the bond still joins them."""
+        disp, ctx = _display(_mol("CC", title=""), image_format="svg")
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        assert sorted(set(re.findall(r"<path class='(atom-\d+)' d=", svg))) == ["atom-0", "atom-1"]
+        assert "class='bond-0 atom-0 atom-1'" in svg
+
+    @pytest.mark.parametrize("smiles", ["C", "CC", "C=C", "C#C", "CO", "CN", "CCC", "CC(C)C", "CC.CC",
+                                        "[CH2]C", "C=C=C"])
+    def test_labelled_carbons_match_openeye(self, smiles):
+        """The number of carbon labels RDKit draws equals OpenEye's on the same coordinates."""
+        from tests.parity import shared_pair
+
+        _openeye_engine()
+        oemol, rdmol = shared_pair(smiles)
+        ctx = CNotebookContext(image_format="svg", title=False)
+        oe_svg = render_molecule(oemol, format="svg", ctx=ctx).decode()
+        rd_svg = render_molecule(rdmol, format="svg", ctx=ctx).decode()
+        oe_carbons = sum(1 for text in re.findall(r"<text[^>]*>([^<]*)</text>", oe_svg) if text.strip() == "C")
+        labelled = {int(i) for i in re.findall(r"<path class='atom-(\d+)' d=", rd_svg)}
+        rd_carbons = sum(1 for i in labelled if rdmol.GetAtomWithIdx(i).GetAtomicNum() == 6)
+        assert rd_carbons == oe_carbons
+
+
+_LIMITS = {
+    "max-width-40": {"max_width": 40}, "max-width-50": {"max_width": 50},
+    "max-width-55": {"max_width": 55}, "max-width-57": {"max_width": 57},
+    "max-height-40": {"max_height": 40}, "max-height-50": {"max_height": 50},
+    "max-height-60": {"max_height": 60},
+    "min-width-40": {"min_width": 40}, "min-width-56": {"min_width": 56}, "min-width-60": {"min_width": 60},
+    "min-height-40": {"min_height": 40}, "min-height-63": {"min_height": 63}, "min-height-70": {"min_height": 70},
+}
+# {(smiles, limit): (OpenEye size, RDKit size, cause)} for cases outside the 5% tolerance.
+_LIMITS_DOCUMENTED = {
+    ("C", "min-height-70"): ((51, 70), (54, 70), _LONE_LABEL_FIT),
+}
+
+
+class TestSizeLimitsAroundTheFloor:
+    """Under auto_scale, min/max sizes see the canvas with OpenEye's minimum applied (Task 57).
+
+    4.x ``create_molecule_display`` compares the limits with the display OpenEye built,
+    minimum canvas included, and rebuilds it with the limited side set.
+    """
+
+    @pytest.mark.parametrize("limit", list(_LIMITS))
+    @pytest.mark.parametrize("smiles", ["C", "CO", "[He]", "C=CC", "c1ccccc1"])
+    def test_matches_openeye(self, smiles, limit):
+        """Limits below, at and around the 50/56 px floors give OpenEye's canvas within 5%."""
+        from tests.parity import shared_pair
+
+        oe_engine = _openeye_engine()
+        oemol, rdmol = shared_pair(smiles)
+        ctx = CNotebookContext(auto_scale=True, **{"min_width": None, "min_height": None, **_LIMITS[limit]})
+        oe_w, oe_h = oe_engine.display_size(make_depiction(oemol, ctx=ctx).display)
+        rd_w, rd_h = ENGINE.display_size(make_depiction(rdmol, ctx=ctx).display)
+        documented = _LIMITS_DOCUMENTED.get((smiles, limit))
+        if documented is not None:
+            oe_size, rd_size, _cause = documented
+            assert (oe_w, oe_h) == pytest.approx(oe_size, abs=1)
+            assert (rd_w, rd_h) == pytest.approx(rd_size, abs=1)
+            return
+        assert rd_w == pytest.approx(oe_w, rel=0.05)
+        assert rd_h == pytest.approx(oe_h, rel=0.05)
+
+    @pytest.mark.parametrize("max_width", [40, 45, 50, 55])
+    def test_max_width_below_the_floor_is_honoured(self, max_width):
+        """Methane's 56 px floor does not override a smaller max_width."""
+        disp, _ = _display(_mol("C", title=""), auto_scale=True, min_width=None, min_height=None,
+                           max_width=max_width)
+        assert disp.width == max_width
+
+    @pytest.mark.parametrize("max_height", [40, 45, 50, 55])
+    def test_max_height_below_the_floor_is_honoured(self, max_height):
+        """Methane's 56 px floor does not override a smaller max_height."""
+        disp, _ = _display(_mol("C", title=""), auto_scale=True, min_width=None, min_height=None,
+                           max_height=max_height)
+        assert disp.height == max_height
+
+    def test_min_below_the_floor_keeps_the_floor(self):
+        """A min_width below the floor changes nothing: the floored canvas already meets it."""
+        disp, _ = _display(_mol("C", title=""), auto_scale=True, min_width=40, min_height=None)
+        assert (disp.width, disp.height) == (56, 56)
+        disp, _ = _display(_mol("C", title=""), auto_scale=True, min_width=None, min_height=40)
+        assert (disp.width, disp.height) == (56, 56)
 
 
 def _png_chunks(data):

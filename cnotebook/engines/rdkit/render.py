@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from rdkit import Chem
@@ -99,14 +100,32 @@ def _axis_extent(centre: list[float], ink: list[float], values: dict[str, Any]) 
     return float(math.ceil(max(ink) - min(ink)))
 
 
-def _fit(natural_w: float, natural_h: float, width: float, height: float) -> tuple[float, float]:
-    if width and height:
-        return width, height
-    if width:
-        return width, width * natural_h / natural_w
-    if height:
-        return height * natural_w / natural_h, height
-    return natural_w, natural_h
+def _fill_side(extent: Callable[[float], float], reference: float, room: float) -> float:
+    """The bond length at which the structure's *extent* along one axis fills *room* pixels.
+
+    The extent is not proportional to the bond length (the stroke width is fixed and
+    label fonts are whole pixels), so scaling the natural size by the requested side
+    gives the wrong other side for small or labelled molecules. A few secant steps on the
+    measured extent find the bond length instead; the result never overfills *room*.
+    """
+    b0, e0 = reference, extent(reference)
+    b1 = reference * room / max(e0, 1.0)
+    for _ in range(4):
+        e1 = extent(b1)
+        if abs(e1 - room) < 0.5 or e1 == e0:
+            break
+        b0, e0, b1 = b1, e1, max(1e-3, b1 + (room - e1) * (b1 - b0) / (e1 - e0))
+    e1 = extent(b1)
+    return b1 * room / e1 if e1 > room else b1
+
+
+def _flat_axes(mol: Chem.Mol) -> tuple[bool, bool]:
+    """Whether the atoms' x and y coordinates each span less than RDKit's 1e-4 unit threshold."""
+    if mol.GetNumConformers() == 0 or mol.GetNumAtoms() == 0:
+        return True, True
+    positions = mol.GetConformer().GetPositions()
+    spans = positions[:, :2].max(axis=0) - positions[:, :2].min(axis=0)
+    return bool(spans[0] < 1e-4), bool(spans[1] < 1e-4)
 
 
 def _has_chain_multiple_bond(mol: Chem.Mol) -> bool:
@@ -131,9 +150,11 @@ def _minimum_canvas(natural_w: float, natural_h: float, natural_panel_h: float, 
     molecule keeps its natural size.
 
     OpenEye switches a small decorated molecule from the square to the 50-pixel
-    minimum as its scale grows, at a point that depends on its labels; the rule here
-    switches once the width reaches 50 pixels while the height is below 50, which
-    matches the probe molecules and the parity corpus at the default size.
+    minimum as its scale grows, at a point that depends on its own label boxes, which
+    RDKit cannot measure: at OpenEye's switch scales RDKit's label glyphs measure 19x11 px
+    for HF, 41x24 for CH4 and 15x18 for U (Task 57 fix round 1). The rule here switches
+    once the width reaches 50 pixels while the height is below 50, which matches the
+    probe molecules and the parity corpus at the default size except n-methylpyridinium.
 
     :param natural_panel_h: The natural height without the title band.
     """
@@ -160,9 +181,11 @@ def layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: float
     Fixed scale (*bond_px* given): the canvas fits the structure unless *width* or
     *height* is set. Auto scale (*bond_px* ``None``): the structure fills the canvas,
     and min/max sizes apply as in 4.x ``create_molecule_display``. A canvas side that
-    nothing set gets OpenEye's minimum (:func:`_minimum_canvas`) under fixed scale, and
-    under auto scale when no size, minimum or maximum changed the fitted canvas; the
-    bond length stays and RDKit centres the structure in the larger panel.
+    nothing set gets OpenEye's minimum (:func:`_minimum_canvas`); the bond length stays
+    and RDKit centres the structure in the larger panel. Under auto scale the min/max
+    sizes are compared with that floored canvas, and a limit rebuilds the canvas with
+    the limited side set, so a maximum below the floor is honoured and a minimum below
+    it changes nothing, as on OpenEye.
 
     :param margin: Margin per side in percent of the canvas dimension; ``style.margin`` when
         ``None``. Clamped to :data:`~cnotebook.styles.MARGIN_RANGE`.
@@ -171,55 +194,76 @@ def layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: float
     usable = 1 - 2 * margin_fraction(style, margin)
     font = font_path()
     extra = float(style.engine_overrides.get("rdkit", {}).get("canvas_extra_px", 0.0))
+    extents: dict[float, tuple[float, float, bool]] = {}
 
-    extent_w = extent_h = 0.0
-    natural_panel_h = 0
-    decorated = False
+    def extent(bpx: float) -> tuple[float, float, bool]:
+        if bpx not in extents:
+            extents[bpx] = _measure(mol, draw_options_for(style, ctx, mol, bond_px=bpx), font)
+        return extents[bpx]
 
-    def natural(bpx: float) -> tuple[int, int]:
-        nonlocal extent_w, extent_h, natural_panel_h, decorated
-        extent_w, extent_h, labels = _measure(mol, draw_options_for(style, ctx, mol, bond_px=bpx), font)
-        decorated = labels or _has_chain_multiple_bond(mol)
+    def inner(w: float, h: float) -> tuple[float, float]:
+        """The room a *w* by *h* canvas leaves for the structure's extent."""
+        return max(1.0, w * usable - extra), max(1.0, h * (1 - title_fraction) * usable - extra)
+
+    def natural(bpx: float, *, free_w: bool = True, free_h: bool = True) -> tuple[float, float]:
+        """The canvas that fits the structure at *bpx*, raised to OpenEye's minimum on free sides."""
+        extent_w, extent_h, labels = extent(bpx)
         canvas_w = math.ceil((extent_w + extra) / usable)
         panel_h = (extent_h + extra) / usable
-        natural_panel_h = math.ceil(panel_h)
         canvas_h = math.ceil(panel_h / (1 - title_fraction)) if title_fraction else math.ceil(panel_h)
-        return canvas_w, canvas_h
-
-    def floored(w: float, h: float, *, free_w: bool, free_h: bool) -> tuple[float, float]:
-        return _minimum_canvas(w, h, natural_panel_h, free_w=free_w, free_h=free_h,
-                               decorated=decorated, usable=usable, title_fraction=title_fraction)
+        return _minimum_canvas(canvas_w, canvas_h, math.ceil(panel_h), free_w=free_w, free_h=free_h,
+                               decorated=labels or _has_chain_multiple_bond(mol), usable=usable,
+                               title_fraction=title_fraction)
 
     if bond_px is not None:
-        natural_w, natural_h = natural(bond_px)
         if width and height:
             return width, height, bond_px
-        w, h = floored(natural_w, natural_h, free_w=not width, free_h=not height)
+        w, h = natural(bond_px, free_w=not width, free_h=not height)
         return (width or w), (height or h), bond_px
 
-    # Assumption: OpenEye's AutoScale with no requested size draws at the style's bond
-    # length, validate via the Task 19 canvas metric under auto_scale.
+    # OpenEye's AutoScale with no requested size draws at the style's bond length.
     reference = style.bond_length
-    natural_w, natural_h = natural(reference)
-    w, h = _fit(natural_w, natural_h, width, height)
+    flat = _flat_axes(mol)
+
+    def fit_extent(bpx: float, axis: int) -> float:
+        # OpenEye fits an axis along which no atoms spread (ethane's height, methane's
+        # width and height) as one bond length; RDKit fits an unlabelled one as two,
+        # which the measured extent already holds.
+        measured = extent(bpx)[axis]
+        return max(measured, bpx) if flat[axis] else measured
+
+    def autoscaled(set_w: float, set_h: float) -> tuple[float, float, float]:
+        """Canvas and bond length of OpenEye's AutoScale display for the requested sides.
+
+        Both sides set: the structure fills the canvas. One side set: the structure fills
+        that side and the other side fits it, with OpenEye's minimum. Neither: the
+        default bond length and OpenEye's minimum canvas, in which RDKit centres the
+        structure.
+        """
+        if set_w and set_h:
+            extent_w, extent_h, _labels = extent(reference)
+            room_w, room_h = inner(set_w, set_h)
+            return set_w, set_h, reference * min(room_w / max(extent_w, 1.0), room_h / max(extent_h, 1.0))
+        if not set_w and not set_h:
+            return (*natural(reference), reference)
+        axis = 0 if set_w else 1
+        bpx = _fill_side(lambda b: fit_extent(b, axis), reference, inner(set_w, set_h)[axis])
+        w, h = natural(bpx, free_w=not set_w, free_h=not set_h)
+        return (set_w or w), (set_h or h), bpx
+
+    # 4.x create_molecule_display: the minimum and maximum compare against the display
+    # OpenEye built, minimum canvas included, and a limit rebuilds it with that side set.
+    w, h, bpx = autoscaled(width, height)
     needs_min_w = width == 0 and ctx.min_width is not None and w < ctx.min_width
     needs_min_h = height == 0 and ctx.min_height is not None and h < ctx.min_height
     if needs_min_w or needs_min_h:
-        w, h = _fit(natural_w, natural_h,
-                    (ctx.min_width or 0) if needs_min_w else width,
-                    (ctx.min_height or 0) if needs_min_h else height)
+        w, h, bpx = autoscaled((ctx.min_width or 0) if needs_min_w else width,
+                               (ctx.min_height or 0) if needs_min_h else height)
     if ctx.max_width is not None and w > ctx.max_width:
-        w, h = _fit(natural_w, natural_h, ctx.max_width, 0)
+        w, h, bpx = autoscaled(ctx.max_width, 0)
     elif ctx.max_height is not None and h > ctx.max_height:
-        w, h = _fit(natural_w, natural_h, 0, ctx.max_height)
-    inner_w = max(1.0, w * usable - extra)
-    inner_h = max(1.0, h * (1 - title_fraction) * usable - extra)
-    factor = min(inner_w / max(extent_w, 1.0), inner_h / max(extent_h, 1.0))
-    if not width and not height and (w, h) == (natural_w, natural_h):
-        # Nothing asked for a size, so OpenEye draws at its default scale and applies its
-        # minimum canvas; the structure keeps its bond length and is centred.
-        w, h = floored(w, h, free_w=True, free_h=True)
-    return w, h, reference * factor
+        w, h, bpx = autoscaled(0, ctx.max_height)
+    return w, h, bpx
 
 
 def margin_fraction(style: Style, margin: float | None) -> float:

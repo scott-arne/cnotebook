@@ -147,6 +147,13 @@ class RDKitDisplay:
         """
         if image_format not in ("png", "svg"):
             raise ValueError(f"RDKitDisplay cannot render {image_format!r}; use 'png' or 'svg'")
+        data = self._drawer(image_format, scale).GetDrawingText()
+        if image_format == "png":
+            return add_png_density(data)
+        return data if isinstance(data, bytes) else data.encode("utf-8")
+
+    def _drawer(self, image_format: str, scale: float = 1.0) -> Any:
+        """The finished RDKit drawer; ``GetDrawCoords`` on it gives the drawn atom centres."""
         values = self.draw_options
         margin_x = float(values["marginX"])
         margin_y = float(values["marginY"])
@@ -169,10 +176,7 @@ class RDKitDisplay:
         if band:
             self._draw_title(drawer, scale, band)
         drawer.FinishDrawing()
-        data = drawer.GetDrawingText()
-        if image_format == "png":
-            return add_png_density(data)
-        return data if isinstance(data, bytes) else data.encode("utf-8")
+        return drawer
 
     def _draw_structure(self, drawer: Any) -> None:
         if self.multi_highlights:
