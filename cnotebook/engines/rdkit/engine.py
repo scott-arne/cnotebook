@@ -19,6 +19,7 @@ from cnotebook.core.types import (
 from cnotebook.engines.base import AlignmentReference, Capability, FingerprintOverlap, MCSOptions, PrepareOptions
 from cnotebook.engines.rdkit import depict, molecules, render
 from cnotebook.engines.rdkit import highlight as _highlight
+from cnotebook.engines.rdkit import match as _match
 from cnotebook.engines.rdkit.canvas import RDKitCanvas
 from cnotebook.engines.rdkit.display import RDKitDisplay
 
@@ -129,34 +130,34 @@ class RDKitEngine:
     def scale_bond_widths(self, display: Any, factor: float) -> None:
         _not_yet("scale_bond_widths")
 
-    # matching and alignment (Stage 5)
+    # matching and alignment
     def substructure_matches(self, mol: Any, query: Any, *, unique: bool = True,
                              max_matches: int | None = None, prepare: bool = False) -> list[Match]:
-        _not_yet("substructure_matches")
+        return _match.substructure_matches(mol, query, unique=unique, max_matches=max_matches, prepare=prepare)
 
     def has_substructure(self, mol: Any, query: Any) -> bool:
-        _not_yet("has_substructure")
+        return _match.has_substructure(mol, query)
 
     def is_valid_query(self, query: Any) -> bool:
-        _not_yet("is_valid_query")
+        return _match.is_valid_query(query)
 
     def mcs(self, ref: Any, mol: Any, options: MCSOptions = _DEFAULT_MCS) -> Match | None:
-        _not_yet("mcs")
+        return _match.mcs(ref, mol, options)
 
     def substructure_reference(self, ref: Any) -> AlignmentReference:
-        _not_yet("substructure_reference")
+        return _match.substructure_reference(ref)
 
     def mcs_reference(self, ref: Any, options: MCSOptions = _DEFAULT_MCS) -> AlignmentReference:
-        _not_yet("mcs_reference")
+        return _match.mcs_reference(ref, options)
 
     def align_to_substructure(self, mol: Any, query: Any) -> bool:
-        _not_yet("align_to_substructure")
+        return _match.align_to_substructure(mol, query)
 
     def align_to_mcs(self, mol: Any, ref: Any, options: MCSOptions = _DEFAULT_MCS) -> bool:
-        _not_yet("align_to_mcs")
+        return _match.align_to_mcs(mol, ref, options)
 
     def align_to_fingerprint(self, mol: Any, ref: Any, spec: FingerprintSpec, threshold: float) -> bool:
-        _not_yet("align_to_fingerprint")
+        _match.align_to_fingerprint(mol, ref, spec, threshold)
 
     # fingerprints (Stage 5)
     def fingerprint(self, mol: Any, spec: FingerprintSpec) -> Any:

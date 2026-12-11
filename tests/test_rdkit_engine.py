@@ -94,11 +94,11 @@ class TestMolecules:
         assert not mol.HasProp("_Name")
 
     def test_stage5_methods_raise_capability_error(self):
-        """Until Stage 5, matching and I/O report a capability error, not AttributeError."""
+        """Until Stage 5, I/O reports a capability error, not AttributeError."""
         from cnotebook.core.types import EngineCapabilityError
 
         with pytest.raises(EngineCapabilityError):
-            ENGINE.substructure_matches(Chem.MolFromSmiles("CCO"), Chem.MolFromSmarts("O"))
+            ENGINE.to_sdf(Chem.MolFromSmiles("CCO"))
 
     def test_openeye_only_members_raise(self):
         """Design units and scalar grids are OpenEye-only for good, with a capability error."""

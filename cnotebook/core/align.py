@@ -13,7 +13,7 @@ from abc import ABCMeta, abstractmethod
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Literal
 
-from cnotebook.core.errors import MixedToolkitError, warn
+from cnotebook.core.errors import EngineCapabilityError, MixedToolkitError, warn
 from cnotebook.core.types import FingerprintSpec, ObjectKind
 from cnotebook.engines import default_engine, engine_for, get_engine, molecule_engine, toolkit_of
 from cnotebook.engines.base import AlignmentReference, Capability, MCSFunc, MCSOptions, PrepareOptions
@@ -458,6 +458,11 @@ def create_aligner(
     if method == "mcss":
         log.debug("Using MCS aligner for molecule alignment reference")
         return OEMCSSearchAligner(ref, **kwargs)
+    if method == "fingerprint" and Capability.FINGERPRINT_ALIGNER not in engine.capabilities:
+        # Section 13 policy 4: an explicit OpenEye-only request raises where it is made
+        raise EngineCapabilityError(
+            "fingerprint aligner", engine.name, hint="use method='mcss' or method='substructure'"
+        )
     if method == "fingerprint" or Capability.FINGERPRINT_ALIGNER in engine.capabilities:
         log.debug("Using fingerprint aligner for molecule alignment reference")
         return OEFingerprintAligner(ref, **kwargs)
