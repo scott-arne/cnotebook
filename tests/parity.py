@@ -2,6 +2,12 @@
 
 Both engines get the same 2D coordinates: OpenEye prepares the molecule, and RDKit reads
 OpenEye's molblock. The helpers then compare what each engine drew.
+
+The drawn bond length is the median bond length of those shared coordinates times each
+engine's drawing scale in pixels per coordinate unit: OpenEye's from its display's atom
+positions, RDKit's from the full-length bond lines in its SVG (or its display's
+``fixedBondLength`` when no bond joins two unlabelled atoms). Measuring drawn segments
+instead counted label-shortened and inner double-bond lines as short bonds.
 """
 
 from __future__ import annotations
@@ -33,78 +39,46 @@ TOLERANCES: dict[str, float] = {
 }
 
 KNOWN_GAPS: dict[tuple[str, str], str] = {
-    ("18-crown-6", "bond_length"): "[0.6 1.0] 0.6: -3.5%; 1.0: -3.5% (bond sample)",
-    ('Title <with> & "special" chars', 'bond_length'): "[0.6] 0.6: -3.1% (bond sample)",
-    ("acetate", "bond_length"): "[0.6] 0.6: -5.3% (bond sample)",
-    ("acetate", "canvas_height"): "[0.6 1.0] 0.6: -9.5%; 1.0: -5.8% (small-molecule canvas)",
-    ("acetate", "canvas_width"): "[0.6] 0.6: -17.9% (small-molecule canvas)",
+    ('Title <with> & "special" chars', "bond_length"): "[0.6] 0.6: -3.1% (label boxes)",
+    ("acetate", "canvas_height"): "[1.0] 1.0: -5.8% (canvas size)",
     ("atorvastatin", "title_bottom"): "[1.0] 1.0: +2.02px (title box)",
     ("atp", "title_bottom"): "[0.6 1.0] 0.6: +3.60px; 1.0: +5.84px (title box)",
     ("atp", "title_top"): "[0.6 1.0] 0.6: -3.90px; 1.0: -6.49px (title box)",
-    ("carbon-13-methanol", "canvas_height"): "[0.6 1.0] 0.6: -76.0%; 1.0: -62.0% (small-molecule canvas)",
-    ("carbon-13-methanol", "canvas_width"): "[0.6 1.0] 0.6: -21.0%; 1.0: -22.2% (small-molecule canvas)",
-    ("carbon-13-methanol", "title_bottom"): "[0.6 1.0] 0.6: -4.22px; 1.0: -3.92px (title box)",
-    ("cholesterol", "bond_length"): "[0.6 1.0] 0.6: -18.8%; 1.0: -18.7% (bond sample)",
+    ("carbon-13-methanol", "canvas_height"): "[0.6] 0.6: +26.0% (isotope label)",
+    ("carbon-13-methanol", "canvas_width"): "[0.6 1.0] 0.6: -9.7%; 1.0: -22.2% (isotope label)",
     ("cholesterol", "stroke_width"): "[1.0] 1.0: -1.00px (stroke width)",
-    ("cisplatin", "canvas_height"): "[0.6 1.0] 0.6: -32.0%; 1.0: -8.1% (small-molecule canvas)",
-    ("cyclo-hexaglycine", "bond_length"): "[0.6 1.0] 0.6: -4.4%; 1.0: -4.3% (bond sample)",
-    ("cyclo-hexaglycine", "canvas_height"): "[0.6 1.0] 0.6: -5.1%; 1.0: -5.3% (canvas size)",
-    ("ethanol-water", "canvas_height"): "[0.6] 0.6: -40.0% (small-molecule canvas)",
-    ("ethanol-water", "title_bottom"): "[0.6] 0.6: -2.12px (title box)",
-    ("explicit-hydrogen-methanol", "canvas_height"): "[0.6 1.0] 0.6: -85.7%; 1.0: -66.0% (small-molecule canvas)",
-    ("explicit-hydrogen-methanol", "canvas_width"): "[0.6] 0.6: -32.1% (small-molecule canvas)",
-    ("explicit-hydrogen-methanol", "title_bottom"): "[0.6 1.0] 0.6: -5.35px; 1.0: -4.02px (title box)",
-    ("explicit-hydrogen-methanol", "title_top"): "[0.6] 0.6: -2.47px (title box)",
-    ("ferrocene", "bond_length"): "[0.6 1.0] 0.6: -19.6%; 1.0: -20.1% (bond sample)",
-    ("ferrocene", "canvas_height"): "[0.6 1.0] 0.6: -16.7%; 1.0: -19.6% (small-molecule canvas)",
+    ("cisplatin", "canvas_height"): "[1.0] 1.0: -8.1% (canvas size)",
+    ("ferrocene", "canvas_height"): "[0.6 1.0] 0.6: -16.7%; 1.0: -19.6% (canvas size)",
     ("ferrocene", "title_bottom"): "[1.0] 1.0: -2.04px (title box)",
-    ("glycine-zwitterion", "bond_length"): "[0.6 1.0] 0.6: -8.0%; 1.0: -6.1% (bond sample)",
-    ("helium", "canvas_height"): "[0.6 1.0] 0.6: -85.7%; 1.0: -73.0% (small-molecule canvas)",
-    ("helium", "canvas_width"): "[0.6 1.0] 0.6: -75.0%; 1.0: -57.1% (small-molecule canvas)",
-    ("helium", "title_bottom"): "[0.6 1.0] 0.6: -5.35px; 1.0: -4.95px (title box)",
-    ("helium", "title_top"): "[0.6 1.0] 0.6: -2.47px; 1.0: -2.07px (title box)",
-    ("l-alanine", "bond_length"): "[0.6] 0.6: -3.6% (bond sample)",
-    ("metformin", "bond_length"): "[0.6 1.0] 0.6: -20.7%; 1.0: -22.0% (bond sample)",
-    ("methane", "canvas_height"): "[0.6 1.0] 0.6: -77.8%; 1.0: -61.9% (small-molecule canvas)",
-    ("methane", "canvas_width"): "[0.6 1.0] 0.6: -64.3%; 1.0: -35.7% (small-molecule canvas)",
-    ("methane", "title_bottom"): "[0.6 1.0] 0.6: -5.05px; 1.0: -3.95px (title box)",
-    ("methane", "title_top"): "[0.6] 0.6: -2.17px (title box)",
-    ("methylmagnesium-bromide", "canvas_height"): "[0.6] 0.6: -42.9% (small-molecule canvas)",
-    ("methylmagnesium-bromide", "canvas_width"): "[0.6] 0.6: -17.9% (small-molecule canvas)",
-    ("methylmagnesium-bromide", "title_bottom"): "[0.6] 0.6: -2.75px (title box)",
-    ("n-methylpyridinium", "canvas_width"): "[0.6] 0.6: -17.9% (small-molecule canvas)",
-    ("nickel-tetracarbonyl", "bond_length"): "[0.6 1.0] 0.6: +249.8%; 1.0: +185.3% (bond sample)",
-    ("nickel-tetracarbonyl", "canvas_height"): "[0.6 1.0] 0.6: -72.0%; 1.0: -60.0% (small-molecule canvas)",
-    ("nickel-tetracarbonyl", "title_bottom"): "[0.6 1.0] 0.6: -4.12px; 1.0: -3.22px (title box)",
-    ("omeprazole", "bond_length"): "[0.6] 0.6: -4.6% (bond sample)",
+    ("glycine-zwitterion", "bond_length"): "[0.6 1.0] 0.6: -8.0%; 1.0: -6.1% (label boxes)",
+    ("l-alanine", "bond_length"): "[0.6] 0.6: -3.6% (label boxes)",
+    ("n-methylpyridinium", "canvas_width"): "[0.6] 0.6: -10.7% (minimum canvas)",
+    ("omeprazole", "bond_length"): "[0.6] 0.6: -4.7% (label boxes)",
     ("penicillin-g", "title_bottom"): "[1.0] 1.0: +2.85px (title box)",
     ("penicillin-g", "title_top"): "[1.0] 1.0: -2.55px (title box)",
-    ("quinine", "bond_length"): "[0.6 1.0] 0.6: +8.9%; 1.0: +8.3% (RDKit draws larger)",
-    ("quinine", "canvas_height"): "[0.6 1.0] 0.6: +6.1%; 1.0: +6.0% (canvas size)",
-    ("quinine", "canvas_width"): "[0.6 1.0] 0.6: +10.9%; 1.0: +10.7% (canvas size)",
-    ("quinine", "title_bottom"): "[1.0] 1.0: +2.56px (title box)",
-    ("tartaric-acid", "bond_length"): "[0.6 1.0] 0.6: -8.2%; 1.0: -6.3% (bond sample)",
+    ("tartaric-acid", "bond_length"): "[0.6 1.0] 0.6: -8.2%; 1.0: -6.3% (label boxes)",
     ("tartaric-acid", "stroke_width"): "[1.0] 1.0: -1.00px (stroke width)",
-    ("tetramethylammonium", "bond_length"): "[0.6 1.0] 0.6: -18.2%; 1.0: -20.0% (bond sample)",
-    ("tetramethylammonium", "canvas_height"): "[0.6] 0.6: -6.3% (small-molecule canvas)",
-    ("tetramethylammonium", "canvas_width"): "[0.6] 0.6: -5.4% (small-molecule canvas)",
-    ("z-2-butene", "canvas_height"): "[0.6] 0.6: -19.0% (small-molecule canvas)",
-    ("z-2-butene", "canvas_width"): "[0.6] 0.6: -28.6% (small-molecule canvas)",
 }
-"""(corpus molecule name, metric) pairs that miss a tolerance after calibration.
+"""(corpus molecule name, metric) pairs that miss a tolerance.
 
 Each value starts with the structure scales at which the gap is open, in brackets, and then
 records RDKit relative to OpenEye at each (ratio for sizes, pixels for the title box). The tests mark
 those cases strict xfail, so a gap that closes fails loudly and must be removed here. Causes:
 
-- small-molecule canvas: OpenEye gives very small molecules a minimum canvas; RDKit fits the structure.
-- canvas size: the two canvases differ for this layout (quinine: RDKit draws the structure larger).
-- title box: the title sits at a different height, mostly on canvases whose size differs.
-- bond sample: the median of full-length segments differs because label gaps or wedge bonds change
-  which segments pass the 60% filter; the drawn bond length itself is not the cause.
-- stroke width: the most common stroke width differs by one pixel.
+- label boxes: RDKit's label boxes need more room than the glyphs it draws, so in the fitted
+  panel it scales the structure down (glycine-zwitterion draws 20.7 px per unit instead of
+  22.5; on a 400 px canvas it draws 22.5). The canvas itself matches OpenEye.
+- isotope label: OpenEye draws the 13CH3 label wider (62 against 49 px at 0.6), which takes
+  OpenEye's canvas past its square minimum while RDKit's stays inside it.
+- minimum canvas: OpenEye gives this labelled molecule's narrow side its 56 px floor; the
+  RDKit rule gives labelled molecules the 50 px floor (cnotebook.engines.rdkit.render).
+- canvas size: the two drawings of this layout differ in size (label placement).
+- title box: the title sits at a different height; accepted at the Task 22 checkpoint.
+- stroke width: the most common stroke width differs by one pixel; accepted at Task 22.
 
-Task 22 reviews every entry.
+Task 57 removed the small-molecule canvas gaps (minimum canvas), quinine (OpenEye divides
+the scale by the mean bond length when that is outside 0.9 to 1.1 units) and the gaps the
+old drawn-segment bond metric produced.
 """
 
 
@@ -191,13 +165,60 @@ def parse_rdkit_svg(svg: str) -> SvgGeometry:
     return geometry
 
 
-def _full_bond_median(segments: list[Segment], black: Color) -> float | None:
-    lengths = [s.length for s in segments if s.color == black]
-    if len(lengths) < 2:
-        return None
-    longest = max(lengths)
-    full = [length for length in lengths if length >= 0.6 * longest]
-    return statistics.median(full)
+def _bond_lengths(mol) -> list[float]:
+    """Coordinate lengths of *mol*'s bonds (zero-length bonds left out)."""
+    conf = mol.GetConformer()
+    lengths = [(conf.GetAtomPosition(b.GetBeginAtomIdx()) - conf.GetAtomPosition(b.GetEndAtomIdx())).Length()
+               for b in mol.GetBonds()]
+    return [length for length in lengths if length > 1e-6]
+
+
+def drawing_unit_px(display) -> float | None:
+    """Pixels per coordinate unit with which an engine's display draws its molecule.
+
+    OpenEye: the ratio of drawn to coordinate distance between bonded atoms, from the
+    display's atom positions (``GetScale`` is the nominal bond length, which OpenEye
+    divides by the mean bond length when that is outside 0.9 to 1.1 units). RDKit: the
+    display's ``fixedBondLength``. ``None`` for an OpenEye molecule without bonds.
+    """
+    if not hasattr(display, "GetAtomDisplay"):
+        return float(display.draw_options["fixedBondLength"])
+    mol = display.GetMolecule()
+    ratios = []
+    for bond in mol.GetBonds():
+        p, q = (display.GetAtomDisplay(bond.GetBgn()).GetCoords(), display.GetAtomDisplay(bond.GetEnd()).GetCoords())
+        c1, c2 = mol.GetCoords(bond.GetBgn()), mol.GetCoords(bond.GetEnd())
+        length = math.dist(c1[:2], c2[:2])
+        if length > 1e-6:
+            ratios.append(math.hypot(p.GetX() - q.GetX(), p.GetY() - q.GetY()) / length)
+    return statistics.median(ratios) if ratios else None
+
+
+def _rdkit_drawn_unit_px(rd: SvgGeometry, rd_mol) -> float | None:
+    """Pixels per coordinate unit read from RDKit's bond lines between unlabelled atoms.
+
+    Such a line runs from atom centre to atom centre; for a double bond the longest of its
+    lines does. A wedge is a filled polygon, which the segment parser skips, and a hash is
+    many short lines, so bonds drawn with more than two lines are left out.
+    """
+    lines: dict[tuple[int, int], list[float]] = {}
+    for segment in rd.segments:
+        assert segment.atoms is not None
+        a, b = segment.atoms
+        if max(a, b) >= rd_mol.GetNumAtoms() or a in rd.atom_label_colors or b in rd.atom_label_colors:
+            continue
+        if rd_mol.GetBondBetweenAtoms(a, b) is not None:
+            lines.setdefault((a, b), []).append(segment.length)
+    conf = rd_mol.GetConformer()
+    ratios = []
+    for (a, b), drawn_lines in lines.items():
+        if len(drawn_lines) > 2:
+            continue
+        drawn = max(drawn_lines)
+        length = (conf.GetAtomPosition(a) - conf.GetAtomPosition(b)).Length()
+        if length > 1e-6:
+            ratios.append(drawn / length)
+    return statistics.median(ratios) if ratios else None
 
 
 def parity_corpus() -> list[tuple[str, str]]:
@@ -242,11 +263,17 @@ def _atomic_num(rd_mol, index: int) -> int:
     return rd_mol.GetAtomWithIdx(index).GetAtomicNum() if index < rd_mol.GetNumAtoms() else 1
 
 
-def measure_pair(oe_svg: str, rd_svg: str, rd_mol, style) -> dict[str, float]:
+def measure_pair(oe_svg: str, rd_svg: str, rd_mol, style, *, oe_unit_px: float | None = None,
+                 rd_unit_px: float | None = None) -> dict[str, float]:
     """Compute every C4 metric for one molecule.
 
     Ratios are RDKit / OpenEye; differences are RDKit minus OpenEye in pixels. A metric
-    the molecule cannot exercise (no labels, fewer than two bonds) is omitted.
+    the molecule cannot exercise (no labels, no bonds) is omitted.
+
+    :param oe_unit_px: OpenEye's pixels per coordinate unit (:func:`drawing_unit_px`);
+        without it ``bond_length`` is omitted.
+    :param rd_unit_px: RDKit's pixels per coordinate unit from its display, used when the
+        SVG has no full-length bond line to read it from.
     """
     oe = parse_openeye_svg(oe_svg)
     rd = parse_rdkit_svg(rd_svg)
@@ -254,10 +281,13 @@ def measure_pair(oe_svg: str, rd_svg: str, rd_mol, style) -> dict[str, float]:
         "canvas_width": rd.width / oe.width - 1.0,
         "canvas_height": rd.height / oe.height - 1.0,
     }
-    oe_bond = _full_bond_median(oe.segments, style.bond_color)
-    rd_bond = _full_bond_median(rd.segments, style.bond_color)
-    if oe_bond and rd_bond:
-        metrics["bond_length"] = rd_bond / oe_bond - 1.0
+    # Placeholders (molecules over the size limit) draw no bonds.
+    lengths = _bond_lengths(rd_mol) if oe.segments and rd.segments else []
+    rd_unit = _rdkit_drawn_unit_px(rd, rd_mol) if lengths else None
+    rd_unit = rd_unit if rd_unit is not None else rd_unit_px
+    if lengths and oe_unit_px and rd_unit:
+        median = statistics.median(lengths)
+        metrics["bond_length"] = (median * rd_unit) / (median * oe_unit_px) - 1.0
     if oe.segments and rd.segments:
         metrics["stroke_width"] = (statistics.mode(s.width for s in rd.segments)
                                    - statistics.mode(s.width for s in oe.segments))

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from rdkit import Chem
 
 from cnotebook.core.errors import warn_once
-from cnotebook.engines.rdkit.depict import median_bond_length
+from cnotebook.engines.rdkit.depict import bond_unit_length
 from cnotebook.styles import TITLE_HEIGHT_RANGE, Style
 from cnotebook.styles.presets import OPENEYE, REFERENCE_BOND_LENGTH
 
@@ -97,7 +97,7 @@ def draw_options_for(style: Style, ctx: CNotebookContext, mol: Chem.Mol, *, bond
     palette[0] = default
     palette[-1] = default
     return {
-        "fixedBondLength": bond_px / median_bond_length(mol),
+        "fixedBondLength": bond_px / bond_unit_length(mol),
         "bondLineWidth": style.bond_width,
         "scaleBondWidth": bool(ctx.bond_width_scaling or style.bond_width_scaling),
         "multipleBondOffset": style.double_bond_offset * float(overrides.get("multiple_bond_offset_factor", 1.0)),

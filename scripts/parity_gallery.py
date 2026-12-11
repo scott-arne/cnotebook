@@ -23,10 +23,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from cnotebook.core.context import CNotebookContext
-from cnotebook.core.render import render_display, render_molecule
+from cnotebook.core.render import make_depiction, render_display, render_molecule
 from cnotebook.core.types import EngineCapabilityError
 from cnotebook.styles import OPENEYE
-from tests.parity import failures, measure_pair, parity_corpus, shared_pair
+from tests.parity import drawing_unit_px, failures, measure_pair, parity_corpus, shared_pair
 
 HIGHLIGHT_SMARTS = "[#7,#8,#16]"
 
@@ -59,7 +59,9 @@ def main(argv: list[str] | None = None) -> int:
         ctx = CNotebookContext(image_format="svg")
         oe_svg = render_molecule(oemol, format="svg", ctx=ctx)
         rd_svg = render_molecule(rdmol, format="svg", ctx=ctx)
-        metrics = measure_pair(oe_svg.decode(), rd_svg.decode(), rdmol, OPENEYE)
+        metrics = measure_pair(oe_svg.decode(), rd_svg.decode(), rdmol, OPENEYE,
+                               oe_unit_px=drawing_unit_px(make_depiction(oemol, ctx=ctx).display),
+                               rd_unit_px=drawing_unit_px(make_depiction(rdmol, ctx=ctx).display))
         all_metrics.append(metrics)
         cells = [f"<td><b>{html.escape(name)}</b><br><code>{html.escape(smiles)}</code></td>"]
         for fmt in ("png", "svg"):

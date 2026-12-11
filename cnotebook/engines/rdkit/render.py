@@ -32,10 +32,25 @@ _FLAT_SPAN = 0.2
 RDKit treats a range under 1e-4 coordinate units as flat; the SVG gives coordinates to
 0.1 px, so such an axis reads as 0.0 or 0.1 px wide.
 """
+_MIN_STRUCTURE_PX = 50
+"""Side of the structure area (inside the margins) of OpenEye's square minimum canvas."""
+_MIN_CANVAS_PX = 50
+"""OpenEye's minimum for a free canvas side of a decorated molecule, title band included."""
+_GLYPH_CLASS = re.compile(r"\bclass='atom-\d+'")
+_MULTIPLE = (Chem.BondType.DOUBLE, Chem.BondType.TRIPLE)
 
 
 def measure_structure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> tuple[float, float]:
     """Width and height of the drawn structure, labels included, without margins.
+
+    See :func:`_measure`, which also reports whether atom labels were drawn.
+    """
+    width, height, _labels = _measure(mol, values, font_file)
+    return width, height
+
+
+def _measure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> tuple[float, float, bool]:
+    """Width and height of the drawn structure, and whether any atom label was drawn.
 
     RDKit ignores ``fixedBondLength`` when it sizes the canvas itself (width and height
     of -1), so the molecule is drawn on a large scratch canvas and the extent is read
@@ -54,10 +69,12 @@ def measure_structure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> 
     # Per axis: (centre line, ink) coordinates, the ink widened by half the stroke.
     xs: tuple[list[float], list[float]] = ([], [])
     ys: tuple[list[float], list[float]] = ([], [])
+    labels = False
     for element in _PATH.findall(drawer.GetDrawingText()):
         data = _PATH_DATA.search(element)
         if data is None:
             continue
+        labels = labels or bool(_GLYPH_CLASS.search(element))
         # NaN coordinates would be skipped by _PATH_POINT and measure as an empty
         # drawing; prepare_2d should never let them through, so fail loudly instead.
         if re.search(r"nan|inf", data.group(1), re.IGNORECASE):
@@ -72,8 +89,8 @@ def measure_structure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> 
                 axis[0].append(value)
                 axis[1].extend((value - half, value + half))
     if not xs[0]:
-        return 1.0, 1.0
-    return _axis_extent(*xs, values), _axis_extent(*ys, values)
+        return 1.0, 1.0, labels
+    return _axis_extent(*xs, values), _axis_extent(*ys, values), labels
 
 
 def _axis_extent(centre: list[float], ink: list[float], values: dict[str, Any]) -> float:
@@ -92,6 +109,49 @@ def _fit(natural_w: float, natural_h: float, width: float, height: float) -> tup
     return natural_w, natural_h
 
 
+def _has_chain_multiple_bond(mol: Chem.Mol) -> bool:
+    """True when a double or triple bond lies outside every ring."""
+    if not any(bond.GetBondType() in _MULTIPLE for bond in mol.GetBonds()):
+        return False
+    work = Chem.Mol(mol)
+    Chem.FastFindRings(work)
+    return any(bond.GetBondType() in _MULTIPLE and not bond.IsInRing() for bond in work.GetBonds())
+
+
+def _minimum_canvas(natural_w: float, natural_h: float, natural_panel_h: float, *, free_w: bool,
+                    free_h: bool, decorated: bool, usable: float, title_fraction: float) -> tuple[float, float]:
+    """OpenEye's minimum canvas for a structure that measures *natural_w* by *natural_h*.
+
+    Probed on OpenEye 2026.1 (Task 57). With both sides free, a small structure gets a
+    square canvas whose structure area is :data:`_MIN_STRUCTURE_PX` (56 px at 5%
+    margins), plus the title band. Otherwise a free side is at least
+    :data:`_MIN_CANVAS_PX`, title band included, for a decorated molecule (atom labels,
+    or a double or triple bond outside a ring), and at least the square's side for an
+    undecorated one when both sides are free. With one side set, an undecorated
+    molecule keeps its natural size.
+
+    OpenEye switches a small decorated molecule from the square to the 50-pixel
+    minimum as its scale grows, at a point that depends on its labels; the rule here
+    switches once the width reaches 50 pixels while the height is below 50, which
+    matches the probe molecules and the parity corpus at the default size.
+
+    :param natural_panel_h: The natural height without the title band.
+    """
+    square = math.ceil(_MIN_STRUCTURE_PX / usable)
+    square_h = math.ceil(square / (1 - title_fraction)) if title_fraction else square
+    if free_w and free_h:
+        small = natural_w < square and natural_panel_h < square
+        width_led = decorated and natural_w >= _MIN_CANVAS_PX and natural_panel_h < _MIN_CANVAS_PX
+        if small and not width_led:
+            return square, square_h
+        if not decorated:
+            return max(natural_w, square), max(natural_h, square_h)
+    if not decorated:
+        return natural_w, natural_h
+    return (max(natural_w, _MIN_CANVAS_PX) if free_w else natural_w,
+            max(natural_h, _MIN_CANVAS_PX) if free_h else natural_h)
+
+
 def layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: float | None,
            width: float, height: float, has_title: bool,
            margin: float | None = None) -> tuple[float, float, float]:
@@ -99,7 +159,10 @@ def layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: float
 
     Fixed scale (*bond_px* given): the canvas fits the structure unless *width* or
     *height* is set. Auto scale (*bond_px* ``None``): the structure fills the canvas,
-    and min/max sizes apply as in 4.x ``create_molecule_display``.
+    and min/max sizes apply as in 4.x ``create_molecule_display``. A canvas side that
+    nothing set gets OpenEye's minimum (:func:`_minimum_canvas`) under fixed scale, and
+    under auto scale when no size, minimum or maximum changed the fitted canvas; the
+    bond length stays and RDKit centres the structure in the larger panel.
 
     :param margin: Margin per side in percent of the canvas dimension; ``style.margin`` when
         ``None``. Clamped to :data:`~cnotebook.styles.MARGIN_RANGE`.
@@ -109,21 +172,35 @@ def layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: float
     font = font_path()
     extra = float(style.engine_overrides.get("rdkit", {}).get("canvas_extra_px", 0.0))
 
-    def natural(bpx: float) -> tuple[float, float, float, float]:
-        extent_w, extent_h = measure_structure(mol, draw_options_for(style, ctx, mol, bond_px=bpx), font)
+    extent_w = extent_h = 0.0
+    natural_panel_h = 0
+    decorated = False
+
+    def natural(bpx: float) -> tuple[int, int]:
+        nonlocal extent_w, extent_h, natural_panel_h, decorated
+        extent_w, extent_h, labels = _measure(mol, draw_options_for(style, ctx, mol, bond_px=bpx), font)
+        decorated = labels or _has_chain_multiple_bond(mol)
         canvas_w = math.ceil((extent_w + extra) / usable)
         panel_h = (extent_h + extra) / usable
+        natural_panel_h = math.ceil(panel_h)
         canvas_h = math.ceil(panel_h / (1 - title_fraction)) if title_fraction else math.ceil(panel_h)
-        return canvas_w, canvas_h, extent_w, extent_h
+        return canvas_w, canvas_h
+
+    def floored(w: float, h: float, *, free_w: bool, free_h: bool) -> tuple[float, float]:
+        return _minimum_canvas(w, h, natural_panel_h, free_w=free_w, free_h=free_h,
+                               decorated=decorated, usable=usable, title_fraction=title_fraction)
 
     if bond_px is not None:
-        natural_w, natural_h, _, _ = natural(bond_px)
-        return (width or natural_w), (height or natural_h), bond_px
+        natural_w, natural_h = natural(bond_px)
+        if width and height:
+            return width, height, bond_px
+        w, h = floored(natural_w, natural_h, free_w=not width, free_h=not height)
+        return (width or w), (height or h), bond_px
 
     # Assumption: OpenEye's AutoScale with no requested size draws at the style's bond
     # length, validate via the Task 19 canvas metric under auto_scale.
     reference = style.bond_length
-    natural_w, natural_h, extent_w, extent_h = natural(reference)
+    natural_w, natural_h = natural(reference)
     w, h = _fit(natural_w, natural_h, width, height)
     needs_min_w = width == 0 and ctx.min_width is not None and w < ctx.min_width
     needs_min_h = height == 0 and ctx.min_height is not None and h < ctx.min_height
@@ -138,6 +215,10 @@ def layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: float
     inner_w = max(1.0, w * usable - extra)
     inner_h = max(1.0, h * (1 - title_fraction) * usable - extra)
     factor = min(inner_w / max(extent_w, 1.0), inner_h / max(extent_h, 1.0))
+    if not width and not height and (w, h) == (natural_w, natural_h):
+        # Nothing asked for a size, so OpenEye draws at its default scale and applies its
+        # minimum canvas; the structure keeps its bond length and is centred.
+        w, h = floored(w, h, free_w=True, free_h=True)
     return w, h, reference * factor
 
 

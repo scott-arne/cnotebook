@@ -11,7 +11,7 @@ from rdkit.Chem.Draw import rdMolDraw2D
 from rdkit.Geometry import Point2D
 
 from cnotebook.core.types import Color, RenderedImage
-from cnotebook.engines.rdkit.display import RDKitDisplay
+from cnotebook.engines.rdkit.display import RDKitDisplay, add_png_density
 from cnotebook.engines.rdkit.fonts import font_path
 from cnotebook.engines.rdkit.style import LIBERATION_CAP_HEIGHT
 
@@ -116,7 +116,7 @@ class RDKitCanvas:
                 image.alpha_composite(Image.open(io.BytesIO(layer if isinstance(layer, bytes) else layer.encode('latin-1'))).convert("RGBA"))
         out = io.BytesIO()
         image.save(out, format="PNG")
-        return out.getvalue()
+        return add_png_density(out.getvalue())
 
     def finish(self) -> RenderedImage:
         """Draw everything recorded and return the image."""

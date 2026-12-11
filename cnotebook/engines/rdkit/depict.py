@@ -33,6 +33,35 @@ def median_bond_length(mol: Chem.Mol) -> float:
     return statistics.median(lengths) if lengths else RDKIT_BOND_LENGTH
 
 
+UNIT_WINDOW = (0.9, 1.1)
+"""Mean bond lengths, in coordinate units, that OpenEye draws at one unit per bond length."""
+
+
+def bond_unit_length(mol: Chem.Mol) -> float:
+    """Coordinate length drawn as one bond length, following OpenEye.
+
+    OpenEye draws one coordinate unit as one bond length while the mean bond length is
+    within :data:`UNIT_WINDOW`, and the mean bond at one bond length otherwise. Its own
+    layout and CoordGen use 1-unit bonds and RDKit's own layout 1.5-unit bonds, so for
+    those this is about the median. It differs for bridged layouts: OpenEye draws
+    quinine (mean 1.106, median 1.008) about 10% smaller than the median would.
+    Molecules without bonds use :data:`RDKIT_BOND_LENGTH`.
+    """
+    if mol.GetNumConformers() == 0 or mol.GetNumBonds() == 0:
+        return RDKIT_BOND_LENGTH
+    conf = mol.GetConformer()
+    lengths = [
+        (conf.GetAtomPosition(b.GetBeginAtomIdx()) - conf.GetAtomPosition(b.GetEndAtomIdx())).Length()
+        for b in mol.GetBonds()
+    ]
+    lengths = [length for length in lengths if length > 1e-6]
+    if not lengths:
+        return RDKIT_BOND_LENGTH
+    mean = statistics.fmean(lengths)
+    low, high = UNIT_WINDOW
+    return 1.0 if low <= mean <= high else mean
+
+
 def _has_2d(mol: Chem.Mol) -> bool:
     return mol.GetNumConformers() > 0 and not mol.GetConformer().Is3D()
 

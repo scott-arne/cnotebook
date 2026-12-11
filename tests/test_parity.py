@@ -6,9 +6,9 @@ pytest.importorskip("openeye.oedepict")
 pytest.importorskip("rdkit.Chem")
 
 from cnotebook.core.context import CNotebookContext
-from cnotebook.core.render import render_molecule
+from cnotebook.core.render import make_depiction, render_molecule
 from cnotebook.styles import OPENEYE
-from tests.parity import TOLERANCES, failures, known_gap, measure_pair, parity_corpus, shared_pair
+from tests.parity import TOLERANCES, drawing_unit_px, failures, known_gap, measure_pair, parity_corpus, shared_pair
 
 _METRICS = (*TOLERANCES, "wrong_colours")
 _CASES = [
@@ -29,7 +29,9 @@ def _metrics(name, smiles, scale):
         ctx = CNotebookContext(image_format="svg", structure_scale=scale)
         oe_svg = render_molecule(oemol, format="svg", ctx=ctx).decode()
         rd_svg = render_molecule(rdmol, format="svg", ctx=ctx).decode()
-        _cache[key] = measure_pair(oe_svg, rd_svg, rdmol, OPENEYE)
+        _cache[key] = measure_pair(oe_svg, rd_svg, rdmol, OPENEYE,
+                                   oe_unit_px=drawing_unit_px(make_depiction(oemol, ctx=ctx).display),
+                                   rd_unit_px=drawing_unit_px(make_depiction(rdmol, ctx=ctx).display))
     return _cache[key]
 
 
