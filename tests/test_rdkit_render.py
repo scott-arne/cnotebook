@@ -743,10 +743,13 @@ def _ink_in_panel(display, svg):
                band + values["marginY"] - min(ys), max(ys) - (display.height - values["marginY"]))
 
 
-def _ink_past_canvas(display, svg):
-    """How far the structure's ink reaches past the canvas, title band excluded (negative when on it)."""
+def _ink_past_canvas(display, svg, kinds="atom|bond"):
+    """How far the structure's ink reaches past the canvas, title band excluded (negative when on it).
+
+    *kinds* is the alternation of SVG path classes counted as ink (``note`` for a molecule note).
+    """
     xs, ys = [], []
-    for d in re.findall(r"<path class='(?:atom|bond)[^']*' d='([^']*)'", svg):
+    for d in re.findall(rf"<path class='(?:{kinds})[^']*' d='([^']*)'", svg):
         for x, y in re.findall(r"(-?[\d.]+)[ ,](-?[\d.]+)", d):
             xs.append(float(x))
             ys.append(float(y))
@@ -854,7 +857,12 @@ class TestDrawnAtTheBondLength:
     def _relabel_atom(display):
         display.draw_options["atomLabels"] = {0: "CF3"}
 
-    @pytest.mark.parametrize("change", ["_scale_coordinates", "_replace_molecule", "_relabel_atom"])
+    @staticmethod
+    def _set_display_label(display):
+        display.mol.GetAtomWithIdx(0).SetProp("_displayLabel", "CF<sub>3</sub>")
+
+    @pytest.mark.parametrize("change", ["_scale_coordinates", "_replace_molecule", "_relabel_atom",
+                                        "_set_display_label"])
     def test_a_callback_that_changes_the_molecule_is_fitted(self, change):
         """The ink and placement measured for another molecule are ignored; RDKit fits the new one.
 
@@ -868,6 +876,23 @@ class TestDrawnAtTheBondLength:
         unmeasured = disp.copy()
         del unmeasured.draw_options["inkExtent"]
         assert _drawn_unit(disp) == pytest.approx(_drawn_unit(unmeasured))
+
+    @pytest.mark.parametrize("smiles", ["CC", "CCCC"])
+    def test_a_callback_that_adds_a_molecule_note_is_fitted(self, smiles):
+        """A ``molNote`` added by a callback stays on the canvas, drawn exactly as RDKit's own fit draws it.
+
+        Molecule properties were not in the measured key, so the note was once drawn wholly
+        off ethane's 59x50 canvas, at x 92 to 103 and y -26 to -13 (Codex gate round 3).
+        """
+        ctx = CNotebookContext(image_format="svg", structure_scale=1.0)
+        ctx.add_callback(lambda display: display.mol.SetProp("molNote", "X"))
+        disp = make_depiction(_mol(smiles, title=smiles), ctx=ctx).display
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        assert "class='note'" in svg
+        assert _ink_past_canvas(disp, svg, kinds="note") <= 0.0
+        unmeasured = disp.copy()
+        del unmeasured.draw_options["inkExtent"]
+        assert svg == ENGINE.render_display(unmeasured, ctx).data.decode()
 
     def test_an_unchanged_display_and_its_copy_keep_the_bond_length(self):
         """A callback that leaves the molecule alone, and a copy of the display, still draw at fixedBondLength.

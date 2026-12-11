@@ -25,6 +25,8 @@ _INK_SLACK_PX = 0.5
 _MEASURED_OPTIONS = ("fixedBondLength", "scaleBondWidth", "bondLineWidth", "multipleBondOffset", "fixedFontSize",
                      "atomLabels")
 """Draw options the measured ink depends on (the geometry ``apply_draw_options`` sets)."""
+_DRAWN_PRIVATE_ATOM_PROPS = ("_displayLabel", "_displayLabelW")
+"""Private atom properties RDKit draws in place of the atom symbol (probed on RDKit 2026.09)."""
 
 
 def measured_key(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> str:
@@ -32,11 +34,16 @@ def measured_key(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> str:
 
     Callbacks run after the measurement and may change the molecule, its coordinates or
     its labels; ``RDKitDisplay`` uses the measured ink and placement only while this
-    fingerprint still matches. Atom and bond properties are included (notes, map numbers);
-    private and computed ones, which drawing may add, are not.
+    fingerprint still matches. Public molecule, atom and bond properties are included
+    (``molNote``, atom and bond notes, map numbers); private and computed ones, which
+    drawing may add, are not, except the private atom labels RDKit draws
+    (``_displayLabel`` and ``_displayLabelW``).
     """
-    pickle_options = Chem.PropertyPickleOptions.AtomProps | Chem.PropertyPickleOptions.BondProps
+    pickle_options = (Chem.PropertyPickleOptions.MolProps | Chem.PropertyPickleOptions.AtomProps
+                      | Chem.PropertyPickleOptions.BondProps)
     digest = hashlib.blake2b(mol.ToBinary(pickle_options), digest_size=16)
+    digest.update(repr([(atom.GetIdx(), prop, atom.GetProp(prop)) for atom in mol.GetAtoms()
+                        for prop in _DRAWN_PRIVATE_ATOM_PROPS if atom.HasProp(prop)]).encode())
     digest.update(repr([values.get(key) for key in _MEASURED_OPTIONS]).encode())
     digest.update(font_file.encode())
     return digest.hexdigest()
