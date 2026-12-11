@@ -109,6 +109,9 @@ class RDKitEngine:
     def display_molecule(self, display: RDKitDisplay) -> Chem.Mol:
         return display.mol
 
+    def relayout_display(self, display: RDKitDisplay) -> None:
+        render.relayout(display)
+
     def display_size(self, display: RDKitDisplay) -> tuple[float, float]:
         return display.width, display.height
 

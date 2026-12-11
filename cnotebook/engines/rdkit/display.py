@@ -6,6 +6,7 @@ import copy as _copy
 import hashlib
 import struct
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -143,6 +144,8 @@ class RDKitDisplay:
     per-render copy and may change any field. ``mol``, ``width`` and ``height`` satisfy
     the rdpandas/rdpolars ``MolDisplay`` protocol. ``highlight_layers`` keeps each display
     rule's highlights apart; the other highlight fields hold all of them together.
+    ``layout`` builds a fresh display for a molecule with the settings this one was made
+    with; :func:`cnotebook.engines.rdkit.render.relayout` uses it after an aligner moves the atoms.
     """
 
     mol: Chem.Mol
@@ -161,6 +164,7 @@ class RDKitDisplay:
     font_file: str = ""
     bond_px: float = 0.0
     highlight_layers: list[HighlightLayer] = field(default_factory=list)
+    layout: Callable[[Chem.Mol], RDKitDisplay] | None = field(default=None, repr=False, compare=False)
 
     def copy(self) -> RDKitDisplay:
         """Deep copy, including the molecule, so a callback cannot reach the original."""
@@ -181,6 +185,7 @@ class RDKitDisplay:
             font_file=self.font_file,
             bond_px=self.bond_px,
             highlight_layers=_copy.deepcopy(self.highlight_layers),
+            layout=self.layout,
         )
 
     def title_band(self) -> float:

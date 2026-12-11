@@ -187,6 +187,9 @@ class DepictMixin:
     def display_molecule(self, display: Any) -> Any:
         return display.GetMolecule()
 
+    def relayout_display(self, display: Any) -> None:
+        """Nothing: an ``OE2DMolDisplay`` keeps the atom positions it was built with, as in 4.x."""
+
     def display_size(self, display: Any) -> tuple[float, float]:
         return (display.GetWidth(), display.GetHeight())
 

@@ -127,6 +127,8 @@ class Aligner(metaclass=ABCMeta):
         if self.validate(mol):
             result = self.align(mol)
             log.debug("Alignment result: %s", result)
+            if result and kind is ObjectKind.DISPLAY:
+                engine.relayout_display(mol_or_disp)
             return result
 
         log.debug("Molecule failed validation, skipping alignment")
@@ -446,6 +448,12 @@ def create_aligner(
     if engine is None or kind is None:
         raise TypeError(f'Unsupported alignment reference type: {type(ref)}.')
 
+    # Section 13 policy 4: an explicit OpenEye-only request raises where it is made, before a
+    # search object or query reference would quietly pick another aligner
+    if method == "fingerprint" and Capability.FINGERPRINT_ALIGNER not in engine.capabilities:
+        raise EngineCapabilityError(
+            "fingerprint aligner", engine.name, hint="use method='mcss' or method='substructure'"
+        )
     if kind in ("substructure", "query"):
         log.debug("Using substructure aligner for %s alignment reference", kind)
         return OESubSearchAligner(ref, **kwargs)
@@ -458,11 +466,6 @@ def create_aligner(
     if method == "mcss":
         log.debug("Using MCS aligner for molecule alignment reference")
         return OEMCSSearchAligner(ref, **kwargs)
-    if method == "fingerprint" and Capability.FINGERPRINT_ALIGNER not in engine.capabilities:
-        # Section 13 policy 4: an explicit OpenEye-only request raises where it is made
-        raise EngineCapabilityError(
-            "fingerprint aligner", engine.name, hint="use method='mcss' or method='substructure'"
-        )
     if method == "fingerprint" or Capability.FINGERPRINT_ALIGNER in engine.capabilities:
         log.debug("Using fingerprint aligner for molecule alignment reference")
         return OEFingerprintAligner(ref, **kwargs)

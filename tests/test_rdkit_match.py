@@ -38,6 +38,25 @@ CYCLOHEXYL = "c1ccccc1CC1CCCCC1"
 CYCLOPENTYL = "c1ccccc1CC1CCCC1"
 ASPIRIN = "CC(=O)Oc1ccccc1C(=O)O"
 SALICYLIC = "OC(=O)c1ccccc1O"
+# Aligning butylbenzene to naphthalene turns its wide layout into a tall one.
+NAPHTHALENE = "c1ccc2ccccc2c1"
+BUTYLBENZENE = "CCCCc1ccccc1"
+
+
+def _bond_lengths(mol):
+    conf = mol.GetConformer()
+    return [(conf.GetAtomPosition(b.GetBeginAtomIdx()) - conf.GetAtomPosition(b.GetEndAtomIdx())).Length()
+            for b in mol.GetBonds()]
+
+
+def _drawn_bond_lengths(display):
+    """Pixel length of every bond as the display draws it."""
+    drawer = display._drawer("svg")
+    lengths = []
+    for bond in display.mol.GetBonds():
+        p, q = drawer.GetDrawCoords(bond.GetBeginAtomIdx()), drawer.GetDrawCoords(bond.GetEndAtomIdx())
+        lengths.append(((p.x - q.x) ** 2 + (p.y - q.y) ** 2) ** 0.5)
+    return lengths
 
 
 class _StopAfter(rdFMCS.MCSProgress):
@@ -206,6 +225,13 @@ class TestAlignment:
             assert mol_conf.GetAtomPosition(m).x == pytest.approx(ref_conf.GetAtomPosition(r).x, abs=1e-3)
             assert mol_conf.GetAtomPosition(m).y == pytest.approx(ref_conf.GetAtomPosition(r).y, abs=1e-3)
 
+    @pytest.mark.parametrize("method,ref", [("mcss", NAPHTHALENE), ("substructure", "c1ccccc1")])
+    def test_aligned_atoms_keep_the_reference_bond_length(self, rd, method, ref):
+        """Atoms outside the match are laid out at the reference's bond length, not rdDepictor's 1.5."""
+        work = rd.prepare_2d(Chem.MolFromSmiles(BUTYLBENZENE))
+        assert create_aligner(rd.prepare_2d(Chem.MolFromSmiles(ref)), method=method)(work) is True
+        assert _bond_lengths(work) == pytest.approx([1.0] * work.GetNumBonds(), abs=1e-3)
+
     def test_fingerprint_alignment_is_not_available(self, rd):
         """The engine method raises EngineCapabilityError."""
         with pytest.raises(EngineCapabilityError) as info:
@@ -262,31 +288,85 @@ class TestCreateAligner:
         aligner = create_aligner(Chem.MolFromSmiles(ASPIRIN))
         assert aligner(Chem.MolFromSmiles(SALICYLIC)) is True
 
-    def test_explicit_fingerprint_method_raises(self, rd):
+    @pytest.mark.parametrize("method", ["fingerprint", "fp"])
+    def test_explicit_fingerprint_method_raises(self, rd, method):
         """Asking for the fingerprint aligner on RDKit raises at creation."""
         with pytest.raises(EngineCapabilityError, match="fingerprint aligner"):
-            create_aligner(Chem.MolFromSmiles(ASPIRIN), method="fingerprint")
+            create_aligner(Chem.MolFromSmiles(ASPIRIN), method=method)
 
-    def test_aligning_a_measured_display_still_renders(self, rd):
-        """A display aligned after it was measured falls back to RDKit's fit and stays on the canvas."""
-        from PIL import Image, ImageOps
+    @pytest.mark.parametrize("method", ["fingerprint", "fp"])
+    def test_explicit_fingerprint_method_raises_for_a_query_reference(self, rd, method):
+        """A query reference does not turn an explicit fingerprint request into a substructure aligner."""
+        with pytest.raises(EngineCapabilityError, match="fingerprint aligner"):
+            create_aligner(Chem.MolFromSmarts("c1ccccc1"), method=method)
 
+
+def _ink_box(image):
+    from PIL import Image, ImageOps
+
+    pixels = Image.open(io.BytesIO(image.data)).convert("L")
+    return pixels.size, ImageOps.invert(pixels).point(lambda v: 255 if v > 64 else 0).getbbox()
+
+
+class TestAlignedDisplay:
+    """Aligning an existing RDKit display redoes its layout for the new coordinates."""
+
+    @staticmethod
+    def _aligned(rd, ctx):
+        from cnotebook.core.render import make_depiction
+
+        depiction = make_depiction(rd.prepare_2d(Chem.MolFromSmiles(BUTYLBENZENE)), ctx=ctx)
+        before = rd.display_size(depiction.display)
+        assert create_aligner(Chem.MolFromSmiles(NAPHTHALENE), method="mcss")(depiction.display) is True
+        return depiction, before
+
+    def test_display_keeps_its_bond_length_and_gets_the_fresh_canvas(self, rd):
+        """The aligned display draws at its bond length on the canvas make_display gives the aligned molecule."""
         from cnotebook.core.context import CNotebookContext
         from cnotebook.core.render import make_depiction
         from cnotebook.engines.rdkit.display import measured_key
 
         ctx = CNotebookContext(image_format="png", title=False)
-        depiction = make_depiction(rd.prepare_2d(Chem.MolFromSmiles(SALICYLIC)), ctx=ctx)
+        depiction, before = self._aligned(rd, ctx)
         display = depiction.display
-        assert create_aligner(Chem.MolFromSmiles(ASPIRIN))(display) is True
-        # The alignment moved the atoms, so the layout measured by make_display no longer applies
-        assert display.draw_options["measuredKey"] != measured_key(display.mol, display.draw_options,
+        fresh = make_depiction(rd.copy(display.mol), ctx=ctx).display
+        assert rd.display_size(display) == rd.display_size(fresh) != before
+        assert display.draw_options["measuredKey"] == measured_key(display.mol, display.draw_options,
                                                                    display.font_file)
+        assert _drawn_bond_lengths(display) == pytest.approx([display.bond_px] * display.mol.GetNumBonds(),
+                                                             rel=0.01)
         image = depiction.render()
         assert (image.logical_width, image.logical_height) == rd.display_size(display)
-        pixels = Image.open(io.BytesIO(image.data)).convert("L")
-        left, top, right, bottom = ImageOps.invert(pixels).point(lambda v: 255 if v > 64 else 0).getbbox()
-        assert left > 0 and top > 0 and right < pixels.width and bottom < pixels.height
+        (width, height), (left, top, right, bottom) = _ink_box(image)
+        assert left > 0 and top > 0 and right < width and bottom < height
+
+    def test_requested_canvas_size_is_kept(self, rd):
+        """With width and height set in the context, the aligned display keeps that canvas."""
+        from cnotebook.core.context import CNotebookContext
+
+        ctx = CNotebookContext(image_format="png", title=False, width=300, height=120)
+        depiction, before = self._aligned(rd, ctx)
+        assert before == rd.display_size(depiction.display) == (300, 120)
+        (width, height), (left, top, right, bottom) = _ink_box(depiction.render())
+        assert left > 0 and top > 0 and right < width and bottom < height
+
+    def test_rules_survive_the_new_layout(self, rd):
+        """Highlights recorded before the alignment are still drawn."""
+        from cnotebook.core.context import CNotebookContext
+        from cnotebook.core.render import make_depiction
+        from cnotebook.core.types import Color, Highlight, HighlightStyle
+
+        ctx = CNotebookContext(image_format="png", title=False)
+        mol = rd.prepare_2d(Chem.MolFromSmiles(BUTYLBENZENE))
+        rule = Highlight(tuple(rd.substructure_matches(mol, "c1ccccc1")), Color(255, 0, 0), HighlightStyle.STICK)
+        depiction = make_depiction(mol, ctx=ctx, rules=[rule])
+        display = depiction.display
+        recorded = (dict(display.highlight_atoms), dict(display.highlight_bonds), len(display.highlight_layers),
+                    display.draw_options["continuousHighlight"])
+        assert recorded[0]
+        assert create_aligner(Chem.MolFromSmiles(NAPHTHALENE), method="mcss")(display) is True
+        assert (display.highlight_atoms, display.highlight_bonds, len(display.highlight_layers),
+                display.draw_options["continuousHighlight"]) == recorded
 
     def test_timeout_keyword_is_accepted(self, rd):
         """The MCS aligner takes a timeout in seconds."""

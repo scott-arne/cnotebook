@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from rdkit import Chem
@@ -684,8 +685,37 @@ def make_display(depiction: Any, ctx: CNotebookContext, style: Style | None, *,
     values["marginX"] = w * fraction
     values["marginY"] = (h - values["titleBand"]) * fraction
     values["titleFontSize"] = title_font_px(style, ctx, h)
+
+    def layout_for(moved: Chem.Mol) -> RDKitDisplay:
+        return make_display(SimpleNamespace(mol=moved), ctx, style, width=width, height=height, scale=scale,
+                            hide_title=hide_title, margin=margin)
+
     return RDKitDisplay(
         mol=mol, width=w, height=h, draw_options=values, title=title,
         title_location=style.title_location if title else "hidden",
-        style_name=style.name, font_file=font_path(), bond_px=used,
+        style_name=style.name, font_file=font_path(), bond_px=used, layout=layout_for,
     )
+
+
+_LAYOUT_OPTIONS = ("fixedBondLength", "fixedFontSize", "inkExtent", "placement", "measuredKey", "titleBand",
+                   "marginX", "marginY", "titleFontSize")
+"""The draw options :func:`make_display` derives from the molecule's coordinates and the canvas."""
+
+
+def relayout(display: RDKitDisplay) -> None:
+    """Redo *display*'s layout after its molecule's coordinates changed in place.
+
+    An aligner moves the atoms of the display's own molecule, which can change its shape
+    completely (a chain turned upright), so the canvas and measurement made for the old
+    coordinates would make RDKit shrink the structure to fit. The canvas, bond length and
+    measured values become those :func:`make_display` gives the moved molecule with the
+    display's original settings, so a width or height requested through them stays set.
+    Highlights and the other draw options are kept. A display not built by
+    :func:`make_display` is left as it is.
+    """
+    if display.layout is None:
+        return
+    fresh = display.layout(display.mol)
+    display.width, display.height, display.bond_px = fresh.width, fresh.height, fresh.bond_px
+    for key in _LAYOUT_OPTIONS:
+        display.draw_options[key] = fresh.draw_options[key]

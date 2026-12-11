@@ -8,6 +8,7 @@ from typing import Any, NoReturn
 
 from rdkit import Chem
 from rdkit.Chem import rdDepictor, rdFMCS
+from rdkit.Geometry import Point3D
 
 from cnotebook.core.errors import EngineCapabilityError
 from cnotebook.core.types import FingerprintSpec, Match
@@ -153,6 +154,34 @@ def mcs_reference(ref: Chem.Mol, options: MCSOptions) -> AlignmentReference:
     return AlignmentReference(template, template)
 
 
+def _scale_coords(mol: Chem.Mol, factor: float) -> None:
+    conf = mol.GetConformer()
+    for index, (x, y, z) in enumerate(conf.GetPositions()):
+        conf.SetAtomPosition(index, Point3D(x * factor, y * factor, z * factor))
+
+
+def _depict_matching(mol: Chem.Mol, template: Chem.Mol, query: Chem.Mol | None = None) -> None:
+    """``GenerateDepictionMatching2DStructure`` at the template's bond length.
+
+    rdDepictor builds the atoms outside the match with 1.5-unit bonds whatever the template
+    uses, while ``prepare_2d`` gives 1-unit bonds, so the template is scaled to 1.5 for the
+    call and the result scaled back: the matched atoms still get the template's coordinates
+    and every bond has the template's length.
+
+    :raises ValueError: When RDKit cannot apply the template.
+    """
+    from cnotebook.engines.rdkit.depict import RDKIT_BOND_LENGTH, median_bond_length
+
+    factor = RDKIT_BOND_LENGTH / median_bond_length(template)
+    scaled = Chem.Mol(template)
+    _scale_coords(scaled, factor)
+    if query is None:
+        rdDepictor.GenerateDepictionMatching2DStructure(mol, scaled)
+    else:
+        rdDepictor.GenerateDepictionMatching2DStructure(mol, scaled, refPatt=query)
+    _scale_coords(mol, 1 / factor)
+
+
 def align_to_substructure(mol: Chem.Mol, query: Chem.Mol) -> bool:
     """Lay out *mol* so its match of *query* takes the query's 2D coordinates.
 
@@ -163,7 +192,7 @@ def align_to_substructure(mol: Chem.Mol, query: Chem.Mol) -> bool:
     if not mol.HasSubstructMatch(query):
         return False
     try:
-        rdDepictor.GenerateDepictionMatching2DStructure(mol, _template(query))
+        _depict_matching(mol, _template(query))
     except ValueError:
         log.debug("RDKit substructure alignment failed", exc_info=True)
         return False
@@ -181,7 +210,7 @@ def align_to_mcs(mol: Chem.Mol, ref: Chem.Mol, options: MCSOptions) -> bool:
     if query is None:
         return False
     try:
-        rdDepictor.GenerateDepictionMatching2DStructure(mol, template, refPatt=query)
+        _depict_matching(mol, template, query)
     except ValueError:
         log.debug("RDKit MCS alignment failed", exc_info=True)
         return False
