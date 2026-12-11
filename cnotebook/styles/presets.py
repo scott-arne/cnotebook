@@ -166,6 +166,13 @@ OPENEYE: Style = Style(
         "design_unit_label": Color(180, 180, 180, 128),
         "title": Color(0, 0, 0),
     },
-    # Task 19 fills the RDKit calibration constants.
-    engine_overrides={"rdkit": {}},
+    # Calibrated against the golden corpus by scripts/parity_gallery.py (spec C4).
+    engine_overrides={
+        "rdkit": {
+            "label_font_factor": 1.0,
+            "title_baseline_shift": 0.0,
+            "canvas_extra_px": 0,
+            "multiple_bond_offset_factor": 1.0,
+        },
+    },
 )
