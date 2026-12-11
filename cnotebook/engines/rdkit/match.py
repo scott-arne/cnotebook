@@ -12,6 +12,7 @@ from rdkit.Chem import rdDepictor, rdFMCS
 from cnotebook.core.errors import EngineCapabilityError
 from cnotebook.core.types import FingerprintSpec, Match
 from cnotebook.engines.base import AlignmentReference, MCSOptions, PrepareOptions
+from cnotebook.engines.rdkit.molecules import is_query
 
 log = logging.getLogger(__name__)
 
@@ -120,7 +121,7 @@ def _template(ref: Chem.Mol) -> Chem.Mol:
 
     if ref.GetNumConformers() and not ref.GetConformer().Is3D():
         return Chem.Mol(ref)
-    if ref.HasQuery():
+    if is_query(ref):
         # Query molecules from SMARTS have no layout of their own; RDKit lays them out directly
         template = Chem.Mol(ref)
         rdDepictor.Compute2DCoords(template)
@@ -137,7 +138,7 @@ def substructure_reference(ref: Chem.Mol | str) -> AlignmentReference:
     """
     pattern = _as_query(ref)
     template = _template(pattern)
-    refmol = None if isinstance(ref, str) or ref.HasQuery() else template
+    refmol = None if isinstance(ref, str) or is_query(ref) else template
     usable = template.GetNumConformers() > 0 and not template.GetConformer().Is3D()
     return AlignmentReference(template, refmol, usable=usable)
 
