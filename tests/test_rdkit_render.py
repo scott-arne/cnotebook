@@ -513,7 +513,7 @@ _PROBE_DOCUMENTED = {
     ("CCO", "auto-height-150"): ((231, 150), (244, 150), _AUTOSCALE_FIT),
     ("CCO", "auto-no-min-width-150"): ((150, 81), (150, 86), _AUTOSCALE_FIT),
     ("CCO", "auto-no-min-height-150"): ((231, 150), (244, 150), _AUTOSCALE_FIT),
-    ("C=CC", "auto-no-min-width-150"): ((150, 85), (150, 108), _AUTOSCALE_FIT),
+    ("C=CC", "auto-no-min-width-150"): ((150, 85), (150, 98), _AUTOSCALE_FIT),
 }
 
 
@@ -778,6 +778,33 @@ class TestDrawnAtTheBondLength:
         disp.draw_options["fixedBondLength"] *= 2
         assert _ink_in_panel(disp, ENGINE.render_display(disp, ctx).data.decode()) <= 0.6
 
+    @pytest.mark.parametrize("margin", [2.5, 5.0])
+    @pytest.mark.parametrize("scale", [0.6, 1.0, 3.0])
+    @pytest.mark.parametrize("smiles", ["CC(=C)C", "CC=CC", "C=CC(C)=C", "[Na+]", "Cl", "[13CH3]O", "C=C=C"])
+    def test_ink_stays_on_the_canvas(self, smiles, scale, margin):
+        """Side lines of double bonds and label glyphs may reach into the margins, but not past the canvas."""
+        ctx = CNotebookContext(image_format="svg", title=False, structure_scale=scale)
+        dep = make_depiction(_mol(smiles, title=""), ctx=ctx)
+        disp = ENGINE.make_display(dep, ctx, None, margin=margin)
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        values = disp.draw_options
+        assert _ink_in_panel(disp, svg) < min(values["marginX"], values["marginY"])
+        if disp.mol.GetNumBonds():
+            assert _drawn_unit(disp) == pytest.approx(values["fixedBondLength"], rel=0.002)
+
+    def test_large_structures_are_measured_at_their_size(self):
+        """A 120-carbon chain at 1.5 is wider than the old 4000 px scratch canvas; it is measured and drawn whole."""
+        from tests.parity import parity_corpus, shared_pair
+
+        oe_engine = _openeye_engine()
+        oemol, rdmol = shared_pair(dict(parity_corpus())["alkane-c120"])
+        ctx = CNotebookContext(image_format="svg", structure_scale=1.5)
+        rd_disp = make_depiction(rdmol, ctx=ctx).display
+        oe_w, oe_h = oe_engine.display_size(make_depiction(oemol, ctx=ctx).display)
+        assert rd_disp.width == pytest.approx(oe_w, rel=0.05)
+        assert rd_disp.height == pytest.approx(oe_h, rel=0.05)
+        assert _ink_in_panel(rd_disp, ENGINE.render_display(rd_disp, ctx).data.decode()) <= 0.6
+
     def test_highlighted_molecules_are_fitted(self):
         """Highlight circles are not in the measured ink, so RDKit fits them into the panel as before."""
         disp, _ = _display(_mol("[NH3+]CC(=O)[O-]"), image_format="svg", structure_scale=1.0)
@@ -789,18 +816,13 @@ class TestDrawnAtTheBondLength:
 _RULE_MOLECULES = (
     "COC", "CSC", "CNC", "C=CCC", "CC=CC", "CC#CC", "CCOCC", "CCC[N+](C)(C)C", "c1ccncc1", "C[n+]1ccccc1",
     "CC#N", "C=O", "C#N", "OC=O", "C=C=C", "N#N", "C=N", "CCN", "CC(=C)C", "CCCO", "CCCCl", "CCC", "CCCC",
-    "Cc1ccccc1", "O", "F", "Cl", "Br", "S", "I", "N", "[Na+]", "[He]",
+    "Cc1ccccc1", "O", "F", "Cl", "Br", "S", "I", "N", "[Na+]", "[He]", "C=C(C)CC", "CC(=C)C(C)=C", "C=CC",
+    "[13CH3]O", "[Fe+2].c1cc[cH-]c1.c1cc[cH-]c1",
 )
 _RULE_SETTINGS = {
     "0.6": {"structure_scale": 0.6}, "0.6-untitled": {"structure_scale": 0.6, "title": False},
     "1.0": {"structure_scale": 1.0}, "1.0-untitled": {"structure_scale": 1.0, "title": False},
-}
-_DOUBLE_BOND_INK = ("OpenEye leaves its double-bond lines out of the canvas; RDKit's canvas holds the "
-                    "outer line of isobutene's terminal double bond")
-# {(smiles, setting): (OpenEye size, RDKit size, cause)} for cases outside the 5% canvas tolerance.
-_RULE_DOCUMENTED = {
-    ("CC(=C)C", "1.0"): ((63, 82), (69, 86), _DOUBLE_BOND_INK),
-    ("CC(=C)C", "1.0-untitled"): ((63, 73), (69, 77), _DOUBLE_BOND_INK),
+    "1.5-untitled": {"structure_scale": 1.5, "title": False},
 }
 
 
@@ -823,11 +845,6 @@ class TestMinimumCanvasRule:
         ctx = CNotebookContext(**_RULE_SETTINGS[setting])
         oe_size = oe_engine.display_size(make_depiction(oemol, ctx=ctx).display)
         rd_size = ENGINE.display_size(make_depiction(rdmol, ctx=ctx).display)
-        documented = _RULE_DOCUMENTED.get((smiles, setting))
-        if documented is not None:
-            assert oe_size == pytest.approx(documented[0], abs=1)
-            assert rd_size == pytest.approx(documented[1], abs=1)
-            return
         assert rd_size[0] == pytest.approx(oe_size[0], rel=0.05)
         assert rd_size[1] == pytest.approx(oe_size[1], rel=0.05)
 

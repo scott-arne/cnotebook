@@ -166,7 +166,7 @@ class RDKitDisplay:
         panel_h = max(1, round((self.height - band - 2 * margin_y) * scale))
         top = margin_y + (band if self.title_location == "top" else 0.0)
         offset_x, offset_y = round(margin_x * scale), round(top * scale)
-        if self._ink_fits(panel_w / scale, panel_h / scale):
+        if self._ink_fits(self.width, self.height - band):
             # RDKit fits its own label boxes, which are larger than the glyphs it draws,
             # into the panel and shrinks the structure below fixedBondLength when they do
             # not fit (glycine zwitterion by 5%). OpenEye draws at its scale whenever the
@@ -189,20 +189,21 @@ class RDKitDisplay:
         drawer.FinishDrawing()
         return drawer
 
-    def _ink_fits(self, panel_w: float, panel_h: float) -> bool:
-        """Whether the drawn structure fits a *panel_w* by *panel_h* panel at ``fixedBondLength``.
+    def _ink_fits(self, width: float, height: float) -> bool:
+        """Whether the drawn structure fits a *width* by *height* canvas area at ``fixedBondLength``.
 
         Reads ``inkExtent`` (bond length, width, height of the ink, set by ``make_display``).
-        False when that was measured at another bond length (a callback changed it), when
-        the canvas became too small for it, or when highlights are drawn, whose circles
-        RDKit fits into the panel as well.
+        The ink may reach into the margins, as OpenEye's text and double-bond lines do; the
+        layout keeps it on the canvas. False when the ink was measured at another bond length
+        (a callback changed it), when the canvas became too small for it, or when highlights
+        are drawn, whose circles RDKit fits into the panel as well.
         """
         ink = self.draw_options.get("inkExtent")
         if ink is None or self.highlight_atoms or self.highlight_bonds or self.multi_highlights:
             return False
-        bond, width, height = ink
+        bond, ink_w, ink_h = ink
         return bool(bond == self.draw_options["fixedBondLength"]
-                    and width <= panel_w + _INK_SLACK_PX and height <= panel_h + _INK_SLACK_PX)
+                    and ink_w <= width + _INK_SLACK_PX and ink_h <= height + _INK_SLACK_PX)
 
     def _draw_structure(self, drawer: Any) -> None:
         if self.multi_highlights:

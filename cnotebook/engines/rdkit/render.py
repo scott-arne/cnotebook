@@ -26,7 +26,7 @@ _PATH_DATA = re.compile(r"\bd='([^']*)'")
 _STROKE_WIDTH = re.compile(r"stroke-width:\s*(\d+(?:\.\d+)?)px")
 _PATH_POINT = re.compile(r"(-?\d+(?:\.\d+)?)[ ,](-?\d+(?:\.\d+)?)")
 _MEASURE_CANVAS = 4000
-"""Side of the scratch canvas; fixed bond lengths are not drawn to scale on an auto-sized canvas."""
+"""Smallest side of the scratch canvas; fixed bond lengths are not drawn to scale on an auto-sized canvas."""
 _FLAT_SPAN = 0.2
 """Path span in pixels below which an axis counts as flat.
 
@@ -38,6 +38,7 @@ _MIN_STRUCTURE_PX = 50
 _MIN_CANVAS_PX = 50
 """OpenEye's minimum for a free canvas side of a decorated molecule, title band included."""
 _GLYPH_CLASS = re.compile(r"\bclass='atom-(\d+)'")
+_BOND_CLASS = re.compile(r"\bclass='bond-(\d+) atom-(\d+) atom-(\d+)'")
 _MULTIPLE = (Chem.BondType.DOUBLE, Chem.BondType.TRIPLE)
 _CHAR_EM = {char: width for width, chars in {
     0.2: "ilI", 0.33: "j", 0.36: "t", 0.4: "r-", 0.43: "f", 0.53: "sJ", 0.56: "bchknpuvx",
@@ -59,6 +60,8 @@ _SMALL_TEXT = 0.6
 """Isotope and charge text size relative to the label font; OpenEye's charge box uses this size too."""
 _LEFT_HYDROGEN_GROUPS = frozenset({8, 16, 34, 52, 84, 9, 17, 35, 53, 85})
 """Elements OpenEye writes with the hydrogens first when they have no bonds (H2O, HCl; but NH3, CH4)."""
+_INK_GUARD_PX = 1.0
+"""Room, in pixels, the canvas keeps around RDKit's whole ink, side lines of multiple bonds included."""
 _OVERHANG_EPS = 0.05
 """Overhang in pixels below which decorations count as inside the atom centres' span."""
 _TRIPLE_TO_DOUBLE = 5.5 / 3.5
@@ -73,11 +76,15 @@ _SQUARE_LIMIT_SLOPE = 0.55
 class _Extent(NamedTuple):
     """What :func:`_measure` reads from a scratch drawing.
 
-    *width* and *height* hold the ink and OpenEye-sized label boxes, *drawn* the ink
-    alone. *span* is the extent of the atom centres. *overhang* is how far the decorations
-    OpenEye draws around the atoms (label boxes, and the outer lines of double and
-    triple bonds outside rings, which OpenEye centres on the bond) reach past the atom
-    centres, as (left, right, top, bottom).
+    *width* and *height* are the extent OpenEye sizes its canvas by: the atom centres, the
+    bond lines on their axes and OpenEye-sized label boxes, without RDKit's glyphs or the
+    lines it draws beside a double or triple bond (:func:`_beside_bond`). *drawn* is all of
+    RDKit's ink, which must stay on the canvas; *core* is the ink without those side lines.
+    *fit* is the whole ink plus the label boxes, which AutoScale fills a set canvas side
+    with (OpenEye's fit leaves more room than its canvas extent). *span* is the extent of
+    the atom centres. *overhang* is how far the decorations OpenEye draws around the atoms
+    (label boxes, and the outer lines of double and triple bonds outside rings, which
+    OpenEye centres on the bond) reach past the atom centres, as (left, right, top, bottom).
     """
 
     width: float
@@ -86,6 +93,8 @@ class _Extent(NamedTuple):
     labels: bool
     span: tuple[float, float] = (0.0, 0.0)
     overhang: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+    core: tuple[float, float] = (0.0, 0.0)
+    fit: tuple[float, float] = (1.0, 1.0)
 
 
 def measure_structure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> tuple[float, float]:
@@ -105,16 +114,18 @@ def _measure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> _Extent:
     widened by half its drawn stroke width on every side, so the bonds' ink is inside
     the extent.
 
-    The width and height also hold the box OpenEye sizes its canvas by around each
-    label (:func:`_label_boxes`). The boxes only enlarge the measured extent, so the
-    canvas holds RDKit's own glyphs, which it draws centred in the larger panel; a
-    panel smaller than RDKit's ink would make it shrink the structure.
+    The width and height are OpenEye's canvas extent (:class:`_Extent`): the box OpenEye
+    sizes around each label (:func:`_label_boxes`) takes the place of RDKit's glyphs, and
+    the lines RDKit draws beside multiple bonds are left out. RDKit's whole ink may reach
+    into the margins, as OpenEye's text and lines do; layout keeps it on the canvas, and
+    the display draws it at ``fixedBondLength`` as long as it fits.
 
     An axis along which nothing extends (the bond of a horizontal ``CC``) measures
     2 coordinate units: RDKit gives such an axis that range when it fits the drawing to
     the panel, so a thinner panel would make it shrink the whole molecule.
     """
-    drawer = rdMolDraw2D.MolDraw2DSVG(_MEASURE_CANVAS, _MEASURE_CANVAS)
+    side = _scratch_side(mol, values)
+    drawer = rdMolDraw2D.MolDraw2DSVG(side, side)
     apply_draw_options(drawer.drawOptions(), values, scale=1.0, font_file=font_file)
     drawer.DrawMolecule(mol)
     drawer.FinishDrawing()
@@ -122,14 +133,19 @@ def _measure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> _Extent:
     xs: tuple[list[float], list[float]] = ([], [])
     ys: tuple[list[float], list[float]] = ([], [])
     glyphs: dict[int, list[tuple[float, float]]] = {}
+    # Ink x, ink y, centre-line x and centre-line y of the lines beside multiple bonds.
+    side_lines: list[list[float]] = [[], [], [], []]
+    glyph_ink: list[list[float]] = [[], []]
     for element in _PATH.findall(drawer.GetDrawingText()):
         data = _PATH_DATA.search(element)
         if data is None:
             continue
+        points = [(float(x), float(y)) for x, y in _PATH_POINT.findall(data.group(1))]
         glyph = _GLYPH_CLASS.search(element)
         if glyph:
-            glyphs.setdefault(int(glyph.group(1)), []).extend(
-                (float(x), float(y)) for x, y in _PATH_POINT.findall(data.group(1)))
+            glyphs.setdefault(int(glyph.group(1)), []).extend(points)
+            glyph_ink[0].extend(x for x, _y in points)
+            glyph_ink[1].extend(y for _x, y in points)
         # NaN coordinates would be skipped by _PATH_POINT and measure as an empty
         # drawing; prepare_2d should never let them through, so fail loudly instead.
         if re.search(r"nan|inf", data.group(1), re.IGNORECASE):
@@ -139,23 +155,86 @@ def _measure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> _Extent:
         # width from its drawing scale. Label glyphs are filled, not stroked.
         stroke = _STROKE_WIDTH.search(element)
         half = float(stroke.group(1)) / 2 if stroke and "stroke:none" not in element else 0.0
-        for x, y in _PATH_POINT.findall(data.group(1)):
-            for axis, value in ((xs, float(x)), (ys, float(y))):
+        bond = _BOND_CLASS.search(element)
+        beside = (_beside_bond(mol, drawer, int(bond.group(1)), int(bond.group(2)), int(bond.group(3)), points,
+                               float(values["multipleBondOffset"])) if bond else [False] * len(points))
+        for (x, y), off_axis in zip(points, beside, strict=True):
+            if off_axis:
+                side_lines[0].extend((x - half, x + half))
+                side_lines[1].extend((y - half, y + half))
+                side_lines[2].append(x)
+                side_lines[3].append(y)
+                continue
+            for axis, value in ((xs, x), (ys, y)):
                 axis[0].append(value)
-                axis[1].extend((value - half, value + half))
+                if not glyph:
+                    axis[1].extend((value - half, value + half))
     if not xs[0]:
-        return _Extent(1.0, 1.0, (1.0, 1.0), bool(glyphs))
-    drawn = (_axis_extent(*xs, values), _axis_extent(*ys, values))
+        return _Extent(1.0, 1.0, (1.0, 1.0), bool(glyphs), core=(1.0, 1.0))
+    # Flat axes are judged on every line, side lines included (a horizontal butyne is not flat).
+    xs[0].extend(side_lines[2])
+    ys[0].extend(side_lines[3])
+    core = (_axis_extent(xs[0], xs[1] + glyph_ink[0], values), _axis_extent(ys[0], ys[1] + glyph_ink[1], values))
+    drawn = (_axis_extent(xs[0], xs[1] + glyph_ink[0] + side_lines[0], values),
+             _axis_extent(ys[0], ys[1] + glyph_ink[1] + side_lines[1], values))
     boxes = _label_boxes(mol, drawer, glyphs, values)
-    for x0, x1, y0, y1 in boxes:
-        xs[1].extend((x0, x1))
-        ys[1].extend((y0, y1))
-    span, overhang = _decorations(mol, drawer, boxes, glyphs, float(values["multipleBondOffset"]))
-    return _Extent(_axis_extent(*xs, values), _axis_extent(*ys, values), drawn, bool(glyphs), span, overhang)
+    box_x = [v for box in boxes.values() for v in box[:2]]
+    box_y = [v for box in boxes.values() for v in box[2:]]
+    fit = (_axis_extent(xs[0], xs[1] + glyph_ink[0] + side_lines[0] + box_x, values),
+           _axis_extent(ys[0], ys[1] + glyph_ink[1] + side_lines[1] + box_y, values))
+    # OpenEye's canvas extent is the atom centres plus the label boxes.
+    for i in range(mol.GetNumAtoms()):
+        point = drawer.GetDrawCoords(i)
+        xs[1].append(point.x)
+        ys[1].append(point.y)
+    xs[1].extend(box_x)
+    ys[1].extend(box_y)
+    span, overhang = _decorations(mol, drawer, list(boxes.values()), glyphs, float(values["multipleBondOffset"]))
+    # RDKit's glyphs and side lines only have to fit the canvas, not its structure area
+    # (layout's natural()): OpenEye's own text and lines reach into the margins too.
+    return _Extent(_axis_extent(*xs, values), _axis_extent(*ys, values), drawn, bool(glyphs), span, overhang, core,
+                   fit)
+
+
+def _beside_bond(mol: Chem.Mol, drawer: Any, bond: int, begin: int, end: int, points: list[tuple[float, float]],
+                 offset: float) -> list[bool]:
+    """Which points of a double or triple bond's path lie beside the line through its atoms' centres.
+
+    RDKit draws one line of a chain double bond on its axis and one beside it, or (CC=CC)
+    each line from one atom, past the other atom's side. OpenEye centres such a bond, leaves
+    multiple-bond lines out of its canvas extent, and only lets them reach into the margins
+    (isobutene at the default bond length: OpenEye 63x73, RDKit 69x77 with the side line).
+    Only double and triple bonds are looked at; a hashed wedge's strokes cross the axis.
+    """
+    if bond >= mol.GetNumBonds() or mol.GetBondWithIdx(bond).GetBondType() not in _MULTIPLE:
+        return [False] * len(points)
+    p, q = drawer.GetDrawCoords(begin), drawer.GetDrawCoords(end)
+    length = math.hypot(q.x - p.x, q.y - p.y)
+    if length < 1e-6:
+        return [False] * len(points)
+    limit = max(0.5, 0.3 * offset * length)
+    return [abs((q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x)) / length > limit for x, y in points]
+
+
+def _scratch_side(mol: Chem.Mol, values: dict[str, Any]) -> int:
+    """Side of a scratch canvas on which RDKit draws *mol* at ``fixedBondLength`` without shrinking it.
+
+    The coordinate span at the bond length, plus room for labels on every side. A canvas
+    too small for the structure would make RDKit shrink it, and the measured extent would
+    then be too small for the display, which draws at ``fixedBondLength`` when the
+    measured ink fits (a 120-carbon chain at 1.5 is 5000 px wide).
+    """
+    if mol.GetNumConformers() == 0 or mol.GetNumAtoms() == 0:
+        return _MEASURE_CANVAS
+    positions = mol.GetConformer().GetPositions()[:, :2]
+    span = float((positions.max(axis=0) - positions.min(axis=0)).max())
+    room = span * float(values["fixedBondLength"]) + 40 * float(values["fixedFontSize"]) + 100
+    # Non-finite coordinates are reported by _measure from the drawing.
+    return max(_MEASURE_CANVAS, math.ceil(room)) if math.isfinite(room) else _MEASURE_CANVAS
 
 
 def _label_boxes(mol: Chem.Mol, drawer: Any, glyphs: dict[int, list[tuple[float, float]]],
-                 values: dict[str, Any]) -> list[tuple[float, float, float, float]]:
+                 values: dict[str, Any]) -> dict[int, tuple[float, float, float, float]]:
     """The boxes (x0, x1, y0, y1) OpenEye sizes its canvas by, for each atom RDKit drew a label for.
 
     Each box comes from the label OpenEye writes for the atom (:func:`_openeye_label_box`),
@@ -165,7 +244,7 @@ def _label_boxes(mol: Chem.Mol, drawer: Any, glyphs: dict[int, list[tuple[float,
     """
     font = float(values["fixedFontSize"])
     custom = values.get("atomLabels", {})
-    boxes = []
+    boxes = {}
     for index in glyphs:
         if index >= mol.GetNumAtoms():
             continue
@@ -176,7 +255,7 @@ def _label_boxes(mol: Chem.Mol, drawer: Any, glyphs: dict[int, list[tuple[float,
         else:
             x0, x1, y0, y1 = _openeye_label_box(atom.GetSymbol(), atom.GetTotalNumHs(), atom.GetFormalCharge(),
                                                 atom.GetIsotope(), _hydrogen_side(mol, atom), font)
-        boxes.append((centre.x + x0 * font, centre.x + x1 * font, centre.y + y0 * font, centre.y + y1 * font))
+        boxes[index] = (centre.x + x0 * font, centre.x + x1 * font, centre.y + y0 * font, centre.y + y1 * font)
     return boxes
 
 
@@ -246,8 +325,9 @@ def _openeye_label_box(symbol: str, hydrogens: int, charge: int, isotope: int, s
         xs += [h_centre + h_width / 2 / _TEXT_BOX, width / 2 + h_width + sub / _TEXT_BOX]
         text_right = width / 2 + h_width
     elif hydrogens and side == "W":
-        # The count and the isotope share a column left of the symbol, the hydrogen beyond it.
-        column = max(sub, iso)
+        # OpenEye draws the count under the isotope, but its box lays them side by side
+        # ([13CH3]O reaches 2.15 font sizes left of the carbon).
+        column = sub + iso
         xs.append(-width / 2 - column - h_width / 2 - h_width / 2 / _TEXT_BOX)
     elif hydrogens:
         xs += [-h_width / 2 / _TEXT_BOX, h_width / 2 + sub / _TEXT_BOX]
@@ -445,9 +525,10 @@ def _layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: floa
         With *boxes* the extent holds OpenEye-sized label boxes; without, only RDKit's ink.
         """
         measured = extent(bpx)
-        extent_w, extent_h = (measured.width, measured.height) if boxes else measured.drawn
-        canvas_w = math.ceil((extent_w + extra) / usable)
-        panel_h = (extent_h + extra) / usable
+        extent_w, extent_h = (measured.width, measured.height) if boxes else measured.core
+        # Lines beside a bond may reach into the margins, as OpenEye's do, but stay on the canvas.
+        canvas_w = max(math.ceil((extent_w + extra) / usable), math.ceil(measured.drawn[0] + _INK_GUARD_PX))
+        panel_h = max((extent_h + extra) / usable, measured.drawn[1] + _INK_GUARD_PX)
         canvas_h = math.ceil(panel_h / (1 - title_fraction)) if title_fraction else math.ceil(panel_h)
         return _minimum_canvas(canvas_w, canvas_h, measured, bpx, free_w=free_w, free_h=free_h,
                                decorated=measured.labels or _has_chain_multiple_bond(mol), usable=usable,
@@ -467,7 +548,7 @@ def _layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: floa
         # OpenEye fits an axis along which no atoms spread (ethane's height, methane's
         # width and height) as one bond length; RDKit fits an unlabelled one as two,
         # which the measured extent already holds.
-        measured = extent(bpx).width if axis == 0 else extent(bpx).height
+        measured = extent(bpx).fit[axis]
         return max(measured, bpx) if flat[axis] else measured
 
     def autoscaled(set_w: float, set_h: float) -> tuple[float, float, float]:
@@ -479,7 +560,7 @@ def _layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: floa
         structure.
         """
         if set_w and set_h:
-            extent_w, extent_h = extent(reference).width, extent(reference).height
+            extent_w, extent_h = extent(reference).fit
             room_w, room_h = inner(set_w, set_h)
             return set_w, set_h, reference * min(room_w / max(extent_w, 1.0), room_h / max(extent_h, 1.0))
         if not set_w and not set_h:
