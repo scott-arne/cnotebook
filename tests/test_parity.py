@@ -73,15 +73,16 @@ class TestDrawingUnit:
         assert drawing_unit_px(small) < 0.75 * drawing_unit_px(disp)
 
     def test_metric_reports_the_drawn_shrinkage(self):
-        """Methylmagnesium bromide is drawn smaller than fixedBondLength at 1.0; bond_length says so."""
+        """A canvas too small for methylmagnesium bromide makes RDKit draw it smaller; bond_length says so."""
         oemol, rdmol = shared_pair("C[Mg]Br")
         ctx = CNotebookContext(image_format="svg", structure_scale=1.0)
         rd_disp = make_depiction(rdmol, ctx=ctx).display
+        rd_disp.width, rd_disp.height = rd_disp.width * 0.8, rd_disp.height * 0.8
         oe_unit = drawing_unit_px(make_depiction(oemol, ctx=ctx).display)
         rd_unit = drawing_unit_px(rd_disp)
         assert rd_unit < 0.97 * rd_disp.draw_options["fixedBondLength"]
         metrics = measure_pair(render_molecule(oemol, format="svg", ctx=ctx).decode(),
-                               render_molecule(rdmol, format="svg", ctx=ctx).decode(), rdmol, OPENEYE,
+                               rd_disp.render("svg").decode(), rdmol, OPENEYE,
                                oe_unit_px=oe_unit, rd_unit_px=rd_unit)
         assert metrics["bond_length"] == pytest.approx(rd_unit / oe_unit - 1.0)
         assert metrics["bond_length"] < -TOLERANCES["bond_length"]

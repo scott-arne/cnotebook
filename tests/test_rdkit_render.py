@@ -653,6 +653,82 @@ class TestOpenEyeLabelBoxes:
         assert max(xs) - min(xs) == pytest.approx(self._extent("CC")[0].drawn[0], abs=1.5)
 
 
+def _drawn_unit(display):
+    """Median drawn pixels per coordinate unit over the bonds, from RDKit's drawn atom centres."""
+    import math
+    import statistics
+
+    drawer = display._drawer("svg")
+    conf = display.mol.GetConformer()
+    ratios = []
+    for bond in display.mol.GetBonds():
+        a, b = bond.GetBeginAtomIdx(), bond.GetEndAtomIdx()
+        p, q = drawer.GetDrawCoords(a), drawer.GetDrawCoords(b)
+        ratios.append(math.dist((p.x, p.y), (q.x, q.y)) / (conf.GetAtomPosition(a) - conf.GetAtomPosition(b)).Length())
+    return statistics.median(ratios)
+
+
+def _ink_in_panel(display, svg):
+    """How far the structure's ink reaches past the panel inside the margins (negative when inside)."""
+    xs, ys = [], []
+    for d in re.findall(r"<path class='(?:atom|bond)[^']*' d='([^']*)'", svg):
+        for x, y in re.findall(r"(-?[\d.]+)[ ,](-?[\d.]+)", d):
+            xs.append(float(x))
+            ys.append(float(y))
+    values, band = display.draw_options, display.title_band()
+    return max(values["marginX"] - min(xs), max(xs) - (display.width - values["marginX"]),
+               band + values["marginY"] - min(ys), max(ys) - (display.height - values["marginY"]))
+
+
+_SHRINKING = ("[NH3+]CC(=O)[O-]", "O[C@H]([C@@H](O)C(=O)O)C(=O)O", "C[Mg]Br", "[13CH3]O", "C[C@H](N)C(=O)O")
+
+
+class TestDrawnAtTheBondLength:
+    """RDKit draws at fixedBondLength whenever its ink fits the panel, as OpenEye does (Task 57 fix round 3).
+
+    RDKit fits its own label boxes, which are larger than the glyphs, into the panel; the
+    display gives it a larger panel with the same centre so it does not shrink the structure.
+    """
+
+    @pytest.mark.parametrize("scale", [0.6, 1.0])
+    @pytest.mark.parametrize("smiles", _SHRINKING)
+    def test_labelled_molecules_are_not_shrunk(self, smiles, scale):
+        """Glycine zwitterion, tartaric acid and others were drawn 1.4 to 6.5 percent too small."""
+        from tests.parity import shared_pair
+
+        _oemol, rdmol = shared_pair(smiles)
+        disp, ctx = _display(rdmol, image_format="svg", structure_scale=scale)
+        assert _drawn_unit(disp) == pytest.approx(disp.draw_options["fixedBondLength"], rel=0.002)
+        assert _ink_in_panel(disp, ENGINE.render_display(disp, ctx).data.decode()) <= 0.6
+
+    @pytest.mark.parametrize("smiles", _SHRINKING)
+    def test_filled_canvas_keeps_the_ink_inside(self, smiles):
+        """Under auto scale with both sides set the ink fills the panel without crossing it."""
+        disp, ctx = _display(_mol(smiles), image_format="svg", auto_scale=True, width=150, height=150)
+        assert _ink_in_panel(disp, ENGINE.render_display(disp, ctx).data.decode()) <= 0.6
+
+    def test_a_canvas_too_small_still_fits_the_structure(self):
+        """A callback that shrinks the canvas below the ink gets RDKit's fit, not an overflowing drawing."""
+        disp, ctx = _display(_mol("[NH3+]CC(=O)[O-]"), image_format="svg", structure_scale=1.0)
+        disp.width, disp.height = disp.width * 0.7, disp.height * 0.7
+        assert _drawn_unit(disp) < 0.8 * disp.draw_options["fixedBondLength"]
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        assert _ink_in_panel(disp, svg) < min(disp.draw_options["marginX"], disp.draw_options["marginY"])
+
+    def test_a_changed_bond_length_is_fitted(self):
+        """A callback that raises fixedBondLength gets RDKit's fit, since the measured ink no longer applies."""
+        disp, ctx = _display(_mol("[NH3+]CC(=O)[O-]"), image_format="svg", structure_scale=1.0)
+        disp.draw_options["fixedBondLength"] *= 2
+        assert _ink_in_panel(disp, ENGINE.render_display(disp, ctx).data.decode()) <= 0.6
+
+    def test_highlighted_molecules_are_fitted(self):
+        """Highlight circles are not in the measured ink, so RDKit fits them into the panel as before."""
+        disp, _ = _display(_mol("[NH3+]CC(=O)[O-]"), image_format="svg", structure_scale=1.0)
+        plain = _drawn_unit(disp)
+        disp.highlight_atoms = {i: Color(255, 0, 0) for i in range(disp.mol.GetNumAtoms())}
+        assert _drawn_unit(disp) < plain
+
+
 _RULE_MOLECULES = (
     "COC", "CSC", "CNC", "C=CCC", "CC=CC", "CC#CC", "CCOCC", "CCC[N+](C)(C)C", "c1ccncc1", "C[n+]1ccccc1",
     "CC#N", "C=O", "C#N", "OC=O", "C=C=C", "N#N", "C=N", "CCN", "CC(=C)C", "CCCO", "CCCCl", "CCC", "CCCC",

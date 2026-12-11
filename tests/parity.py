@@ -7,7 +7,7 @@ The drawn bond length is the median bond length of those shared coordinates time
 engine's drawing scale in pixels per coordinate unit, read from the atom centres each engine
 drew: OpenEye's display atom positions, and the centres RDKit's drawer reports after fitting
 the structure into its panel (RDKit shrinks the structure below ``fixedBondLength`` when
-its label boxes need the room). Measuring drawn segments instead counted label-shortened
+it does not fit the panel). Measuring drawn segments instead counted label-shortened
 and inner double-bond lines as short bonds.
 """
 
@@ -47,15 +47,9 @@ KNOWN_GAPS: dict[tuple[str, str], str] = {
     ("carbon-13-methanol", "canvas_height"): "[0.6] 0.6: +26.0% (isotope label)",
     ("carbon-13-methanol", "canvas_width"): "[0.6 1.0] 0.6: -9.7%; 1.0: -18.5% (isotope label)",
     ("cholesterol", "stroke_width"): "[1.0] 1.0: -1.00px (stroke width)",
-    ("carbon-13-methanol", "bond_length"): "[1.0] 1.0: -6.5% (label boxes)",
     ("ferrocene", "canvas_height"): "[0.6 1.0] 0.6: -15.0%; 1.0: -17.6% (canvas size)",
-    ("glycine-zwitterion", "bond_length"): "[0.6 1.0] 0.6: -4.9%; 1.0: -4.3% (label boxes)",
-    ("l-alanine", "bond_length"): "[0.6] 0.6: -3.4% (label boxes)",
-    ("methylmagnesium-bromide", "bond_length"): "[1.0] 1.0: -3.1% (label boxes)",
-    ("omeprazole", "bond_length"): "[0.6] 0.6: -3.7% (label boxes)",
     ("penicillin-g", "title_bottom"): "[1.0] 1.0: +2.95px (title box)",
     ("penicillin-g", "title_top"): "[1.0] 1.0: -2.45px (title box)",
-    ("tartaric-acid", "bond_length"): "[0.6 1.0] 0.6: -5.9%; 1.0: -3.5% (label boxes)",
     ("tartaric-acid", "stroke_width"): "[1.0] 1.0: -1.00px (stroke width)",
 }
 """(corpus molecule name, metric) pairs that miss a tolerance.
@@ -64,11 +58,6 @@ Each value starts with the structure scales at which the gap is open, in bracket
 records RDKit relative to OpenEye at each (ratio for sizes, pixels for the title box). The tests mark
 those cases strict xfail, so a gap that closes fails loudly and must be removed here. Causes:
 
-- label boxes: RDKit's label boxes need more room than the glyphs it draws, so in the fitted
-  panel it scales the structure down (glycine-zwitterion draws 21.4 px per unit instead of
-  22.5 at 0.6; on a 400 px canvas it draws 22.5). Sizing the canvas from OpenEye-sized label
-  boxes (Task 57 fix round 2) gives RDKit more of that room and narrowed each of these gaps
-  (glycine-zwitterion from -7.7% to -4.9% at 0.6), but RDKit's own boxes still need more.
 - isotope label: OpenEye draws the 13CH3 label wider (H3, then the isotope, then C: 62
   against 49 px at 0.6), which takes OpenEye's canvas past its square minimum while RDKit's
   stays inside it.
@@ -83,7 +72,10 @@ OpenEye's switch between its square and 50 px minimum canvas) removed N-methylpy
 minimum canvas, the acetate and cisplatin canvas heights, ferrocene's title at 1.0, and the
 bond-length gaps of cisplatin, explicit-hydrogen methanol and the special-character title
 molecule (and of omeprazole and L-alanine at 1.0). The taller canvas it gives capsaicin at
-1.0 moves its title from +2.00 px, on the tolerance, to +2.10 px.
+1.0 moves its title from +2.00 px, on the tolerance, to +2.10 px. Fix round 3 removed the
+remaining bond-length gaps: RDKit fits its own label boxes, which are larger than its glyphs,
+into the panel and shrank the structure (glycine zwitterion by 4.9%), so the display now gives
+RDKit a larger panel whenever the ink fits at ``fixedBondLength``.
 """
 
 

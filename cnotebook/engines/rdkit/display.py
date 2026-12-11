@@ -19,6 +19,8 @@ PNG_DPI = 144
 """Density OpenEye writes into every PNG, whatever the device pixel ratio."""
 _PIXELS_PER_METRE = round(PNG_DPI / 0.0254)
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_INK_SLACK_PX = 0.5
+"""Pixels by which the measured ink may exceed the panel and still count as fitting (rounding)."""
 
 
 def _png_chunk(kind: bytes, body: bytes) -> bytes:
@@ -162,6 +164,16 @@ class RDKitDisplay:
         height_px = max(1, round(self.height * scale))
         panel_w = max(1, round((self.width - 2 * margin_x) * scale))
         panel_h = max(1, round((self.height - band - 2 * margin_y) * scale))
+        top = margin_y + (band if self.title_location == "top" else 0.0)
+        offset_x, offset_y = round(margin_x * scale), round(top * scale)
+        if self._ink_fits(panel_w / scale, panel_h / scale):
+            # RDKit fits its own label boxes, which are larger than the glyphs it draws,
+            # into the panel and shrinks the structure below fixedBondLength when they do
+            # not fit (glycine zwitterion by 5%). OpenEye draws at its scale whenever the
+            # structure fits, so RDKit gets a panel three times as large with the same
+            # centre: it then draws at fixedBondLength, centred where it was.
+            offset_x, offset_y = offset_x - panel_w, offset_y - panel_h
+            panel_w, panel_h = 3 * panel_w, 3 * panel_h
         drawer_cls = rdMolDraw2D.MolDraw2DCairo if image_format == "png" else rdMolDraw2D.MolDraw2DSVG
         drawer = drawer_cls(width_px, height_px, panel_w, panel_h)
         apply_draw_options(drawer.drawOptions(), values, scale=scale, font_file=self.font_file)
@@ -170,13 +182,27 @@ class RDKitDisplay:
             drawer.SetFillPolys(True)
             drawer.SetColour(values["background"])
             drawer.DrawRect(Point2D(0, 0), Point2D(width_px, height_px), rawCoords=True)
-        top = margin_y + (band if self.title_location == "top" else 0.0)
-        drawer.SetOffset(round(margin_x * scale), round(top * scale))
+        drawer.SetOffset(offset_x, offset_y)
         self._draw_structure(drawer)
         if band:
             self._draw_title(drawer, scale, band)
         drawer.FinishDrawing()
         return drawer
+
+    def _ink_fits(self, panel_w: float, panel_h: float) -> bool:
+        """Whether the drawn structure fits a *panel_w* by *panel_h* panel at ``fixedBondLength``.
+
+        Reads ``inkExtent`` (bond length, width, height of the ink, set by ``make_display``).
+        False when that was measured at another bond length (a callback changed it), when
+        the canvas became too small for it, or when highlights are drawn, whose circles
+        RDKit fits into the panel as well.
+        """
+        ink = self.draw_options.get("inkExtent")
+        if ink is None or self.highlight_atoms or self.highlight_bonds or self.multi_highlights:
+            return False
+        bond, width, height = ink
+        return bool(bond == self.draw_options["fixedBondLength"]
+                    and width <= panel_w + _INK_SLACK_PX and height <= panel_h + _INK_SLACK_PX)
 
     def _draw_structure(self, drawer: Any) -> None:
         if self.multi_highlights:

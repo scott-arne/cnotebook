@@ -318,6 +318,14 @@ def layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: float
     :param margin: Margin per side in percent of the canvas dimension; ``style.margin`` when
         ``None``. Clamped to :data:`~cnotebook.styles.MARGIN_RANGE`.
     """
+    return _layout(mol, style, ctx, bond_px=bond_px, width=width, height=height, has_title=has_title,
+                   margin=margin)[:3]
+
+
+def _layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: float | None,
+            width: float, height: float, has_title: bool,
+            margin: float | None) -> tuple[float, float, float, Callable[[float], _Extent]]:
+    """:func:`layout`, plus the cached measurement of the structure at a given bond length."""
     title_fraction = title_height_percent(style) / 100 if has_title else 0.0
     usable = 1 - 2 * margin_fraction(style, margin)
     font = font_path()
@@ -350,9 +358,9 @@ def layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: float
 
     if bond_px is not None:
         if width and height:
-            return width, height, bond_px
+            return width, height, bond_px, extent
         w, h = natural(bond_px, free_w=not width, free_h=not height)
-        return (width or w), (height or h), bond_px
+        return (width or w), (height or h), bond_px, extent
 
     # OpenEye's AutoScale with no requested size draws at the style's bond length.
     reference = style.bond_length
@@ -400,7 +408,7 @@ def layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: float
         w, h, bpx = autoscaled(ctx.max_width, 0)
     elif ctx.max_height is not None and h > ctx.max_height:
         w, h, bpx = autoscaled(0, ctx.max_height)
-    return w, h, bpx
+    return w, h, bpx, extent
 
 
 def margin_fraction(style: Style, margin: float | None) -> float:
@@ -445,13 +453,15 @@ def make_display(depiction: Any, ctx: CNotebookContext, style: Style | None, *,
         bond_px = None
     else:
         bond_px = style.bond_length * ctx.structure_scale
-    w, h, used = layout(
+    w, h, used, extent = _layout(
         mol, style, ctx, bond_px=bond_px,
         width=ctx.width if width is None else width,
         height=ctx.height if height is None else height,
         has_title=bool(title), margin=margin,
     )
     values = draw_options_for(style, ctx, mol, bond_px=used)
+    # The display draws at fixedBondLength whenever this ink fits its panel (RDKitDisplay._ink_fits).
+    values["inkExtent"] = (values["fixedBondLength"], *extent(used).drawn)
     values["titleBand"] = h * title_height_percent(style) / 100 if title else 0.0
     fraction = margin_fraction(style, margin)
     values["marginX"] = w * fraction
