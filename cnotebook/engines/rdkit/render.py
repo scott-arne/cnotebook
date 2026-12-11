@@ -39,19 +39,26 @@ _MIN_CANVAS_PX = 50
 """OpenEye's minimum for a free canvas side of a decorated molecule, title band included."""
 _GLYPH_CLASS = re.compile(r"\bclass='atom-(\d+)'")
 _MULTIPLE = (Chem.BondType.DOUBLE, Chem.BondType.TRIPLE)
-_LABEL_PAD_EM = 0.1
-"""Room OpenEye's label box leaves beside the glyphs RDKit draws, per side, in font sizes.
-
-OpenEye sizes a label box from its estimated text advance divided by 0.9: a "C" box is
-0.844 font sizes wide (ethane at four bond lengths, Task 57 fix round 2) where RDKit's
-glyph ink is 0.633. Bare symbols (U, F) give 0.10 to 0.11 per side; beside hydrogen text a
-side ranges from -0.05 to 0.13, so the uniform pad overshoots some labels (NH2 in CCN).
-"""
+_CHAR_EM = {char: width for width, chars in {
+    0.2: "ilI", 0.33: "j", 0.36: "t", 0.4: "r-", 0.43: "f", 0.53: "sJ", 0.56: "bchknpuvx",
+    0.6: "adgqyzL0123456789+", 0.63: "eoF", 0.66: "BEP", 0.7: "HKNSTUZ", 0.73: "D", 0.76: "CRXY",
+    0.8: "AGV", 0.83: "MOQ", 0.86: "mw", 1.06: "W"}.items() for char in chars}
+"""OpenEye's ``OEEstimateTextWidth`` per character, in font sizes (2026.1; additive, linear in the size)."""
+_TEXT_BOX = 0.9
+"""OpenEye sizes the box of a label's symbol, hydrogen and isotope text as its estimated width divided by 0.9."""
 _LABEL_HALF_HEIGHT_EM = 5 / 6 / 2 / 0.9
 """Half the height of OpenEye's label box in font sizes: 5/6 of the font, divided by 0.9.
 
 Measured as 0.9259 font sizes for every label without a subscript, at fonts 18 to 93.
 """
+_SUBSCRIPT_DROP_EM = 0.103
+"""How far a hydrogen-count subscript takes OpenEye's label box below the plain box (1.0287 - 0.9259 font sizes)."""
+_HYDROGEN_ROW_EM = 0.8
+"""OpenEye writes hydrogen text above or below the symbol 0.8 font sizes from its baseline."""
+_SMALL_TEXT = 0.6
+"""Isotope and charge text size relative to the label font; OpenEye's charge box uses this size too."""
+_LEFT_HYDROGEN_GROUPS = frozenset({8, 16, 34, 52, 84, 9, 17, 35, 53, 85})
+"""Elements OpenEye writes with the hydrogens first when they have no bonds (H2O, HCl; but NH3, CH4)."""
 _OVERHANG_EPS = 0.05
 """Overhang in pixels below which decorations count as inside the atom centres' span."""
 _TRIPLE_TO_DOUBLE = 5.5 / 3.5
@@ -139,7 +146,7 @@ def _measure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> _Extent:
     if not xs[0]:
         return _Extent(1.0, 1.0, (1.0, 1.0), bool(glyphs))
     drawn = (_axis_extent(*xs, values), _axis_extent(*ys, values))
-    boxes = _label_boxes(drawer, glyphs, float(values["fixedFontSize"]))
+    boxes = _label_boxes(mol, drawer, glyphs, values)
     for x0, x1, y0, y1 in boxes:
         xs[1].extend((x0, x1))
         ys[1].extend((y0, y1))
@@ -147,23 +154,113 @@ def _measure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> _Extent:
     return _Extent(_axis_extent(*xs, values), _axis_extent(*ys, values), drawn, bool(glyphs), span, overhang)
 
 
-def _label_boxes(drawer: Any, glyphs: dict[int, list[tuple[float, float]]],
-                 font: float) -> list[tuple[float, float, float, float]]:
-    """OpenEye-sized boxes (x0, x1, y0, y1) around the label glyphs RDKit drew for each atom.
+def _label_boxes(mol: Chem.Mol, drawer: Any, glyphs: dict[int, list[tuple[float, float]]],
+                 values: dict[str, Any]) -> list[tuple[float, float, float, float]]:
+    """The boxes (x0, x1, y0, y1) OpenEye sizes its canvas by, for each atom RDKit drew a label for.
 
-    Each box is the glyphs widened by :data:`_LABEL_PAD_EM` on both sides and reaching
-    :data:`_LABEL_HALF_HEIGHT_EM` above and below the atom, or the glyphs where they
-    reach further (RDKit draws a hydrogen count lower than OpenEye's box).
+    Each box comes from the label OpenEye writes for the atom (:func:`_openeye_label_box`),
+    placed on the atom centre RDKit drew. The glyphs RDKit draws are not part of it, since
+    RDKit sets its label text differently (it leaves out the hydrogens of charged and
+    isotope-labelled carbons, and never writes hydrogens above or below a symbol).
     """
+    font = float(values["fixedFontSize"])
+    custom = values.get("atomLabels", {})
     boxes = []
-    for index, points in glyphs.items():
+    for index in glyphs:
+        if index >= mol.GetNumAtoms():
+            continue
+        atom = mol.GetAtomWithIdx(index)
         centre = drawer.GetDrawCoords(index)
-        gx = [x for x, _y in points]
-        gy = [y for _x, y in points]
-        boxes.append((min(gx) - _LABEL_PAD_EM * font, max(gx) + _LABEL_PAD_EM * font,
-                      min(min(gy), centre.y - _LABEL_HALF_HEIGHT_EM * font),
-                      max(max(gy), centre.y + _LABEL_HALF_HEIGHT_EM * font)))
+        if index in custom:
+            x0, x1, y0, y1 = _openeye_label_box(custom[index], 0, 0, 0, "E", font)
+        else:
+            x0, x1, y0, y1 = _openeye_label_box(atom.GetSymbol(), atom.GetTotalNumHs(), atom.GetFormalCharge(),
+                                                atom.GetIsotope(), _hydrogen_side(mol, atom), font)
+        boxes.append((centre.x + x0 * font, centre.x + x1 * font, centre.y + y0 * font, centre.y + y1 * font))
     return boxes
+
+
+def _text_em(text: str, size: float = 1.0) -> float:
+    return size * sum(_CHAR_EM.get(char, 0.6) for char in text)
+
+
+def _hydrogen_side(mol: Chem.Mol, atom: Chem.Atom) -> str:
+    """Where OpenEye writes an atom's hydrogens: ``"E"``, ``"W"``, ``"N"`` (above) or ``"S"`` (below).
+
+    Probed on OpenEye 2026.1 (Task 57 fix round 3) by turning the bonds of CN and CNC
+    through every 15 and 30 degrees. With no bond, groups 16 and 17 put the hydrogens on
+    the left. With one bond they go to the left when the bond points right at all, and to
+    the right otherwise. With more bonds OpenEye takes the direction, of right, left, below
+    and above in that order of preference, that keeps furthest from the nearest bond.
+    """
+    if mol.GetNumConformers() == 0:
+        return "E"
+    conf = mol.GetConformer()
+    here = conf.GetAtomPosition(atom.GetIdx())
+    vectors = [(conf.GetAtomPosition(n.GetIdx()).x - here.x, conf.GetAtomPosition(n.GetIdx()).y - here.y)
+               for n in atom.GetNeighbors()]
+    vectors = [(dx, dy) for dx, dy in vectors if math.hypot(dx, dy) > 1e-4]
+    if not vectors:
+        return "W" if atom.GetAtomicNum() in _LEFT_HYDROGEN_GROUPS else "E"
+    if len(vectors) == 1:
+        dx, dy = vectors[0]
+        return "W" if dx > 1e-4 * math.hypot(dx, dy) else "E"
+    angles = [math.atan2(dy, dx) for dx, dy in vectors]
+    best, clearance = "E", -1.0
+    for side, direction in (("E", 0.0), ("W", math.pi), ("S", -math.pi / 2), ("N", math.pi / 2)):
+        nearest = min(abs(math.remainder(angle - direction, 2 * math.pi)) for angle in angles)
+        if nearest > clearance + 1e-6:
+            best, clearance = side, nearest
+    return best
+
+
+def _openeye_label_box(symbol: str, hydrogens: int, charge: int, isotope: int, side: str,
+                       font: float) -> tuple[float, float, float, float]:
+    """OpenEye's label box around an atom centre, as (x0, x1, y0, y1) in font sizes (y down).
+
+    Reconstructed from OpenEye 2026.1 SVG text and canvas sizes (Task 57 fix round 3).
+    The symbol is centred on the atom; hydrogen text follows on *side*, with its count as a
+    subscript of half the font; an isotope stands left of the symbol and a charge right of
+    the symbol (or of hydrogens on the right), both at :data:`_SMALL_TEXT` of the font. The
+    symbol, hydrogen and isotope boxes are their estimated widths over :data:`_TEXT_BOX`,
+    centred on the text; a subscript box starts at the text and a charge box is its width at
+    the small size. Heights: :data:`_LABEL_HALF_HEIGHT_EM` around the atom, a subscript
+    adds :data:`_SUBSCRIPT_DROP_EM` below, and hydrogens above or below add a row.
+    Predicted widths are within 0.03 font sizes of OpenEye's for bare symbols, hydrogens,
+    subscripts and isotopes, and within 0.06 for charges (Fe+2).
+    """
+    width = _text_em(symbol)
+    sub_size = round(font / 2) / font
+    small = round(font * _SMALL_TEXT) / font
+    h_width = _text_em("H")
+    sub = _text_em(str(hydrogens), sub_size) if hydrogens > 1 else 0.0
+    iso = _text_em(str(isotope), small) if isotope else 0.0
+    half = _LABEL_HALF_HEIGHT_EM
+    xs = [-width / 2 / _TEXT_BOX, width / 2 / _TEXT_BOX]
+    top, bottom = -half, half
+    text_right = width / 2
+    if iso:
+        xs.append(-width / 2 - iso / 2 - iso / 2 / _TEXT_BOX)
+    if hydrogens and side == "E":
+        h_centre = width / 2 + h_width / 2
+        xs += [h_centre + h_width / 2 / _TEXT_BOX, width / 2 + h_width + sub / _TEXT_BOX]
+        text_right = width / 2 + h_width
+    elif hydrogens and side == "W":
+        # The count and the isotope share a column left of the symbol, the hydrogen beyond it.
+        column = max(sub, iso)
+        xs.append(-width / 2 - column - h_width / 2 - h_width / 2 / _TEXT_BOX)
+    elif hydrogens:
+        xs += [-h_width / 2 / _TEXT_BOX, h_width / 2 + sub / _TEXT_BOX]
+        if side == "S":
+            bottom = _HYDROGEN_ROW_EM + half + (_SUBSCRIPT_DROP_EM if sub else 0.0)
+        else:
+            top = -_HYDROGEN_ROW_EM - half
+    if sub and side in ("E", "W"):
+        bottom += _SUBSCRIPT_DROP_EM
+    if charge:
+        sign = "+" if charge > 0 else "-"
+        xs.append(text_right + _text_em(sign + (str(abs(charge)) if abs(charge) > 1 else ""), _SMALL_TEXT))
+    return min(xs), max(xs), top, bottom
 
 
 def _decorations(mol: Chem.Mol, drawer: Any, boxes: list[tuple[float, float, float, float]],

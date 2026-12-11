@@ -1,6 +1,7 @@
 """RDKit display, style application, rendering and canvas (spec C2, C3)."""
 
 import io
+import math
 import re
 from pathlib import Path
 
@@ -629,10 +630,66 @@ class TestOpenEyeLabelBoxes:
         return _measure(mol, values, font_path()), values
 
     def test_box_reaches_past_the_glyphs(self):
-        """Ethane's two "C" boxes each reach 0.1 font sizes (1.8 px) past the outer side of the glyph."""
+        """Ethane's "C" boxes are OpenEye's 0.76/0.9 font sizes wide, wider than RDKit's glyph ink."""
         extent, values = self._extent("CC")
         assert values["fixedFontSize"] == 18
-        assert extent.width - extent.drawn[0] == pytest.approx(2 * 0.1 * 18, abs=1.0)
+        left, right = (v / 18 for v in extent.overhang[:2])
+        assert left == pytest.approx(0.76 / 0.9 / 2, abs=0.02)
+        assert right == pytest.approx(0.76 / 0.9 / 2, abs=0.02)
+        assert extent.width > extent.drawn[0] + 2
+
+    # (symbol, hydrogens, charge, isotope, side) -> OpenEye's label box width in font sizes at
+    # font 73, measured from its canvas sizes by margin bisection (Task 57 fix rounds 2 and 3).
+    @pytest.mark.parametrize(("label", "width"), [
+        (("He", 0, 0, 0, "E"), 1.4778), (("Na", 0, 0, 0, "E"), 1.4444), (("Na", 0, 1, 0, "E"), 1.7403),
+        (("N", 3, 0, 0, "E"), 1.7737), (("C", 4, 0, 0, "E"), 1.8403), (("O", 2, 0, 0, "W"), 1.9181),
+        (("Cl", 1, 0, 0, "W"), 1.7667), (("O", 1, -1, 0, "W"), 1.8195), (("N", 4, 1, 0, "E"), 1.7737),
+        (("C", 4, 0, 13, "E"), 2.5636), (("Fe", 0, 2, 0, "E"), 1.9918),
+    ])
+    def test_label_box_width_matches_openeye(self, label, width):
+        """The modelled box is within 0.03 font sizes of OpenEye's (0.06 for the doubly charged iron)."""
+        from cnotebook.engines.rdkit.render import _openeye_label_box
+
+        x0, x1, _y0, _y1 = _openeye_label_box(*label, 73)
+        assert x1 - x0 == pytest.approx(width, abs=0.06 if label[2] == 2 else 0.03)
+
+    @pytest.mark.parametrize(("label", "height"), [
+        (("He", 0, 0, 0, "E"), 0.9259), (("Na", 0, 1, 0, "E"), 0.9259), (("N", 3, 0, 0, "E"), 1.0287),
+        (("C", 4, 0, 13, "E"), 1.0287), (("O", 2, 0, 0, "W"), 1.0287),
+    ])
+    def test_label_box_height_matches_openeye(self, label, height):
+        """Charges and isotopes add no height; a hydrogen-count subscript adds 0.103 font sizes below."""
+        from cnotebook.engines.rdkit.render import _openeye_label_box
+
+        _x0, _x1, y0, y1 = _openeye_label_box(*label, 73)
+        assert y1 - y0 == pytest.approx(height, abs=0.005)
+
+    @pytest.mark.parametrize("smiles", ["CNC", "CCN", "CO", "O", "N", "Cl", "[OH-]", "[NH4+]", "OC=O", "c1cc[nH]c1",
+                                        "[Fe+2].c1cc[cH-]c1.c1cc[cH-]c1", "NCC(=O)O", "CC(N)C", "C1CCNC1"])
+    def test_hydrogen_side_matches_openeye(self, smiles):
+        """OpenEye writes each atom's hydrogens on the side ``_hydrogen_side`` predicts, on the same coordinates."""
+        from cnotebook.engines.rdkit.render import _hydrogen_side
+        from tests.parity import shared_pair
+
+        oe_engine = _openeye_engine()
+        oemol, rdmol = shared_pair(smiles)
+        ctx = CNotebookContext(image_format="svg", title=False, structure_scale=2.0)
+        disp = make_depiction(oemol, ctx=ctx).display
+        svg = oe_engine.render_display(disp, ctx).data.decode()
+        texts = re.findall(r'<text x="([\d.-]+)" y="([\d.-]+)"[^>]*>\s*([^<]*?)\s*</text>', svg)
+        checked = 0
+        for oe_atom in disp.GetMolecule().GetAtoms():
+            rd_atom = rdmol.GetAtomWithIdx(oe_atom.GetIdx())
+            if rd_atom.GetTotalNumHs() == 0 or rd_atom.GetAtomicNum() == 6 and not rd_atom.GetFormalCharge():
+                continue
+            centre = disp.GetAtomDisplay(oe_atom).GetCoords()
+            font = disp.GetAtomDisplay(oe_atom).GetLabelFont().GetSize()
+            offsets = [(float(x) - centre.GetX(), float(y) - centre.GetY()) for x, y, text in texts if text == "H"]
+            dx, dy = min(offsets, key=lambda o: math.hypot(*o))
+            oe_side = "S" if dy > 0.6 * font else "N" if dy < -0.2 * font else "E" if dx > 0 else "W"
+            assert _hydrogen_side(rdmol, rd_atom) == oe_side, (smiles, rd_atom.GetIdx())
+            checked += 1
+        assert checked
 
     def test_box_height_is_openeye_s(self):
         """A lone label's box is 5/6 of the font divided by 0.9 tall (OpenEye: 0.926 font sizes)."""
@@ -738,18 +795,10 @@ _RULE_SETTINGS = {
     "0.6": {"structure_scale": 0.6}, "0.6-untitled": {"structure_scale": 0.6, "title": False},
     "1.0": {"structure_scale": 1.0}, "1.0-untitled": {"structure_scale": 1.0, "title": False},
 }
-_H_BELOW = ("OpenEye draws dimethylamine's H below the N, which makes the canvas 63 high; RDKit draws "
-            "it beside the N, so the label reaches past the atoms sideways and the 50 px floor applies")
-_NH2_INK = ("RDKit's NH2 glyphs already reach 0.035 font sizes past OpenEye's box on the hydrogen side, "
-            "and the label box adds 0.1 more (53 against 55 before the boxes)")
 _DOUBLE_BOND_INK = ("OpenEye leaves its double-bond lines out of the canvas; RDKit's canvas holds the "
                     "outer line of isobutene's terminal double bond")
 # {(smiles, setting): (OpenEye size, RDKit size, cause)} for cases outside the 5% canvas tolerance.
 _RULE_DOCUMENTED = {
-    ("CNC", "1.0"): ((63, 70), (66, 52), _H_BELOW),
-    ("CNC", "1.0-untitled"): ((63, 63), (66, 50), _H_BELOW),
-    ("CCN", "0.6"): ((53, 50), (56, 50), _NH2_INK),
-    ("CCN", "0.6-untitled"): ((53, 50), (56, 50), _NH2_INK),
     ("CC(=C)C", "1.0"): ((63, 82), (69, 86), _DOUBLE_BOND_INK),
     ("CC(=C)C", "1.0-untitled"): ((63, 73), (69, 77), _DOUBLE_BOND_INK),
 }

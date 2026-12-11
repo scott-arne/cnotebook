@@ -44,10 +44,7 @@ KNOWN_GAPS: dict[tuple[str, str], str] = {
     ("atp", "title_bottom"): "[0.6 1.0] 0.6: +3.80px; 1.0: +6.74px (title box)",
     ("atp", "title_top"): "[0.6 1.0] 0.6: -3.80px; 1.0: -6.39px (title box)",
     ("capsaicin", "title_bottom"): "[1.0] 1.0: +2.10px (title box)",
-    ("carbon-13-methanol", "canvas_height"): "[0.6] 0.6: +26.0% (isotope label)",
-    ("carbon-13-methanol", "canvas_width"): "[0.6 1.0] 0.6: -9.7%; 1.0: -18.5% (isotope label)",
     ("cholesterol", "stroke_width"): "[1.0] 1.0: -1.00px (stroke width)",
-    ("ferrocene", "canvas_height"): "[0.6 1.0] 0.6: -15.0%; 1.0: -17.6% (canvas size)",
     ("penicillin-g", "title_bottom"): "[1.0] 1.0: +2.95px (title box)",
     ("penicillin-g", "title_top"): "[1.0] 1.0: -2.45px (title box)",
     ("tartaric-acid", "stroke_width"): "[1.0] 1.0: -1.00px (stroke width)",
@@ -58,10 +55,6 @@ Each value starts with the structure scales at which the gap is open, in bracket
 records RDKit relative to OpenEye at each (ratio for sizes, pixels for the title box). The tests mark
 those cases strict xfail, so a gap that closes fails loudly and must be removed here. Causes:
 
-- isotope label: OpenEye draws the 13CH3 label wider (H3, then the isotope, then C: 62
-  against 49 px at 0.6), which takes OpenEye's canvas past its square minimum while RDKit's
-  stays inside it.
-- canvas size: the two drawings of this layout differ in size (label placement).
 - title box: the title sits at a different height; accepted at the Task 22 checkpoint.
 - stroke width: the most common stroke width differs by one pixel; accepted at Task 22.
 
@@ -75,7 +68,10 @@ molecule (and of omeprazole and L-alanine at 1.0). The taller canvas it gives ca
 1.0 moves its title from +2.00 px, on the tolerance, to +2.10 px. Fix round 3 removed the
 remaining bond-length gaps: RDKit fits its own label boxes, which are larger than its glyphs,
 into the panel and shrank the structure (glycine zwitterion by 4.9%), so the display now gives
-RDKit a larger panel whenever the ink fits at ``fixedBondLength``.
+RDKit a larger panel whenever the ink fits at ``fixedBondLength``. Modelling OpenEye's label
+box from its text layout, hydrogens above or below the symbol included, removed the canvas
+gaps of carbon-13 methanol (OpenEye writes H3 and the isotope left of the C, which RDKit
+leaves out) and ferrocene (OpenEye writes the H of each CH- below the ring).
 """
 
 
