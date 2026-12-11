@@ -11,7 +11,7 @@ from rdkit import Chem
 from rdkit.Chem.Draw import rdMolDraw2D
 
 from cnotebook.core.errors import warn_once
-from cnotebook.engines.rdkit.display import RDKitDisplay
+from cnotebook.engines.rdkit.display import RDKitDisplay, measured_key
 from cnotebook.engines.rdkit.fonts import font_path
 from cnotebook.engines.rdkit.molecules import title as mol_title
 from cnotebook.engines.rdkit.style import apply_draw_options, draw_options_for, title_font_px, title_height_percent
@@ -677,6 +677,8 @@ def make_display(depiction: Any, ctx: CNotebookContext, style: Style | None, *,
     # The display draws at fixedBondLength whenever this ink fits its canvas (RDKitDisplay._ink_fits).
     values["inkExtent"] = (values["fixedBondLength"], *measured.drawn)
     values["placement"] = (*_anchor(mol, measured, used, square), *measured.ink_box)
+    # Both hold only for this molecule; a callback that changes it gets RDKit's own fit.
+    values["measuredKey"] = measured_key(mol, values, font_path())
     values["titleBand"] = h * title_height_percent(style) / 100 if title else 0.0
     fraction = margin_fraction(style, margin)
     values["marginX"] = w * fraction

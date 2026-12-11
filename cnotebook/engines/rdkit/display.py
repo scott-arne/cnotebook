@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy as _copy
+import hashlib
 import struct
 import zlib
 from dataclasses import dataclass, field
@@ -21,6 +22,24 @@ _PIXELS_PER_METRE = round(PNG_DPI / 0.0254)
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _INK_SLACK_PX = 0.5
 """Pixels by which the measured ink may exceed the panel and still count as fitting (rounding)."""
+_MEASURED_OPTIONS = ("fixedBondLength", "scaleBondWidth", "bondLineWidth", "multipleBondOffset", "fixedFontSize",
+                     "atomLabels")
+"""Draw options the measured ink depends on (the geometry ``apply_draw_options`` sets)."""
+
+
+def measured_key(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> str:
+    """Fingerprint of what ``make_display`` measures: the molecule, its coordinates and the drawing geometry.
+
+    Callbacks run after the measurement and may change the molecule, its coordinates or
+    its labels; ``RDKitDisplay`` uses the measured ink and placement only while this
+    fingerprint still matches. Atom and bond properties are included (notes, map numbers);
+    private and computed ones, which drawing may add, are not.
+    """
+    pickle_options = Chem.PropertyPickleOptions.AtomProps | Chem.PropertyPickleOptions.BondProps
+    digest = hashlib.blake2b(mol.ToBinary(pickle_options), digest_size=16)
+    digest.update(repr([values.get(key) for key in _MEASURED_OPTIONS]).encode())
+    digest.update(font_file.encode())
+    return digest.hexdigest()
 
 
 def _png_chunk(kind: bytes, body: bytes) -> bytes:
@@ -228,15 +247,18 @@ class RDKitDisplay:
         Reads ``inkExtent`` (bond length, width, height of the ink, set by ``make_display``).
         The ink may reach into the margins, as OpenEye's text and double-bond lines do; the
         layout keeps it on the canvas. False when the ink was measured at another bond length
-        (a callback changed it), when the canvas became too small for it, or when highlights
+        or for another molecule, coordinates or labels (a callback changed them; see
+        :func:`measured_key`), when the canvas became too small for it, or when highlights
         are drawn, whose circles RDKit fits into the panel as well.
         """
         ink = self.draw_options.get("inkExtent")
         if ink is None or self.highlight_atoms or self.highlight_bonds or self.multi_highlights:
             return False
         bond, ink_w, ink_h = ink
-        return bool(bond == self.draw_options["fixedBondLength"]
-                    and ink_w <= width + _INK_SLACK_PX and ink_h <= height + _INK_SLACK_PX)
+        if bond != self.draw_options["fixedBondLength"] or ink_w > width + _INK_SLACK_PX \
+                or ink_h > height + _INK_SLACK_PX:
+            return False
+        return self.draw_options.get("measuredKey") == measured_key(self.mol, self.draw_options, self.font_file)
 
     def _draw_structure(self, drawer: Any) -> None:
         if self.multi_highlights:

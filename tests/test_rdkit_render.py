@@ -835,6 +835,52 @@ class TestDrawnAtTheBondLength:
         disp.highlight_atoms = {i: Color(255, 0, 0) for i in range(disp.mol.GetNumAtoms())}
         assert _drawn_unit(disp) < plain
 
+    @staticmethod
+    def _scale_coordinates(display):
+        conf = display.mol.GetConformer()
+        for i in range(display.mol.GetNumAtoms()):
+            p = conf.GetAtomPosition(i)
+            conf.SetAtomPosition(i, (10 * p.x, 10 * p.y, p.z))
+
+    @staticmethod
+    def _replace_molecule(display):
+        from rdkit.Chem import rdDepictor
+
+        mol = Chem.MolFromSmiles("c1ccccc1O")
+        rdDepictor.Compute2DCoords(mol)
+        display.mol = mol
+
+    @staticmethod
+    def _relabel_atom(display):
+        display.draw_options["atomLabels"] = {0: "CF3"}
+
+    @pytest.mark.parametrize("change", ["_scale_coordinates", "_replace_molecule", "_relabel_atom"])
+    def test_a_callback_that_changes_the_molecule_is_fitted(self, change):
+        """The ink and placement measured for another molecule are ignored; RDKit fits the new one.
+
+        Scaling butane's coordinates tenfold once drew it 97 px past the canvas at 11.6 px
+        per unit, from the extent measured before the callback ran (Codex gate round 2).
+        """
+        ctx = CNotebookContext(image_format="svg", structure_scale=1.0)
+        ctx.add_callback(getattr(self, change))
+        disp = make_depiction(_mol("CCCC", title="butane"), ctx=ctx).display
+        assert _ink_past_canvas(disp, ENGINE.render_display(disp, ctx).data.decode()) <= 0.0
+        unmeasured = disp.copy()
+        del unmeasured.draw_options["inkExtent"]
+        assert _drawn_unit(disp) == pytest.approx(_drawn_unit(unmeasured))
+
+    def test_an_unchanged_display_and_its_copy_keep_the_bond_length(self):
+        """A callback that leaves the molecule alone, and a copy of the display, still draw at fixedBondLength.
+
+        RDKit's own fit shrinks the glycine zwitterion by 4 percent at 1.0, so the bond
+        length shows which path drew it.
+        """
+        ctx = CNotebookContext(image_format="svg", structure_scale=1.0)
+        ctx.add_callback(lambda display: setattr(display, "title", "renamed"))
+        disp = make_depiction(_mol("[NH3+]CC(=O)[O-]"), ctx=ctx).display
+        for shown in (disp, disp.copy()):
+            assert _drawn_unit(shown) == pytest.approx(shown.draw_options["fixedBondLength"], rel=0.002)
+
 
 _RULE_MOLECULES = (
     "COC", "CSC", "CNC", "C=CCC", "CC=CC", "CC#CC", "CCOCC", "CCC[N+](C)(C)C", "c1ccncc1", "C[n+]1ccccc1",
