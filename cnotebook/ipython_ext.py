@@ -22,6 +22,12 @@ log = logging.getLogger("cnotebook")
 _PANDAS_DATAFRAME_NAMES = (("pandas", "DataFrame"), ("pandas.core.frame", "DataFrame"))
 _POLARS_DATAFRAME_NAMES = (("polars", "DataFrame"), ("polars.dataframe.frame", "DataFrame"))
 
+# RDKit's Mol reports ``rdkit.Chem.rdchem``; the display class is cnotebook's own.
+RDKIT_TYPE_NAMES: tuple[tuple[str, str], ...] = (
+    ("rdkit.Chem.rdchem", "Mol"),
+    ("cnotebook.engines.rdkit.display", "RDKitDisplay"),
+)
+
 # IPython matches a deferred printer against every class in an object's MRO by __module__ and
 # __name__, so registering a base class covers its subclasses without importing the toolkit.
 # OpenEye's SWIG classes report the bare extension module ("oechem"); the package spelling is
@@ -32,6 +38,10 @@ _TOOLKIT_TYPE_NAMES: dict[str, tuple[tuple[str, str, str], ...]] = {
         ("oedepict", "OE2DMolDisplay", "display"), ("openeye.oedepict", "OE2DMolDisplay", "display"),
         ("oechem", "OEDesignUnit", "design_unit"), ("openeye.oechem", "OEDesignUnit", "design_unit"),
         ("oedepict", "OEImage", "image"), ("openeye.oedepict", "OEImage", "image"),
+    ),
+    "rdkit": tuple(
+        (module, name, kind)
+        for (module, name), kind in zip(RDKIT_TYPE_NAMES, ("molecule", "display"), strict=True)
     ),
 }
 

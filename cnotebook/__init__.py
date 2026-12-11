@@ -333,6 +333,7 @@ _activate_ipython()
 _hooks.on_import("oepandas", "cnotebook.pandas_ext:_attach")
 _hooks.on_import("oepolars", "cnotebook.polars_ext:_attach")
 _hooks.on_import("marimo", "cnotebook.marimo_ext:_attach")
+_hooks.on_import("rdkit.Chem", "cnotebook.engines.rdkit.notebook:install_marimo_mime")
 
 
 # Optional top-level exports and the submodule that provides each. Binding them here
