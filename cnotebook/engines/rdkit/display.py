@@ -137,13 +137,14 @@ class HighlightLayer:
     radii: dict[int, float] = field(default_factory=dict)
 
 
-@dataclass
+@dataclass(eq=False)
 class RDKitDisplay:
     """A prepared molecule plus everything needed to draw it.
 
     Context callbacks registered for ``"rdkit"`` (or for every engine) receive the
     per-render copy and may change any field. ``mol``, ``width`` and ``height`` satisfy
-    the rdpandas/rdpolars ``MolDisplay`` protocol. ``highlight_layers`` keeps each display
+    the rdpandas/rdpolars ``MolDisplay`` protocol. Displays compare and hash by identity,
+    like OpenEye displays, so pandas can index them. ``highlight_layers`` keeps each display
     rule's highlights apart; the other highlight fields hold all of them together.
     ``layout`` builds a fresh display for a molecule with the settings this one was made
     with; :func:`cnotebook.engines.rdkit.render.relayout` uses it after an aligner moves the atoms.

@@ -146,6 +146,15 @@ class TestDisplay:
         dup.multi_highlights.append(({}, {}))
         assert disp.multi_highlights == [({0: [red]}, {0: [red]})]
 
+    def test_hashes_and_compares_by_identity(self):
+        """Like OpenEye displays, a display is hashable and equals only itself, so pandas can index it."""
+        disp, _ = _display()
+        dup = disp.copy()
+        assert hash(disp) == hash(disp)
+        assert disp == disp  # noqa: PLR0124 - the self-comparison is the point
+        assert disp != dup
+        assert {disp: 1}[disp] == 1
+
     def test_never_modifies_the_source(self):
         """Displaying a molecule leaves it unchanged."""
         mol = _mol()
