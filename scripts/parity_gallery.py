@@ -6,7 +6,8 @@ Usage, from the repository root:
 
 Writes DIR/index.html (default: $TMPDIR/cnotebook-parity). With --report, prints the
 median of each metric over the corpus and the engine_overrides["rdkit"] values that
-would centre them.
+would centre them. Below the corpus table the page compares every highlight style on a
+few corpus molecules, in PNG and in SVG.
 """
 
 from __future__ import annotations
@@ -17,18 +18,51 @@ import html
 import os
 import statistics
 import sys
+import warnings
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from cnotebook import engines
 from cnotebook.core.context import CNotebookContext
+from cnotebook.core.errors import CNotebookWarning
 from cnotebook.core.render import make_depiction, render_display, render_molecule
-from cnotebook.core.types import EngineCapabilityError
+from cnotebook.core.types import (
+    LIGHT_BLUE,
+    LIGHT_COLORS,
+    EngineCapabilityError,
+    Highlight,
+    HighlightOverlay,
+    HighlightStyle,
+    RenderedImage,
+)
 from cnotebook.styles import OPENEYE
 from tests.parity import drawing_unit_px, failures, measure_pair, parity_corpus, shared_pair
 
 HIGHLIGHT_SMARTS = "[#7,#8,#16]"
+
+# (corpus name, SMARTS, what the row exercises). Every match contains a bond, so the
+# bond-drawn styles (stick, lasso) have something to show on every row.
+HIGHLIGHT_ROWS = (
+    ("paracetamol", "c1ccccc1", "one ring match"),
+    ("aspirin", "[#6](=O)[#8]", "two separate matches on labelled oxygens"),
+    ("caffeine", "[#7]~[#6]=[#8]", "three amide matches sharing N and C=O atoms"),
+    ("celecoxib", "[#6]-[#9]", "three C-F matches sharing the CF3 carbon"),
+    ("penicillin-g", "*1~*~*~*1", "beta-lactam ring with a labelled nitrogen"),
+    ("gefitinib", "a1aaaaa1", "fused aza-rings sharing a bond, plus a separate ring"),
+    ("coronene", "c1ccccc1", "seven overlapping ring matches"),
+)
+# (column label, style); None is the overlay rule.
+HIGHLIGHT_STYLES = (
+    ("stick", HighlightStyle.STICK),
+    ("ball and stick", HighlightStyle.BALL_AND_STICK),
+    ("color", HighlightStyle.COLOR),
+    ("lasso", HighlightStyle.LASSO),
+    ("cogwheel (RDKit: ball-and-stick fallback)", HighlightStyle.COGWHEEL),
+    ("overlay (LIGHT_COLORS)", None),
+)
+HIGHLIGHT_ENGINES = (("openeye", "OpenEye"), ("rdkit", "RDKit"))
 
 
 def _cell(data: bytes, fmt: str) -> str:
@@ -45,6 +79,69 @@ def _highlighted(mol, fmt: str, ctx: CNotebookContext) -> str:
     except EngineCapabilityError as exc:
         return f"<em>not available yet: {html.escape(str(exc))}</em>"
     return _cell(render_display(disp, format=fmt, ctx=ctx), fmt)
+
+
+def _image_cell(image: RenderedImage) -> str:
+    # Show both formats at their logical size, as a notebook does: PNG is oversampled for
+    # HiDPI, and OpenEye's SVG has only a viewBox, so inline it would shrink to the column.
+    width, height = f"{image.logical_width:.0f}", f"{image.logical_height:.0f}"
+    if image.mime_type == "image/svg+xml":
+        return f"<div class='img' style='width:{width}px;height:{height}px'>{image.data.decode('utf-8')}</div>"
+    return (f"<img class='img' width='{width}' height='{height}' "
+            f"src='data:image/png;base64,{base64.b64encode(image.data).decode()}'/>")
+
+
+def _highlight_cell(mol, style: HighlightStyle | None, matches: tuple, fmt: str) -> str:
+    rule = HighlightOverlay(matches, LIGHT_COLORS) if style is None else Highlight(matches, LIGHT_BLUE, style)
+    try:
+        image = make_depiction(mol, ctx=CNotebookContext(image_format=fmt), rules=[rule]).render()
+    except EngineCapabilityError as exc:
+        return f"<em>not available: {html.escape(str(exc))}</em>"
+    return _image_cell(image)
+
+
+def _highlight_section() -> str:
+    """Tables of every highlight style on both engines, one per image format.
+
+    The cogwheel fallback warning that RDKit emits is expected and collected; any other
+    warning is echoed to stderr.
+    """
+    corpus = dict(parity_corpus())
+    prepared = []
+    for name, smarts, purpose in HIGHLIGHT_ROWS:
+        mols = dict(zip([key for key, _ in HIGHLIGHT_ENGINES], shared_pair(corpus[name]), strict=True))
+        matches = {}
+        for key, mol in mols.items():
+            engine = engines.get_engine(key)
+            matches[key] = tuple(engine.substructure_matches(mol, engine.from_smarts(smarts), prepare=True))
+        prepared.append((name, smarts, purpose, mols, matches))
+    style_head = "".join(f"<th colspan='2' class='style'>{html.escape(label)}</th>" for label, _ in HIGHLIGHT_STYLES)
+    engine_head = "".join(f"<th class='{key}'>{label}</th>" for _ in HIGHLIGHT_STYLES for key, label in HIGHLIGHT_ENGINES)
+    sections = [("<h2>Highlight styles</h2><p>Same molecule and same matches on both engines; "
+                 f"single-colour styles use LIGHT_BLUE ({LIGHT_BLUE.hex()}).</p>")]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        for fmt in ("png", "svg"):
+            rows = []
+            for name, smarts, purpose, mols, matches in prepared:
+                counts = ", ".join(f"{label} {len(matches[key])}" for key, label in HIGHLIGHT_ENGINES)
+                cells = [(f"<td><b>{html.escape(name)}</b><br><code>{html.escape(smarts)}</code><br>"
+                          f"{html.escape(purpose)}<br>matches: {counts}</td>")]
+                for label, style in HIGHLIGHT_STYLES:
+                    for key, _ in HIGHLIGHT_ENGINES:
+                        cell = _highlight_cell(mols[key], style, matches[key], fmt)
+                        cells.append(f"<td class='{key}' data-style='{html.escape(label)}' data-engine='{key}' "
+                                     f"data-format='{fmt}'>{cell}</td>")
+                rows.append("<tr>" + "".join(cells) + "</tr>")
+            sections.append(f"<h3>{fmt.upper()}</h3><table class='hl'>"
+                            f"<tr><th rowspan='2'>molecule</th>{style_head}</tr><tr>{engine_head}</tr>"
+                            f"{''.join(rows)}</table>")
+    expected = [w for w in caught if issubclass(w.category, CNotebookWarning) and "cogwheel" in str(w.message)]
+    for w in caught:
+        if w not in expected:
+            print(f"warning: {w.category.__name__}: {w.message}", file=sys.stderr)
+    print(f"highlight section: {len(expected)} expected cogwheel fallback warning(s) collected", file=sys.stderr)
+    return "".join(sections)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -78,8 +175,9 @@ def main(argv: list[str] | None = None) -> int:
               "<th>RDKit SVG</th><th>OpenEye highlight</th><th>RDKit highlight</th><th>metrics</th></tr>")
     page = ("<!doctype html><meta charset='utf-8'><title>cnotebook parity gallery</title>"
             "<style>td{vertical-align:top;border-bottom:1px solid #ccc;padding:4px}"
-            ".img{max-width:none}.metrics{font:11px monospace}</style>"
-            f"<table>{header}{''.join(rows)}</table>")
+            ".img{max-width:none}.metrics{font:11px monospace}"
+            ".hl td.rdkit,.hl th.rdkit,.hl th.style{border-right:2px solid #888}</style>"
+            f"<table>{header}{''.join(rows)}</table>{_highlight_section()}")
     (args.out / "index.html").write_text(page, encoding="utf-8")
     print(args.out / "index.html")
     if args.report:
