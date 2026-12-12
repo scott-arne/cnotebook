@@ -348,7 +348,25 @@ def _hidden_structure(opts: Any) -> Iterator[None]:
             getattr(opts, f"set{name}Colour")(colour)
 
 
-def _draw_pass(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, drawing: _Pass) -> None:
+def _widens_with_stroke(drawing: _Pass) -> bool:
+    """Whether RDKit derives this pass's highlight widths from ``bondLineWidth``.
+
+    Single-colour highlights (halos, color lines) are ``bondLineWidth`` times the width
+    multiplier times RDKit's drawing scale. Lasso outlines and circle-and-line shapes
+    depend on the drawing scale alone (probed on RDKit 2026.09).
+    """
+    return not drawing.multi and bool(drawing.atoms or drawing.bonds)
+
+
+def _draw_pass(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, drawing: _Pass, *,
+               highlight_stroke: float | None = None, clear_highlights: bool = False) -> None:
+    """Draw one pass.
+
+    :param highlight_stroke: ``bondLineWidth`` to derive the pass's highlight widths from,
+        when it differs from the structure's stroke.
+    :param clear_highlights: Draw the highlights fully transparent: the pass then lays out
+        and colours the structure as it would with them, and shows none of them.
+    """
     opts = drawer.drawOptions()
     for key, value in drawing.options.items():
         if key == "multiColourHighlightStyle":
@@ -356,23 +374,33 @@ def _draw_pass(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, drawing: _P
             opts.multiColourHighlightStyle = multi_style.Lasso if value == "lasso" else multi_style.CircleAndLine
         else:
             setattr(opts, key, value)
+
+    def paint(colors: list[Color]) -> tuple[float, ...]:
+        return _CLEAR if clear_highlights else colors[-1].to_floats()
+
     if drawing.multi:
         # RDKit's binding accepts only integer line-width multipliers here (probed on 2026.09)
         widths = {idx: round(v) for idx, v in display.bond_width_multipliers.items()}
         drawer.DrawMoleculeWithHighlights(
             display.mol, "",
-            {i: [c.to_floats() for c in colors] for i, colors in drawing.atoms.items()},
-            {i: [c.to_floats() for c in colors] for i, colors in drawing.bonds.items()},
+            {i: [_CLEAR if clear_highlights else c.to_floats() for c in colors] for i, colors in drawing.atoms.items()},
+            {i: [_CLEAR if clear_highlights else c.to_floats() for c in colors] for i, colors in drawing.bonds.items()},
             dict(drawing.radii), widths)
         return
-    drawer.DrawMolecule(
-        display.mol,
-        highlightAtoms=list(drawing.atoms),
-        highlightAtomColors={i: colors[-1].to_floats() for i, colors in drawing.atoms.items()},
-        highlightAtomRadii=dict(drawing.radii),
-        highlightBonds=list(drawing.bonds),
-        highlightBondColors={i: colors[-1].to_floats() for i, colors in drawing.bonds.items()},
-    )
+    stroke = opts.bondLineWidth
+    if highlight_stroke is not None:
+        opts.bondLineWidth = highlight_stroke
+    try:
+        drawer.DrawMolecule(
+            display.mol,
+            highlightAtoms=list(drawing.atoms),
+            highlightAtomColors={i: paint(colors) for i, colors in drawing.atoms.items()},
+            highlightAtomRadii=dict(drawing.radii),
+            highlightBonds=list(drawing.bonds),
+            highlightBondColors={i: paint(colors) for i, colors in drawing.bonds.items()},
+        )
+    finally:
+        opts.bondLineWidth = stroke
 
 
 _LASSO_STEP = 0.15
@@ -386,19 +414,24 @@ def _is_color(drawing: _Pass, display: RDKitDisplay) -> bool:
 
 
 def _fit_highlights(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, passes: list[_Pass],
-                    scratch: Callable[[], rdMolDraw2D.MolDraw2D]) -> None:
+                    scratch: Callable[[], rdMolDraw2D.MolDraw2D], highlight_stroke: float | None = None) -> None:
     """Scale and place the structure so that every pass's highlights fit the panel.
 
     The passes leave highlights out of RDKit's fit, so that all of them place the structure
-    alike. A trial drawing of all highlight shapes together, as circles and lines in one
-    call, gives the scale and place one drawing would use; the passes then draw at that
-    bond length, moved by whole pixels to that place.
+    alike. A trial drawing gives the scale and place one drawing would use; the passes then
+    draw at that bond length, moved by whole pixels to that place. For several passes the
+    trial draws all highlight shapes together, as circles and lines in one call. A single
+    pass, split only because its highlights take another stroke, is its own trial, so it
+    lands where RDKit puts it when drawn in one call.
+
+    :param highlight_stroke: The ``bondLineWidth`` the passes derive their highlight widths
+        from, when it is not the drawer's.
     """
     opts = drawer.drawOptions()
     default_radius = opts.highlightRadius
     radii: dict[int, float] = {}
     widths: dict[int, int] = {}
-    for drawing in passes:
+    for drawing in passes if len(passes) > 1 else []:
         if _is_color(drawing, display):
             continue  # color draws within the structure's own outline
         lasso = drawing.multi and drawing.options.get("multiColourHighlightStyle") == "lasso"
@@ -411,7 +444,7 @@ def _fit_highlights(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, passes
             widths[idx] = max(widths.get(idx, 1), width)
     mol = display.mol
     conf = mol.GetConformer() if mol.GetNumConformers() else None
-    if conf is None or not (radii or widths) or mol.GetNumAtoms() < 2:
+    if conf is None or not (radii or widths or len(passes) == 1) or mol.GetNumAtoms() < 2:
         return
     positions = [conf.GetAtomPosition(i) for i in range(mol.GetNumAtoms())]
     far = max(range(1, len(positions)), key=lambda i: (positions[i] - positions[0]).Length())
@@ -420,10 +453,15 @@ def _fit_highlights(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, passes
         return
 
     trial = scratch()
-    trial.drawOptions().multiColourHighlightStyle = rdMolDraw2D.MultiColourHighlightStyle.CircleAndLine
-    black = (0.0, 0.0, 0.0, 1.0)
-    trial.DrawMoleculeWithHighlights(
-        mol, "", {i: [black] for i in radii}, {i: [black] for i in widths}, radii, widths)
+    if len(passes) == 1:
+        _draw_pass(trial, display, passes[0], highlight_stroke=highlight_stroke)
+    else:
+        trial.drawOptions().multiColourHighlightStyle = rdMolDraw2D.MultiColourHighlightStyle.CircleAndLine
+        if highlight_stroke is not None:
+            trial.drawOptions().bondLineWidth = highlight_stroke
+        black = (0.0, 0.0, 0.0, 1.0)
+        trial.DrawMoleculeWithHighlights(
+            mol, "", {i: [black] for i in radii}, {i: [black] for i in widths}, radii, widths)
     fitted = [trial.GetDrawCoords(i) for i in range(mol.GetNumAtoms())]
     bond_length = (fitted[far] - fitted[0]).Length() / span
 
@@ -454,6 +492,10 @@ def draw_structure(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay,
     alike. With *scratch*, the structure is then scaled and placed so that the highlights of
     all calls fit, close to (within a pixel of) where one call would put it.
 
+    An oversampled drawing (a PNG at a device pixel ratio above 1 with a fixed stroke)
+    draws halos and color lines from the logical stroke, below the visible structure, so
+    that they grow with the oversampling as the rest of the drawing does.
+
     When a callback changes the combined highlight fields (``highlight_atoms`` and the
     others) before, between or after the rules, the display is drawn from those fields
     instead, so that the callback's change stays and later rules add to it: the
@@ -466,15 +508,25 @@ def draw_structure(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay,
         offset) for trial drawings.
     """
     passes = _passes(display)
-    if len(passes) > 1:
-        opts = drawer.drawOptions()
+    opts = drawer.drawOptions()
+    # An oversampled PNG widens a fixed stroke by the oversampling, and RDKit's drawing scale
+    # grows by it too; highlight widths derived from both would grow by its square. Those
+    # highlights are drawn from the logical stroke instead, which RDKit's scale then widens
+    # exactly as much as the rest of the drawing.
+    logical_stroke = float(display.draw_options.get("bondLineWidth", opts.bondLineWidth))
+    highlight_stroke = logical_stroke if opts.bondLineWidth != logical_stroke else None
+    # The last pass draws the visible structure. When its highlights need the logical stroke,
+    # they are drawn in a pass below it, and the pass itself draws them transparent.
+    split = highlight_stroke is not None and _widens_with_stroke(passes[-1])
+    if len(passes) > 1 or split:
         opts.drawingExtentsInclude = rdMolDraw2D.DrawElement(int(rdMolDraw2D.ALL) & ~int(rdMolDraw2D.HIGHLIGHTS))
         if scratch is not None:
-            _fit_highlights(drawer, display, passes, scratch)
+            _fit_highlights(drawer, display, passes, scratch, highlight_stroke)
         with _hidden_structure(opts):
-            for drawing in passes[:-1]:
-                _draw_pass(drawer, display, drawing)
-    _draw_pass(drawer, display, passes[-1])
+            for drawing in passes if split else passes[:-1]:
+                _draw_pass(drawer, display, drawing,
+                           highlight_stroke=highlight_stroke if _widens_with_stroke(drawing) else None)
+    _draw_pass(drawer, display, passes[-1], clear_highlights=split)
 
 
 _SVG_ELEMENT = re.compile(r"<(?:path|ellipse|polygon|polyline|line|circle|rect)\b[^>]*/>\n?|<text\b[^>]*>[^<]*</text>\n?")

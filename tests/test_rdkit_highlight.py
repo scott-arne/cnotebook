@@ -1,10 +1,12 @@
 """RDKit display rules: highlight styles, overlays, bond colours and callbacks."""
 
+import io
 import math
 import re
 import warnings
 
 import pytest
+from PIL import Image
 
 Chem = pytest.importorskip("rdkit.Chem")
 from rdkit.Chem.Draw import rdMolDraw2D
@@ -14,6 +16,7 @@ from cnotebook.core.context import create_local_context
 from cnotebook.core.errors import CNotebookWarning
 from cnotebook.core.render import make_depiction
 from cnotebook.core.types import (
+    LIGHT_BLUE,
     BondColors,
     Color,
     Highlight,
@@ -431,6 +434,36 @@ class TestDrawnGeometry:
         svg = _svg(color, NativeCallback(lambda display: None), stick)
         assert _shapes(svg, ORANGE) == _shapes(_svg(color), ORANGE)
         assert _shapes(svg, BLUE) == _shapes(_svg(stick), BLUE)
+
+    @pytest.mark.parametrize("rules", [
+        (Highlight((RING,), LIGHT_BLUE, HighlightStyle.STICK),),
+        (Highlight((RING,), LIGHT_BLUE, HighlightStyle.BALL_AND_STICK),),
+        (Highlight((RING,), LIGHT_BLUE, HighlightStyle.LASSO),),
+        (Highlight((RING,), LIGHT_BLUE, HighlightStyle.COLOR),),
+        (HighlightOverlay((RING,), Palette((LIGHT_BLUE,))),),
+        (BondColors({pair: LIGHT_BLUE for pair in RING.bonds}),),
+        (Highlight((RING,), LIGHT_BLUE, HighlightStyle.STICK), Highlight((RING,), LIGHT_BLUE, HighlightStyle.LASSO)),
+    ], ids=["stick", "ball-and-stick", "lasso", "color", "overlay", "bond-colors", "stick-lasso"])
+    @pytest.mark.parametrize("device_pixel_ratio", [2.0, 3.0])
+    def test_hidpi_png_highlights_scale_with_the_drawing(self, rules, device_pixel_ratio):
+        """An oversampled PNG covers the same fraction of the image with highlight colour as at ratio 1.
+
+        The tint is area-weighted, so antialiased edges count by how much colour they
+        carry; lasso and overlay, whose widths RDKit never derived from the stroke, stay
+        within 3% this way. Ball-and-stick comes out about 4% lower, because RDKit outlines
+        each disc with a fixed one-device-pixel stroke. Halos that grew with the square of
+        the ratio came out 45% (ball-and-stick) to 116% (bond colours) higher at ratio 2.
+        """
+        def tint(ratio):
+            ctx = create_local_context(image_format="png", device_pixel_ratio=ratio)
+            data = make_depiction(Chem.MolFromSmiles(TOLUENE), ctx=ctx, rules=rules).render().data
+            pixels = Image.open(io.BytesIO(data)).convert("RGB").tobytes()
+            # Toluene has no coloured labels, so blue over red measures the light-blue tint.
+            light_blue_tint = sum(min(1.0, max(0.0, (b - r) / (LIGHT_BLUE.b - LIGHT_BLUE.r)))
+                                  for r, b in zip(pixels[0::3], pixels[2::3]))
+            return light_blue_tint / (len(pixels) // 3)
+
+        assert tint(device_pixel_ratio) == pytest.approx(tint(1.0), rel=0.06)
 
     @pytest.mark.parametrize("image_format", ["png", "svg"])
     def test_three_style_mixture_renders(self, image_format):
