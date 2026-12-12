@@ -119,7 +119,8 @@ class RDKitEngine:
         return display.width, display.height
 
     def display_scale(self, display: RDKitDisplay) -> float:
-        return display.bond_px
+        """The bond length in pixels the structure is drawn at; see :meth:`RDKitDisplay.drawn_bond_px`."""
+        return display.drawn_bond_px()
 
     def copy_display(self, display: RDKitDisplay) -> RDKitDisplay:
         return display.copy()

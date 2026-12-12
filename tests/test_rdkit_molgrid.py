@@ -1,5 +1,8 @@
 """MolGrid with RDKit molecules, mixed toolkits and SMILES input (spec D8)."""
 
+import math
+import re
+
 import pytest
 
 pytest.importorskip("rdkit")
@@ -75,6 +78,90 @@ class TestScaleBondWidths:
         default = disp.draw_options["defaultBondLineWidth"]
         assert disp.draw_options["bondLineWidth"] < default
         assert disp._drawer("svg").drawOptions().bondLineWidth == pytest.approx(disp.draw_options["bondLineWidth"])
+
+
+_LONG_DIACID = "OC(=O)" + "C" * 40 + "C(=O)O"
+_BOND_PATH = re.compile(r"<path class='bond-\d+ atom-(\d+) atom-(\d+)' d='M ([-\d.]+),([-\d.]+) L ([-\d.]+),([-\d.]+)'")
+
+
+def _grid_display(mol, **kwargs):
+    grid = MolGrid([mol], width=200, height=160, image_format="svg", **kwargs)
+    return grid, grid._create_molecule_display(grid._prepare_molecule_for_rendering(mol))
+
+
+def _svg_bond_px(disp, first, last):
+    """Bond length in pixels as drawn, read from the SVG.
+
+    Single bonds between bare carbons start and end on the atom centres, so the drawn
+    distance between atoms *first* and *last* over their coordinate distance is the drawn
+    scale; distant atoms keep the SVG's 0.1 px rounding small.
+    """
+    from cnotebook.engines.rdkit.depict import bond_unit_length
+
+    centres = {}
+    for match in _BOND_PATH.finditer(disp.render("svg").decode()):
+        begin, end, x0, y0, x1, y1 = match.groups()
+        centres[int(begin)] = (float(x0), float(y0))
+        centres[int(end)] = (float(x1), float(y1))
+    conf = disp.mol.GetConformer()
+    coord = (conf.GetAtomPosition(first) - conf.GetAtomPosition(last)).Length()
+    drawn = math.dist(centres[first], centres[last])
+    return drawn / coord * bond_unit_length(disp.mol)
+
+
+class TestDrawnScale:
+    """``display_scale`` reports the bond length RDKit draws at, so MolGrid thins bonds in fixed-scale cards."""
+
+    def test_shrunk_structure_reports_the_drawn_scale(self):
+        """A chain too long for a 200x160 card reports the scale RDKit fits it at, and its bonds are thinned."""
+        rd = engines.get_engine("rdkit")
+        grid, disp = _grid_display(_mol(_LONG_DIACID, "diacid"))
+        scale = rd.display_scale(disp)
+        assert scale < grid._baseline_scale / 2
+        # The drawn chain in the SVG is an independent reading of the scale.
+        assert scale == pytest.approx(_svg_bond_px(disp, 5, 40), abs=0.05)
+        expected = max(1.0, disp.draw_options["defaultBondLineWidth"] * scale / grid._baseline_scale)
+        assert disp.draw_options["bondLineWidth"] == pytest.approx(expected)
+        assert disp.draw_options["bondLineWidth"] < disp.draw_options["defaultBondLineWidth"]
+        assert disp._drawer("svg").drawOptions().bondLineWidth == pytest.approx(expected)
+
+    def test_thinning_keeps_the_drawn_scale(self):
+        """RDKit's own fit ignores the stroke width, so the thinned display still draws at the reported scale."""
+        rd = engines.get_engine("rdkit")
+        _grid, disp = _grid_display(_mol(_LONG_DIACID, "diacid"))
+        wide = disp.copy()
+        wide.draw_options["bondLineWidth"] = wide.draw_options["defaultBondLineWidth"]
+        assert rd.display_scale(disp) == pytest.approx(rd.display_scale(wide))
+        assert rd.display_scale(disp) == pytest.approx(_svg_bond_px(disp, 5, 40), abs=0.05)
+        # Thinning re-keys the measurement, which still does not fit, so RDKit keeps fitting the drawing.
+        assert not disp._ink_fits(disp.width, disp.height - disp.title_band())
+
+    def test_fitting_structure_keeps_the_requested_scale(self):
+        """A molecule that fits the card reports the requested scale and keeps its stroke."""
+        rd = engines.get_engine("rdkit")
+        grid, disp = _grid_display(_mol("c1ccccc1CCO", "phenethyl alcohol"))
+        assert rd.display_scale(disp) == grid._baseline_scale == disp.bond_px
+        assert "defaultBondLineWidth" not in disp.draw_options
+
+    @pytest.mark.parametrize("smiles", [_LONG_DIACID, "OC(=O)" + "C" * 18 + "C(=O)O",
+                                        "Clc1ccc(cc1)C(c1ccccc1)N1CCN(CC1)CCOCC(=O)O"])
+    def test_engines_agree_on_the_shrunk_scale(self, smiles):
+        """Both engines report a similar scale for the same shrunk molecule and card.
+
+        The engines lay out and fit the structure with their own geometry (2D layout,
+        label sizes, how far ink may reach into the margins), so the scales are not equal.
+        Measured over 8 molecules on 120x100, 200x160 and 300x240 cards, RDKit's scale is
+        0.874 to 1.087 times OpenEye's (here 0.895, 0.919 and 1.084); the bound is 15%.
+        Before the fix RDKit reported the unshrunk 22.5 px here, 1.5 to 4.1 times OpenEye's.
+        """
+        if "openeye" not in engines.available_engines():
+            pytest.skip("needs OpenEye")
+        oe = engines.get_engine("openeye")
+        rd = engines.get_engine("rdkit")
+        _grid, oe_disp = _grid_display(oe.from_smiles(smiles))
+        _grid, rd_disp = _grid_display(_mol(smiles, "shrunk"))
+        assert oe.display_scale(oe_disp) < _grid._baseline_scale
+        assert rd.display_scale(rd_disp) == pytest.approx(oe.display_scale(oe_disp), rel=0.15)
 
 
 class TestRDKitItems:

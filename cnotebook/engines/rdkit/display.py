@@ -15,6 +15,7 @@ from rdkit.Chem.Draw import rdMolDraw2D
 from rdkit.Geometry import Point2D
 
 from cnotebook.core.types import Color
+from cnotebook.engines.rdkit.depict import bond_unit_length
 from cnotebook.engines.rdkit.style import LIBERATION_CAP_HEIGHT, TITLE_BASELINE_FACTOR, apply_draw_options
 
 PNG_DPI = 144
@@ -265,6 +266,31 @@ class RDKitDisplay:
             if shift != (0, 0):
                 drawer = draw((offset_x + shift[0], offset_y + shift[1]))
         return drawer
+
+    def drawn_bond_px(self) -> float:
+        """Bond length in pixels the structure is drawn at, as OpenEye's ``GetScale`` reports it.
+
+        While the measured ink fits the canvas this is ``bond_px``. Otherwise RDKit fits the
+        structure into the panel itself and draws it smaller (a fixed scale on a set canvas,
+        a callback that invalidated the measurement, highlights); the scale is then read from
+        the atom centres of an actual drawing, so it is the one RDKit draws at. RDKit never
+        draws above ``fixedBondLength``, so the result is at most ``bond_px``.
+        """
+        if self._ink_fits(self.width, self.height - self.title_band()):
+            return self.bond_px
+        conf = self.mol.GetConformer() if self.mol.GetNumConformers() else None
+        if conf is None:
+            return self.bond_px
+        positions = conf.GetPositions()[:, :2]
+        spans = positions.max(axis=0) - positions.min(axis=0)
+        axis = int(spans.argmax())
+        if spans[axis] < 1e-4:
+            # One point (or atoms on top of each other): there is no drawn length to read.
+            return self.bond_px
+        drawer = self._drawer("svg")
+        drawn = [(p.x, p.y)[axis] for p in (drawer.GetDrawCoords(i) for i in range(self.mol.GetNumAtoms()))]
+        px_per_unit = (max(drawn) - min(drawn)) / float(spans[axis])
+        return min(self.bond_px, px_per_unit * bond_unit_length(self.mol))
 
     def _placement_shift(self, drawer: Any, scale: float, top: float, band: float) -> tuple[int, int]:
         """Device pixels to move the structure by so it sits where OpenEye puts it.
