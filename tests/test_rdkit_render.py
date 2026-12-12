@@ -291,6 +291,26 @@ class TestRender:
         assert "#FF8000" in svg and "#00FF00" in svg and "#0000FF" in svg
 
 
+class TestBondWidthScaling:
+    """``bond_width_scaling=True`` renders in both formats."""
+
+    @pytest.mark.parametrize("image_format,ratio", [("svg", 1.0), ("png", 1.0), ("png", 2.0)])
+    @pytest.mark.parametrize("background", ["#FFFFFF", None])
+    def test_renders(self, image_format, ratio, background):
+        """The background, the structure and the title are drawn with the scaled stroke."""
+        style = OPENEYE.derive("scaled-bg", background=background)
+        disp, ctx = _display(image_format=image_format, device_pixel_ratio=ratio, bond_width_scaling=True,
+                             style=style)
+        assert ENGINE.render_display(disp, ctx).data
+
+    @pytest.mark.parametrize("image_format", ["svg", "png"])
+    def test_rdkit_scaled_stroke_renders(self, image_format):
+        """RDKit's own ``scaleBondWidth``, set by a callback, draws the background without a molecule yet."""
+        disp, ctx = _display(image_format=image_format)
+        disp.draw_options["scaleBondWidth"] = True
+        assert ENGINE.render_display(disp, ctx).data
+
+
 def _linear(orientation):
     # But-2-yne: drawn without labels on both engines; ethane gets OpenEye's "C" labels.
     return ENGINE.prepare_2d(_mol("CC#CC", title=""), PrepareOptions(clear_coords=True, orientation=orientation))

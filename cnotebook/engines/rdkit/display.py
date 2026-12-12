@@ -249,10 +249,17 @@ class RDKitDisplay:
         def draw(offset: tuple[int, int]) -> Any:
             drawer = new_drawer()
             if values["background"] is not None:
-                # RDKit clears only the panel, so the title band is filled here.
+                # RDKit clears only the panel, so the title band is filled here. Under
+                # scaleBondWidth RDKit takes every line width from the scale of the molecule
+                # being drawn, and fails before the first one (probed on RDKit 2026.09), so
+                # the rectangle's edge, hidden in the fill colour, is drawn unscaled.
+                opts = drawer.drawOptions()
+                scaled = opts.scaleBondWidth
+                opts.scaleBondWidth = False
                 drawer.SetFillPolys(True)
                 drawer.SetColour(values["background"])
                 drawer.DrawRect(Point2D(0, 0), Point2D(width_px, height_px), rawCoords=True)
+                opts.scaleBondWidth = scaled
             drawer.SetOffset(*offset)
             draw_structure(drawer, self, new_drawer)
             if band:
