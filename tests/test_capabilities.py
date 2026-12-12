@@ -170,6 +170,7 @@ class TestApproximateMCSRow:
 
     def test_rdkit(self, rd):
         assert Capability.APPROXIMATE_MCS not in rd.capabilities
+        assert MCSOptions().timeout == 2.0
         hit = rd.mcs(rd.from_smiles(ASPIRIN), rd.from_smiles(SALICYLIC), MCSOptions(timeout=1))
         assert hit is not None
 
