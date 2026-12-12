@@ -203,6 +203,13 @@ def _static_asset(name: str) -> str:
     return (_STATIC_DIR / name).read_text(encoding="utf-8")
 
 
+def _coerce_item(item: Any) -> Any:
+    """A SMILES string becomes a molecule of the default engine (spec D8); anything else is kept."""
+    if isinstance(item, str):
+        return default_engine().from_smiles(item)
+    return item
+
+
 class MolGrid:
     """Interactive molecule grid (live widget by default, static HTML on request)."""
 
@@ -265,6 +272,7 @@ class MolGrid:
         """Create a molecule grid; nothing is rendered or displayed until asked for.
 
         :param mols: Molecules to show. ``None`` entries become placeholders.
+            SMILES strings are parsed with the default engine (see cnotebook.engines.default_engine).
         :param dataframe: Optional pandas or polars DataFrame with per-molecule data.
         :param mol_col: Molecule column of *dataframe*, excluded from data fields.
         :param title: Card label mode. ``True`` uses the molecule title, a
@@ -321,7 +329,7 @@ class MolGrid:
         :raises TypeError: For a cluster argument that is not a column name,
             sequence or mapping.
         """
-        self._molecules = list(mols)
+        self._molecules = [_coerce_item(m) for m in mols]
         self._dataframe = dataframe
         # One mapping of exposed field name -> original column label, built and
         # validated once so every field lookup resolves the same way.

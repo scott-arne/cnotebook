@@ -24,7 +24,7 @@ from cnotebook.engines.rdkit import highlight as _highlight
 from cnotebook.engines.rdkit import match as _match
 from cnotebook.engines.rdkit import threed as _threed
 from cnotebook.engines.rdkit.canvas import RDKitCanvas
-from cnotebook.engines.rdkit.display import RDKitDisplay
+from cnotebook.engines.rdkit.display import RDKitDisplay, measured_key
 
 _DEFAULT_PREPARE = PrepareOptions()
 _DEFAULT_MCS = MCSOptions()
@@ -133,8 +133,20 @@ class RDKitEngine:
     def canvas(self, width: float, height: float, image_format: str, *, scale: float = 1.0) -> RDKitCanvas:
         return RDKitCanvas(width, height, image_format, scale=scale)
 
-    def scale_bond_widths(self, display: Any, factor: float) -> None:
-        _not_yet("scale_bond_widths")
+    def scale_bond_widths(self, display: RDKitDisplay, factor: float) -> None:
+        """See :meth:`Engine.scale_bond_widths`; scales from the display's original stroke width.
+
+        ``bondLineWidth`` is part of the measurement fingerprint (:func:`measured_key`). A
+        stroke no wider than the one ``make_display`` measured cannot grow the ink, so a
+        measurement that still held is re-keyed and the display keeps drawing at its own
+        scale; a wider stroke invalidates it and RDKit fits the drawing itself.
+        """
+        values = display.draw_options
+        default = values.setdefault("defaultBondLineWidth", values["bondLineWidth"])
+        was_measured = values.get("measuredKey") == measured_key(display.mol, values, display.font_file)
+        values["bondLineWidth"] = max(1.0, float(default) * factor)
+        if was_measured and values["bondLineWidth"] <= float(default):
+            values["measuredKey"] = measured_key(display.mol, values, display.font_file)
 
     # matching and alignment
     def substructure_matches(self, mol: Any, query: Any, *, unique: bool = True,
