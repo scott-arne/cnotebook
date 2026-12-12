@@ -37,7 +37,7 @@ HIGHLIGHT_DEFAULTS: dict[str, float] = {
     "highlight_bond_width_multiplier": 8,   # stick and ball-and-stick halo, in bond line widths
     "highlight_atom_radius": 0.3,           # ball-and-stick disc, in bond lengths
     "stick_atom_radius": 0.15,              # stick joints, small enough to read as part of the halo
-    "color_bond_width_multiplier": 2,
+    "color_bond_width_multiplier": 2,       # color lines, in eighths of the bond line width
     "overlap_bond_width_multiplier": 6,
 }
 
@@ -180,11 +180,15 @@ def _apply_highlight(display: RDKitDisplay, rule: Highlight) -> None:
     if style is HighlightStyle.COLOR:
         # OpenEye's color style recolours the matched bonds and atom labels and draws no
         # shapes; RDKit does that with plain (non-continuous) highlighting and no atom circles.
+        # OpenEye's lines keep their width at every scale, as a fixed bond stroke does, so
+        # RDKit's follow the bond stroke rather than its drawing scale: an unfilled highlight
+        # line is the multiplier over 8 bond strokes wide (probed on RDKit 2026.09).
         options: dict[str, Any] = {
             "continuousHighlight": False,
             "fillHighlights": False,
             "highlightBondWidthMultiplier": int(_setting(display, "color_bond_width_multiplier")),
             "circleAtoms": False,
+            "scaleHighlightBondWidth": bool(display.draw_options.get("scaleBondWidth", False)),
         }
         radius = None
     else:
@@ -193,6 +197,8 @@ def _apply_highlight(display: RDKitDisplay, rule: Highlight) -> None:
             "fillHighlights": True,
             "highlightBondWidthMultiplier": int(_setting(display, "highlight_bond_width_multiplier")),
             "circleAtoms": True,
+            # RDKit's continuous halos come out misshapen unless their width follows its scale.
+            "scaleHighlightBondWidth": True,
         }
         radius_key = "highlight_atom_radius" if style is HighlightStyle.BALL_AND_STICK else "stick_atom_radius"
         radius = _setting(display, radius_key)
@@ -233,6 +239,7 @@ def _apply_bond_colors(display: RDKitDisplay, rule: BondColors) -> None:
             layer.bonds[bond_idx] = [color]
     display.draw_options["continuousHighlight"] = True
     display.draw_options["highlightBondWidthMultiplier"] = width
+    display.draw_options["scaleHighlightBondWidth"] = True
     _add_layer(display, layer)
 
 
@@ -348,14 +355,18 @@ def _hidden_structure(opts: Any) -> Iterator[None]:
             getattr(opts, f"set{name}Colour")(colour)
 
 
-def _widens_with_stroke(drawing: _Pass) -> bool:
-    """Whether RDKit derives this pass's highlight widths from ``bondLineWidth``.
+def _widens_with_stroke(drawing: _Pass, display: RDKitDisplay) -> bool:
+    """Whether RDKit derives this pass's highlight widths from both ``bondLineWidth`` and its scale.
 
     Single-colour highlights (halos, color lines) are ``bondLineWidth`` times the width
-    multiplier times RDKit's drawing scale. Lasso outlines and circle-and-line shapes
-    depend on the drawing scale alone (probed on RDKit 2026.09).
+    multiplier, times RDKit's drawing scale under ``scaleHighlightBondWidth``. Lasso
+    outlines and circle-and-line shapes depend on the drawing scale alone (probed on RDKit
+    2026.09).
     """
-    return not drawing.multi and bool(drawing.atoms or drawing.bonds)
+    if drawing.multi or not (drawing.atoms or drawing.bonds):
+        return False
+    return bool(drawing.options.get("scaleHighlightBondWidth",
+                                    display.draw_options.get("scaleHighlightBondWidth", True)))
 
 
 def _draw_pass(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, drawing: _Pass, *,
@@ -517,7 +528,7 @@ def draw_structure(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay,
     highlight_stroke = logical_stroke if opts.bondLineWidth != logical_stroke else None
     # The last pass draws the visible structure. When its highlights need the logical stroke,
     # they are drawn in a pass below it, and the pass itself draws them transparent.
-    split = highlight_stroke is not None and _widens_with_stroke(passes[-1])
+    split = highlight_stroke is not None and _widens_with_stroke(passes[-1], display)
     if len(passes) > 1 or split:
         opts.drawingExtentsInclude = rdMolDraw2D.DrawElement(int(rdMolDraw2D.ALL) & ~int(rdMolDraw2D.HIGHLIGHTS))
         if scratch is not None:
@@ -525,7 +536,7 @@ def draw_structure(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay,
         with _hidden_structure(opts):
             for drawing in passes if split else passes[:-1]:
                 _draw_pass(drawer, display, drawing,
-                           highlight_stroke=highlight_stroke if _widens_with_stroke(drawing) else None)
+                           highlight_stroke=highlight_stroke if _widens_with_stroke(drawing, display) else None)
     _draw_pass(drawer, display, passes[-1], clear_highlights=split)
 
 

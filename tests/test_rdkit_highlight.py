@@ -78,7 +78,7 @@ class TestSingleColourStyles:
         disp = _depiction(Highlight((METHYL_BOND,), RED, HighlightStyle.COLOR)).display
         assert disp.draw_options["continuousHighlight"] is False
         assert disp.draw_options["highlightBondWidthMultiplier"] == int(
-            HIGHLIGHT_DEFAULTS["color_bond_width_multiplier"])
+            OPENEYE.engine_overrides["rdkit"]["color_bond_width_multiplier"])
 
     def test_default_resolves_to_the_style_preset(self):
         """DEFAULT takes the openeye preset's highlight_style, which is color."""
@@ -115,7 +115,8 @@ class TestStyleSettings:
         apply_draw_options(opts, disp.draw_options, scale=2.0, font_file=disp.font_file)
         assert opts.continuousHighlight is False
         assert opts.fillHighlights is False
-        assert opts.highlightBondWidthMultiplier == int(HIGHLIGHT_DEFAULTS["color_bond_width_multiplier"])
+        assert opts.highlightBondWidthMultiplier == int(
+            OPENEYE.engine_overrides["rdkit"]["color_bond_width_multiplier"])
 
 
 class TestMultiColourStyles:
@@ -285,6 +286,18 @@ class TestDrawnGeometry:
         recoloured = re.findall(r"<path class='(bond-\d+) atom-\d+ atom-\d+' d='[^']*' style='[^']*stroke:#FF8000", svg)
         assert recoloured and set(recoloured) == {"bond-0"}
         assert _shapes(svg, ORANGE)["discs"] == 0
+
+    @pytest.mark.parametrize("structure_scale", [None, 0.5, 2.0])
+    def test_color_lines_are_as_wide_as_openeye_draws_them(self, structure_scale):
+        """Color lines are 1.5 bond strokes wide (3 px), at every structure scale.
+
+        OpenEye 2026.1 draws its color highlight with 3 px lines next to 2 px bonds at
+        structure scales 0.5, 1 and 2 and at the default.
+        """
+        options = {} if structure_scale is None else {"structure_scale": structure_scale}
+        svg = _svg(Highlight((PHENOL_RING,), ORANGE, HighlightStyle.COLOR), **options)
+        widths = {float(w) for w in re.findall(r"stroke:#FF8000;stroke-width:([\d.]+)px", svg)}
+        assert widths == {1.5 * OPENEYE.bond_width}
 
     def test_ball_and_stick_discs_are_larger_than_stick_joints(self):
         """Ball-and-stick and stick differ by their disc radius."""

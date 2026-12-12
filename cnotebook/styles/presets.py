@@ -173,6 +173,9 @@ OPENEYE: Style = Style(
             "title_baseline_shift": 0.0,
             "canvas_extra_px": 0,
             "multiple_bond_offset_factor": 1.0,
+            # Highlight geometry (cnotebook.engines.rdkit.highlight.HIGHLIGHT_DEFAULTS), tuned in
+            # the highlight gallery review. Color lines 12/8 bond strokes wide match OpenEye's 3 px.
+            "color_bond_width_multiplier": 12,
         },
     },
 )
