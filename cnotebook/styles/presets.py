@@ -176,6 +176,8 @@ OPENEYE: Style = Style(
             # Highlight geometry (cnotebook.engines.rdkit.highlight.HIGHLIGHT_DEFAULTS), tuned in
             # the highlight gallery review. Color lines 12/8 bond strokes wide match OpenEye's 3 px.
             "color_bond_width_multiplier": 12,
+            # RDKit's lasso outline is 1.3 px at the default size; 2.25 of them make OpenEye's 3 px.
+            "lasso_width_multiplier": 2.25,
         },
     },
 )

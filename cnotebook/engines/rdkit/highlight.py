@@ -8,6 +8,7 @@ render time: one call when the rules share their settings, otherwise one per gro
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
@@ -39,6 +40,7 @@ HIGHLIGHT_DEFAULTS: dict[str, float] = {
     "stick_atom_radius": 0.15,              # stick joints, small enough to read as part of the halo
     "color_bond_width_multiplier": 2,       # color lines, in eighths of the bond line width
     "overlap_bond_width_multiplier": 6,
+    "lasso_width_multiplier": 1,            # lasso outline beside bonds, in RDKit's own outline widths
 }
 
 
@@ -321,9 +323,39 @@ def _field_passes(display: RDKitDisplay) -> list[_Pass]:
     return passes
 
 
+_LASSO_OUTLINE = 0.06
+"""Width of RDKit's lasso outline in coordinate units; it has no option (probed on RDKit 2026.09)."""
+_LASSO_LINE_OFFSET = 0.75
+"""RDKit puts a lasso's lines beside a bond this many atom radii from the bond (probed on RDKit 2026.09)."""
+_RDKIT_HIGHLIGHT_RADIUS: float = rdMolDraw2D.MolDrawOptions().highlightRadius
+
+
+def _lasso_copies(display: RDKitDisplay, drawing: _Pass) -> list[_Pass]:
+    """A lasso pass as copies at slightly different radii, whose outlines merge into one wider band.
+
+    RDKit's lasso outline has a fixed width, so a wider outline is drawn as several
+    outlines, centred on RDKit's own and less than an outline apart, so that no gap shows.
+    The band beside each bond is ``lasso_width_multiplier`` outlines wide; around the atoms
+    it is a little wider, because the lines move by less than the radius.
+    """
+    if not drawing.multi or drawing.options.get("multiColourHighlightStyle") != "lasso":
+        return [drawing]
+    spread = (_setting(display, "lasso_width_multiplier") - 1) * _LASSO_OUTLINE / _LASSO_LINE_OFFSET
+    if spread <= 0:
+        return [drawing]
+    steps = math.ceil(spread / (_LASSO_OUTLINE / 2))
+    copies = []
+    for step in range(steps + 1):
+        change = spread * (step / steps - 0.5)
+        radii = {idx: drawing.radii.get(idx, _RDKIT_HIGHLIGHT_RADIUS) + change for idx in drawing.atoms}
+        copies.append(drawing._replace(radii=radii))
+    return copies
+
+
 def _passes(display: RDKitDisplay) -> list[_Pass]:
     layered = _layer_passes(display)
-    return layered if len(layered) > 1 else _field_passes(display)
+    passes = layered if len(layered) > 1 else _field_passes(display)
+    return [copy for drawing in passes for copy in _lasso_copies(display, drawing)]
 
 
 def draws_hidden_passes(display: RDKitDisplay) -> bool:
@@ -447,8 +479,9 @@ def _fit_highlights(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, passes
             continue  # color draws within the structure's own outline
         lasso = drawing.multi and drawing.options.get("multiColourHighlightStyle") == "lasso"
         for idx, colors in drawing.atoms.items():
-            reach = default_radius + _LASSO_STEP * (len(colors) - 1) if lasso else \
-                drawing.radii.get(idx, default_radius)
+            reach = drawing.radii.get(idx, default_radius)
+            if lasso:
+                reach += _LASSO_STEP * (len(colors) - 1)
             radii[idx] = max(radii.get(idx, 0.0), reach)
         width = int(drawing.options.get("highlightBondWidthMultiplier", opts.highlightBondWidthMultiplier))
         for idx in drawing.bonds:

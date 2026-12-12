@@ -273,7 +273,8 @@ class TestDrawnGeometry:
         (HighlightStyle.DEFAULT, {"discs": 0, "halos": 0, "lasso_outlines": 0, "label_glyphs": 2}),
         (HighlightStyle.STICK, {"discs": 2, "halos": 1, "lasso_outlines": 0, "label_glyphs": 0}),
         (HighlightStyle.BALL_AND_STICK, {"discs": 2, "halos": 1, "lasso_outlines": 0, "label_glyphs": 0}),
-        (HighlightStyle.LASSO, {"discs": 0, "halos": 0, "lasso_outlines": 2, "label_glyphs": 0}),
+        # Two atoms, each outlined at five radii that merge into the wider lasso band.
+        (HighlightStyle.LASSO, {"discs": 0, "halos": 0, "lasso_outlines": 10, "label_glyphs": 0}),
         (HighlightStyle.OVERLAY_BALL_AND_STICK, {"discs": 2, "halos": 1, "lasso_outlines": 0, "label_glyphs": 0}),
     ])
     def test_single_rule_shapes(self, style, expected):
@@ -298,6 +299,25 @@ class TestDrawnGeometry:
         svg = _svg(Highlight((PHENOL_RING,), ORANGE, HighlightStyle.COLOR), **options)
         widths = {float(w) for w in re.findall(r"stroke:#FF8000;stroke-width:([\d.]+)px", svg)}
         assert widths == {1.5 * OPENEYE.bond_width}
+
+    def test_lasso_outline_is_as_thick_as_openeye_draws_it(self):
+        """Along a bond, the lasso outline is a band about 3 px wide, the stroke OpenEye uses at the default size.
+
+        RDKit draws a 1.3 px outline here; the band is that outline drawn at several
+        radii. The band is read from the outline's segments beside the hydroxyl bond.
+        """
+        svg = _svg(Highlight((HYDROXY,), ORANGE, HighlightStyle.LASSO))
+        segments = re.findall(r"<path class='bond-6 atom-6 atom-7' d='M ([\d.]+),([\d.]+) L ([\d.]+),([\d.]+)' "
+                              r"style='[^']*stroke:#FF8000;stroke-width:([\d.]+)px", svg)
+        assert segments
+        x0, y0, x1, y1 = map(float, segments[0][:4])
+        length = math.hypot(x1 - x0, y1 - y0)
+        normal = ((y0 - y1) / length, (x1 - x0) / length)
+        offsets = [float(x) * normal[0] + float(y) * normal[1] for x, y, *_ in segments]
+        middle = (min(offsets) + max(offsets)) / 2
+        stroke = max(float(s[4]) for s in segments)
+        for side in ([o for o in offsets if o < middle], [o for o in offsets if o > middle]):
+            assert max(side) - min(side) + stroke == pytest.approx(3.0, rel=0.15)
 
     def test_ball_and_stick_discs_are_larger_than_stick_joints(self):
         """Ball-and-stick and stick differ by their disc radius."""
