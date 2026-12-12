@@ -478,7 +478,8 @@ class TestDrawnGeometry:
         (Highlight((RING,), LIGHT_BLUE, HighlightStyle.STICK), Highlight((RING,), LIGHT_BLUE, HighlightStyle.LASSO)),
     ], ids=["stick", "ball-and-stick", "lasso", "color", "overlay", "bond-colors", "stick-lasso"])
     @pytest.mark.parametrize("device_pixel_ratio", [2.0, 3.0])
-    def test_hidpi_png_highlights_scale_with_the_drawing(self, rules, device_pixel_ratio):
+    @pytest.mark.parametrize("bond_width_scaling", [False, True], ids=["fixed-stroke", "scaled-stroke"])
+    def test_hidpi_png_highlights_scale_with_the_drawing(self, rules, device_pixel_ratio, bond_width_scaling):
         """An oversampled PNG covers the same fraction of the image with highlight colour as at ratio 1.
 
         The tint is area-weighted, so antialiased edges count by how much colour they
@@ -486,9 +487,11 @@ class TestDrawnGeometry:
         within 3% this way. Ball-and-stick comes out about 4% lower, because RDKit outlines
         each disc with a fixed one-device-pixel stroke. Halos that grew with the square of
         the ratio came out 45% (ball-and-stick) to 116% (bond colours) higher at ratio 2.
+        The same holds with bond width scaling on.
         """
         def tint(ratio):
-            ctx = create_local_context(image_format="png", device_pixel_ratio=ratio)
+            ctx = create_local_context(image_format="png", device_pixel_ratio=ratio,
+                                       bond_width_scaling=bond_width_scaling)
             data = make_depiction(Chem.MolFromSmiles(TOLUENE), ctx=ctx, rules=rules).render().data
             pixels = Image.open(io.BytesIO(data)).convert("RGB").tobytes()
             # Toluene has no coloured labels, so blue over red measures the light-blue tint.
@@ -497,6 +500,41 @@ class TestDrawnGeometry:
             return light_blue_tint / (len(pixels) // 3)
 
         assert tint(device_pixel_ratio) == pytest.approx(tint(1.0), rel=0.06)
+
+    @pytest.mark.parametrize("rules", [
+        (Highlight((HYDROXY,), ORANGE, HighlightStyle.STICK),),
+        (Highlight((HYDROXY,), ORANGE, HighlightStyle.BALL_AND_STICK),),
+        (Highlight((HYDROXY,), ORANGE, HighlightStyle.COLOR),),
+        (Highlight((HYDROXY,), ORANGE, HighlightStyle.LASSO),),
+        (HighlightOverlay((HYDROXY,), Palette((ORANGE,))),),
+        (Highlight((HYDROXY,), ORANGE, HighlightStyle.STICK), Highlight((PHENOL_METHYL,), BLUE, HighlightStyle.LASSO)),
+    ], ids=["stick", "ball-and-stick", "color", "lasso", "overlay", "stick-lasso"])
+    @pytest.mark.parametrize("structure_scale", [0.6, 1.5])
+    def test_bond_width_scaling_keeps_each_style_shapes(self, rules, structure_scale):
+        """With the stroke scaled (1 px at 0.6, 4 px at 1.5), each style draws the shapes it draws unscaled.
+
+        The SVG keeps no hidden copy of the structure, and halos keep their width in bond
+        lengths, as OpenEye's stay within a fifth of their unscaled width.
+        """
+        size = {"structure_scale": structure_scale, "width": 400, "height": 300}
+        scaled, fixed = _svg(*rules, bond_width_scaling=True, **size), _svg(*rules, **size)
+        assert not _TRANSPARENT.search(scaled)
+        for color in (ORANGE, BLUE):
+            assert _shapes(scaled, color) == _shapes(fixed, color)
+        if _shapes(fixed, ORANGE)["halos"]:
+            assert _halo_width(scaled, ORANGE) / _bond_length(scaled) == pytest.approx(
+                _halo_width(fixed, ORANGE) / _bond_length(fixed), rel=0.02)
+
+    @pytest.mark.parametrize(("structure_scale", "stroke"), [(0.6, 1.0), (1.0, 3.0), (1.5, 4.0), (2.0, 6.0)])
+    def test_color_lines_follow_the_scaled_stroke(self, structure_scale, stroke):
+        """Under bond width scaling, color lines are 1.5 scaled strokes wide.
+
+        OpenEye 2026.1 draws them ``floor(1.5 * stroke)`` wide: 1, 4, 6 and 9 px here.
+        """
+        svg = _svg(Highlight((PHENOL_RING,), ORANGE, HighlightStyle.COLOR), structure_scale=structure_scale,
+                   bond_width_scaling=True)
+        widths = {float(w) for w in re.findall(r"stroke:#FF8000;stroke-width:([\d.]+)px", svg)}
+        assert widths == {1.5 * stroke}
 
     @pytest.mark.parametrize("image_format", ["png", "svg"])
     def test_three_style_mixture_renders(self, image_format):

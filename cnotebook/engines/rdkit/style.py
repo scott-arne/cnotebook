@@ -23,6 +23,9 @@ TITLE_BASELINE_FACTOR = 0.585
 
 _SANS_FAMILIES = frozenset({"sans", "arial", "helvetica"})
 
+SCALED_PEN_BOND_PX = 25.0
+"""Bond length in pixels at which OpenEye draws a pen at its own width under bond width scaling."""
+
 HIGHLIGHT_OPTIONS = ("continuousHighlight", "fillHighlights", "highlightBondWidthMultiplier", "circleAtoms",
                      "scaleHighlightBondWidth")
 """``MolDrawOptions`` attributes that display rules (``highlight.py``) may set in ``draw_options``.
@@ -45,6 +48,17 @@ def label_font_px(style: Style, ctx: CNotebookContext, bond_px: float) -> int:
     base = math.floor(style.atom_label_font_size * 4 / 3 * bond_px / REFERENCE_BOND_LENGTH)
     size = math.floor(base * ctx.atom_label_font_scale)
     return max(1, round(size * float(_overrides(style).get("label_font_factor", 1.0))))
+
+
+def scaled_bond_width(width: float, bond_px: float) -> float:
+    """OpenEye's bond stroke under bond width scaling: whole pixels, at least one.
+
+    Probed on OpenEye 2026.1 for pen widths 1 to 3 and bond lengths 7.5 to 105 px: the
+    stroke is ``floor(width * bond_px / 25)``, and never below 1 px. RDKit's own
+    ``scaleBondWidth`` gives ``width * 0.02`` per pixel per coordinate unit instead, half
+    as wide on 1-unit coordinates, and is not used.
+    """
+    return float(max(1, math.floor(width * bond_px / SCALED_PEN_BOND_PX)))
 
 
 def title_height_percent(style: Style) -> float:
@@ -123,10 +137,18 @@ def draw_options_for(style: Style, ctx: CNotebookContext, mol: Chem.Mol, *, bond
     palette = {z: style.atom_colors.get(z, style.default_atom_color).to_floats()[:3] for z in range(1, 119)}
     palette[0] = default
     palette[-1] = default
+    scaled: dict[str, Any] = {}
+    if ctx.bond_width_scaling or style.bond_width_scaling:
+        # The stroke is OpenEye's scaled pen for this bond length, drawn as a fixed stroke.
+        # Halos keep deriving their width from the style's own (see highlight.draw_structure),
+        # as OpenEye's stay about as wide with scaling on as off.
+        scaled = {"bondLineWidth": scaled_bond_width(style.bond_width, bond_px),
+                  "unscaledBondLineWidth": style.bond_width}
     return {
         "fixedBondLength": bond_px / bond_unit_length(mol),
         "bondLineWidth": style.bond_width,
-        "scaleBondWidth": bool(ctx.bond_width_scaling or style.bond_width_scaling),
+        "scaleBondWidth": False,
+        **scaled,
         "multipleBondOffset": style.double_bond_offset * float(overrides.get("multiple_bond_offset_factor", 1.0)),
         "fixedFontSize": label_font_px(style, ctx, bond_px),
         "atomPalette": palette,
@@ -143,6 +165,12 @@ def draw_options_for(style: Style, ctx: CNotebookContext, mol: Chem.Mol, *, bond
     }
 
 
+def drawn_bond_line_width(values: dict[str, Any], scale: float) -> float:
+    """The ``bondLineWidth`` :func:`apply_draw_options` gives a drawer oversampled by *scale*."""
+    # A fixed (unscaled) stroke is in canvas pixels, so it must grow with the oversampling.
+    return float(values["bondLineWidth"]) * (1.0 if values["scaleBondWidth"] else scale)
+
+
 def apply_draw_options(opts: Any, values: dict[str, Any], *, scale: float, font_file: str) -> None:
     """Write a snapshot into an RDKit ``MolDrawOptions``, oversampled by *scale*.
 
@@ -151,8 +179,7 @@ def apply_draw_options(opts: Any, values: dict[str, Any], *, scale: float, font_
     """
     opts.fixedBondLength = values["fixedBondLength"] * scale
     opts.scaleBondWidth = values["scaleBondWidth"]
-    # A fixed (unscaled) stroke is in canvas pixels, so it must grow with the oversampling.
-    opts.bondLineWidth = values["bondLineWidth"] * (1.0 if values["scaleBondWidth"] else scale)
+    opts.bondLineWidth = drawn_bond_line_width(values, scale)
     opts.multipleBondOffset = values["multipleBondOffset"]
     font_size = max(1, round(values["fixedFontSize"] * scale))
     opts.minFontSize = 1

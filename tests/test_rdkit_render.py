@@ -12,7 +12,7 @@ from PIL import Image
 
 from cnotebook.core.context import CNotebookContext
 from cnotebook.core.render import make_depiction, render_molecule
-from cnotebook.core.types import Color, Highlight, Match, NativeCallback, ObjectKind, Orientation
+from cnotebook.core.types import Color, Highlight, HighlightStyle, Match, NativeCallback, ObjectKind, Orientation
 from cnotebook.engines.base import PrepareOptions
 from cnotebook.engines.rdkit import ENGINE
 from cnotebook.engines.rdkit.canvas import RDKitCanvas
@@ -291,8 +291,11 @@ class TestRender:
         assert "#FF8000" in svg and "#00FF00" in svg and "#0000FF" in svg
 
 
+_BOND_STROKE = re.compile(r"<path class='bond-\d+ atom-\d+ atom-\d+' d='[^']*' style='[^']*stroke-width:([\d.]+)px")
+
+
 class TestBondWidthScaling:
-    """``bond_width_scaling=True`` renders in both formats."""
+    """``bond_width_scaling=True``: OpenEye's scaled stroke, in both formats."""
 
     @pytest.mark.parametrize("image_format,ratio", [("svg", 1.0), ("png", 1.0), ("png", 2.0)])
     @pytest.mark.parametrize("background", ["#FFFFFF", None])
@@ -301,6 +304,52 @@ class TestBondWidthScaling:
         style = OPENEYE.derive("scaled-bg", background=background)
         disp, ctx = _display(image_format=image_format, device_pixel_ratio=ratio, bond_width_scaling=True,
                              style=style)
+        assert ENGINE.render_display(disp, ctx).data
+
+    @pytest.mark.parametrize(("structure_scale", "stroke"), [
+        (0.2, 1.0), (0.3, 1.0), (0.6, 1.0), (0.8, 2.0), (1.0, 3.0), (1.2, 3.0), (1.5, 4.0), (2.0, 6.0),
+    ])
+    def test_stroke_follows_the_drawing_scale(self, structure_scale, stroke):
+        """A smaller drawing gets a thinner stroke, in whole pixels, as OpenEye 2026.1 draws it.
+
+        OpenEye's scaled pen is the style's bond width times the bond length over 25 px,
+        rounded down, and at least 1 px; the expected strokes were probed at these scales.
+        """
+        disp, ctx = _display(image_format="svg", structure_scale=structure_scale, bond_width_scaling=True)
+        svg = ENGINE.render_display(disp, ctx).data.decode()
+        assert set(map(float, _BOND_STROKE.findall(svg))) == {stroke}
+
+    @pytest.mark.parametrize("structure_scale", [0.3, 0.6, 1.0, 1.5, 2.0])
+    def test_stroke_matches_openeye(self, structure_scale):
+        """Both engines draw the same scaled stroke at the same structure scale."""
+        openeye = _openeye_engine()
+        ctx = CNotebookContext(image_format="svg", structure_scale=structure_scale, bond_width_scaling=True)
+        oe_svg = openeye.render_display(make_depiction(openeye.from_smiles("c1ccccc1CCO"), ctx=ctx).display, ctx)
+        # An OpenEye line without a stroke-width attribute has SVG's default width of 1.
+        oe_strokes = {float(w or 1) for w in re.findall(r"<line [^>]*?(?:stroke-width=\"([\d.]+)\"[^>]*)?/>",
+                                                         oe_svg.data.decode())}
+        disp, _ = _display(image_format="svg", structure_scale=structure_scale, bond_width_scaling=True)
+        rd_strokes = set(map(float, _BOND_STROKE.findall(ENGINE.render_display(disp, ctx).data.decode())))
+        assert rd_strokes == oe_strokes
+
+    def test_png_stroke_is_oversampled(self):
+        """A PNG at device pixel ratio 2 draws the scaled stroke twice as wide, like the rest of the drawing."""
+        disp, _ = _display(image_format="png", structure_scale=1.0, bond_width_scaling=True)
+        assert disp._drawer("png", 1.0).drawOptions().bondLineWidth == 3.0
+        assert disp._drawer("png", 2.0).drawOptions().bondLineWidth == 6.0
+
+    @pytest.mark.parametrize("image_format", ["svg", "png"])
+    def test_grid_shrink_and_margin(self, image_format):
+        """MolGrid's stroke shrink and a margin override draw on top of the scaled stroke."""
+        from types import SimpleNamespace
+
+        from cnotebook.engines.rdkit.render import make_display
+
+        ctx = CNotebookContext(image_format=image_format, structure_scale=1.0, bond_width_scaling=True)
+        disp = make_display(SimpleNamespace(mol=make_depiction(_mol(), ctx=ctx).display.mol), ctx, None, margin=20)
+        ENGINE.apply_rule(disp, Highlight((Match((0, 1)),), Color(255, 0, 0), HighlightStyle.STICK))
+        ENGINE.scale_bond_widths(disp, 0.5)
+        assert disp.draw_options["bondLineWidth"] == 1.5
         assert ENGINE.render_display(disp, ctx).data
 
     @pytest.mark.parametrize("image_format", ["svg", "png"])

@@ -29,7 +29,7 @@ from cnotebook.core.types import (
     Palette,
 )
 from cnotebook.engines.rdkit.display import HighlightLayer, RDKitDisplay
-from cnotebook.engines.rdkit.style import HIGHLIGHT_OPTIONS
+from cnotebook.engines.rdkit.style import HIGHLIGHT_OPTIONS, drawn_bond_line_width
 from cnotebook.styles import get_style
 
 #: Highlight geometry chosen to approximate OpenEye's look. The ``openeye`` preset's
@@ -358,9 +358,11 @@ def _passes(display: RDKitDisplay) -> list[_Pass]:
     return [copy for drawing in passes for copy in _lasso_copies(display, drawing)]
 
 
-def draws_hidden_passes(display: RDKitDisplay) -> bool:
-    """Whether :func:`draw_structure` draws *display* in more than one RDKit call."""
-    return len(_passes(display)) > 1
+def draws_hidden_passes(display: RDKitDisplay, scale: float = 1.0) -> bool:
+    """Whether :func:`draw_structure` draws *display*, oversampled by *scale*, in more than one RDKit call."""
+    passes = _passes(display)
+    stroke = _highlight_stroke(display, drawn_bond_line_width(display.draw_options, scale))
+    return len(passes) > 1 or (stroke is not None and _widens_with_stroke(passes[-1], display))
 
 
 _CLEAR = (0.0, 0.0, 0.0, 0.0)
@@ -399,6 +401,18 @@ def _widens_with_stroke(drawing: _Pass, display: RDKitDisplay) -> bool:
         return False
     return bool(drawing.options.get("scaleHighlightBondWidth",
                                     display.draw_options.get("scaleHighlightBondWidth", True)))
+
+
+def _highlight_stroke(display: RDKitDisplay, drawer_stroke: float) -> float | None:
+    """The ``bondLineWidth`` to draw scale-following highlights from, when it is not the drawer's.
+
+    Those are the highlights :func:`_widens_with_stroke` names (halos, bond colours). Their
+    stroke is the logical one, which RDKit's drawing scale then oversamples, or under bond
+    width scaling the style's own width (``unscaledBondLineWidth``).
+    """
+    values = display.draw_options
+    logical = float(values.get("unscaledBondLineWidth", values.get("bondLineWidth", drawer_stroke)))
+    return logical if drawer_stroke != logical else None
 
 
 def _draw_pass(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, drawing: _Pass, *,
@@ -538,7 +552,9 @@ def draw_structure(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay,
 
     An oversampled drawing (a PNG at a device pixel ratio above 1 with a fixed stroke)
     draws halos and color lines from the logical stroke, below the visible structure, so
-    that they grow with the oversampling as the rest of the drawing does.
+    that they grow with the oversampling as the rest of the drawing does. Under bond width
+    scaling, halos are drawn from the style's own bond width in the same way, so that they
+    keep the width they have with scaling off, close to OpenEye's.
 
     When a callback changes the combined highlight fields (``highlight_atoms`` and the
     others) before, between or after the rules, the display is drawn from those fields
@@ -556,9 +572,9 @@ def draw_structure(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay,
     # An oversampled PNG widens a fixed stroke by the oversampling, and RDKit's drawing scale
     # grows by it too; highlight widths derived from both would grow by its square. Those
     # highlights are drawn from the logical stroke instead, which RDKit's scale then widens
-    # exactly as much as the rest of the drawing.
-    logical_stroke = float(display.draw_options.get("bondLineWidth", opts.bondLineWidth))
-    highlight_stroke = logical_stroke if opts.bondLineWidth != logical_stroke else None
+    # exactly as much as the rest of the drawing. Bond width scaling already narrows or
+    # widens the stroke with the scale, so they are drawn from the style's width then.
+    highlight_stroke = _highlight_stroke(display, opts.bondLineWidth)
     # The last pass draws the visible structure. When its highlights need the logical stroke,
     # they are drawn in a pass below it, and the pass itself draws them transparent.
     split = highlight_stroke is not None and _widens_with_stroke(passes[-1], display)

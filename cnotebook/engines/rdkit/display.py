@@ -213,7 +213,7 @@ class RDKitDisplay:
         if image_format == "png":
             return add_png_density(data)
         text = data.decode("utf-8") if isinstance(data, bytes) else data
-        if draws_hidden_passes(self):
+        if draws_hidden_passes(self, scale):
             text = remove_hidden_elements(text)
         return text.encode("utf-8")
 
