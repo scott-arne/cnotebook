@@ -194,8 +194,8 @@ class RDKitEngine:
     def has_residue_info(self, mol: Any) -> bool:
         return _formats.has_residue_info(mol)
 
-    def read(self, data: str | bytes, fmt: str) -> Iterator[Any]:
-        return _formats.read(data, fmt)
+    def read(self, data: str | bytes, fmt: str, *, skip_invalid: bool = True) -> Iterator[Any]:
+        return _formats.read(data, fmt, skip_invalid=skip_invalid)
 
     # OpenEye-only (spec section 13): permanent capability errors
     def read_design_unit(self, data: bytes) -> NoReturn:

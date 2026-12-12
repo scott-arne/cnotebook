@@ -92,13 +92,14 @@ def load_molecule(data: str, format: str, encoding: str = "utf8", *, engine: str
     """Parse the FIRST record from *data*; later records are not parsed.
 
     :param engine: ``"openeye"`` or ``"rdkit"``; ``None`` uses the default engine.
-    :raises MoleculeParseError: As in :func:`load_molecules`.
+    :raises MoleculeParseError: As in :func:`load_molecules`, and on RDKit when the first
+        record of a multi-record format does not parse (a later record never stands in for it).
     :raises EngineCapabilityError: When the engine cannot read *format* (for example ``oeb`` on RDKit).
     """
     _check_format(format)
     decoded = _decode(data, format, encoding)
     try:
-        first = next(iter(_resolve_engine(engine).read(decoded, format)), None)
+        first = next(iter(_resolve_engine(engine).read(decoded, format, skip_invalid=False)), None)
     except MoleculeReadError as exc:
         raise MoleculeParseError(str(exc), format) from exc
     if first is None:

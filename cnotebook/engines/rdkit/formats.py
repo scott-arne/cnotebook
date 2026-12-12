@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import io
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 from rdkit import Chem, rdBase
 
@@ -30,7 +30,16 @@ def _smiles_record(line: str, number: int) -> Chem.Mol:
     return mol
 
 
-def _records(text: str, fmt: str) -> Iterator[Chem.Mol]:
+def _parsed(mols: Iterable[Chem.Mol | None], fmt: str, *, skip_invalid: bool) -> Iterator[Chem.Mol]:
+    """The molecules RDKit parsed, skipping or reporting the records it could not."""
+    for number, mol in enumerate(mols, start=1):
+        if mol is not None:
+            yield mol
+        elif not skip_invalid:
+            raise MoleculeReadError(f"Could not parse {fmt.upper()} record {number}.")
+
+
+def _records(text: str, fmt: str, *, skip_invalid: bool) -> Iterator[Chem.Mol]:
     if fmt == "smiles":
         for number, line in enumerate(text.splitlines(), start=1):
             if line.strip():
@@ -41,25 +50,22 @@ def _records(text: str, fmt: str) -> Iterator[Chem.Mol]:
             raise MoleculeReadError("Could not parse InChI.")
         yield mol
     elif fmt == "sdf":
-        for mol in Chem.ForwardSDMolSupplier(io.BytesIO(text.encode("utf-8"))):
-            if mol is not None:
-                yield mol
+        supplier = Chem.ForwardSDMolSupplier(io.BytesIO(text.encode("utf-8")))
+        yield from _parsed(supplier, fmt, skip_invalid=skip_invalid)
     elif fmt == "mol":
         mol = Chem.MolFromMolBlock(text)
         if mol is not None:
             yield mol
     elif fmt == "mol2":
-        for chunk in text.split(_MOL2_RECORD)[1:]:
-            mol = Chem.MolFromMol2Block(_MOL2_RECORD + chunk)
-            if mol is not None:
-                yield mol
+        blocks = (Chem.MolFromMol2Block(_MOL2_RECORD + chunk) for chunk in text.split(_MOL2_RECORD)[1:])
+        yield from _parsed(blocks, fmt, skip_invalid=skip_invalid)
     else:
         mol = Chem.MolFromPDBBlock(text)
         if mol is not None:
             yield mol
 
 
-def read(data: str | bytes, fmt: str) -> Iterator[Chem.Mol]:
+def read(data: str | bytes, fmt: str, *, skip_invalid: bool = True) -> Iterator[Chem.Mol]:
     """Molecules parsed from *data* in format *fmt*.
 
     The format is checked when this function is called, before anything is read, so an
@@ -67,9 +73,15 @@ def read(data: str | bytes, fmt: str) -> Iterator[Chem.Mol]:
 
     :param data: Text, or UTF-8 bytes.
     :param fmt: One of ``smiles``, ``inchi``, ``sdf``, ``mol``, ``mol2``, ``pdb``.
-    :returns: An iterator over molecules. Stream formats skip records that do not parse.
+    :param skip_invalid: When ``False``, an ``sdf`` or ``mol2`` record that does not parse
+        raises instead of being skipped, so a caller reading the first record never gets a
+        later one in its place.
+    :returns: An iterator over molecules. Stream formats skip records that do not parse
+        unless *skip_invalid* is ``False``.
     :raises MoleculeReadError: While iterating, for an unparsable SMILES line (naming its
-        1-based number) or InChI, as Task 9's ``Engine.read`` contract requires.
+        1-based number) or InChI, as Task 9's ``Engine.read`` contract requires, and for an
+        unparsable ``sdf`` or ``mol2`` record (naming its 1-based number) when
+        *skip_invalid* is ``False``.
     :raises EngineCapabilityError: For ``oeb``, ``oedb`` and ``oedu``.
     :raises ValueError: For any other unknown format.
     """
@@ -79,7 +91,7 @@ def read(data: str | bytes, fmt: str) -> Iterator[Chem.Mol]:
     if name not in _TEXT_FORMATS:
         raise ValueError(f"Unsupported molecule format '{fmt}'.")
     text = data.decode("utf-8") if isinstance(data, bytes) else data
-    return _records(text, name)
+    return _records(text, name, skip_invalid=skip_invalid)
 
 
 def _without_aromatic_flags(mol: Chem.Mol) -> Chem.Mol:

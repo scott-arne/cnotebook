@@ -43,7 +43,9 @@ class OpenEyeEngine(MoleculeMixin, DepictMixin, MatchMixin, FingerprintMixin):
     def scalar_grid_to_ccp4(self, grid):
         return _threed.scalar_grid_to_ccp4(grid)
 
-    def read(self, data, fmt):
+    def read(self, data, fmt, *, skip_invalid=True):
+        # oemolistream skips unreadable records without reporting them, so skip_invalid
+        # cannot be honoured here; it is accepted to satisfy the protocol
         return _io.read(data, fmt)
 
     def read_design_unit(self, data):

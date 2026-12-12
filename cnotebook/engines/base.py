@@ -238,11 +238,15 @@ class Engine(Protocol):
         """True when *mol* holds more than one standard amino-acid residue."""
         ...
 
-    def read(self, data: str | bytes, fmt: str) -> Iterator[Any]:
+    def read(self, data: str | bytes, fmt: str, *, skip_invalid: bool = True) -> Iterator[Any]:
         """Lazily parse molecules from text or bytes.
 
         :param data: Structure text or bytes.
         :param fmt: One of ``smiles``, ``inchi``, ``sdf``, ``mol``, ``mol2``, ``pdb``, ``oeb``.
+        :param skip_invalid: When ``False``, a multi-record stream record that does not parse
+            raises ``"Could not parse <FMT> record <n>."`` instead of being skipped. OpenEye's
+            ``oemolistream`` does not report the records it skips, so the OpenEye engine
+            accepts this and reads as before.
         :returns: An iterator of molecules; an empty result yields nothing.
         :raises MoleculeReadError: ``smiles`` raises ``"Could not parse SMILES on line <n>."``
             (1-based, blank lines skipped but counted); ``inchi`` raises ``"Could not parse
