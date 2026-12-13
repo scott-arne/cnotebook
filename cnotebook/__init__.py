@@ -30,6 +30,7 @@ from .core.render import render_design_unit as render_design_unit
 from .core.render import render_display as render_display
 from .core.render import render_molecule as render_molecule
 from .core.render import save_image as save_image
+from .frames import PROVIDER_PACKAGES as _PROVIDER_PACKAGES
 from .helpers import highlight_smarts as highlight_smarts
 
 __version__ = '4.0.0'
@@ -114,6 +115,7 @@ class CNotebookEnvInfo:
         c3d_available: bool,
         is_jupyter_notebook: bool,
         is_marimo_notebook: bool,
+        frame_providers: tuple[str, ...] = (),
     ):
         """Create an environment snapshot.
 
@@ -125,6 +127,7 @@ class CNotebookEnvInfo:
         :param c3d_available: Whether C3D viewer dependencies are available.
         :param is_jupyter_notebook: Whether running in a Jupyter notebook environment.
         :param is_marimo_notebook: Whether running in a Marimo notebook environment.
+        :param frame_providers: Installed molecule DataFrame packages (oepandas, rdpandas, oepolars, rdpolars).
         """
         self._pandas_version = pandas_version
         self._polars_version = polars_version
@@ -134,10 +137,11 @@ class CNotebookEnvInfo:
         self._c3d_available = c3d_available
         self._is_jupyter_notebook = is_jupyter_notebook
         self._is_marimo_notebook = is_marimo_notebook
+        self._frame_providers = frame_providers
 
     @property
     def pandas_available(self) -> bool:
-        """Whether Pandas and OEPandas are available."""
+        """Whether Pandas and oepandas or rdpandas are available."""
         return bool(self._pandas_version)
 
     @property
@@ -147,7 +151,7 @@ class CNotebookEnvInfo:
 
     @property
     def polars_available(self) -> bool:
-        """Whether Polars and OEPolars are available."""
+        """Whether Polars and oepolars or rdpolars are available."""
         return bool(self._polars_version)
 
     @property
@@ -195,6 +199,11 @@ class CNotebookEnvInfo:
         """Whether running in a Marimo notebook environment."""
         return self._is_marimo_notebook
 
+    @property
+    def frame_providers(self) -> tuple[str, ...]:
+        """Installed molecule DataFrame packages, in the order oepandas, rdpandas, oepolars, rdpolars."""
+        return self._frame_providers
+
     def __repr__(self) -> str:
         return (
             f"CNotebookEnvInfo("
@@ -205,7 +214,8 @@ class CNotebookEnvInfo:
             f"molgrid={self._molgrid_available}, "
             f"c3d={self._c3d_available}, "
             f"jupyter={self._is_jupyter_notebook}, "
-            f"marimo_nb={self._is_marimo_notebook})"
+            f"marimo_nb={self._is_marimo_notebook}"
+            f", providers={','.join(self._frame_providers) or '-'})"
         )
 
 
@@ -270,10 +280,11 @@ def _detect_environment() -> CNotebookEnvInfo:
         if is_marimo:
             marimo_version = str(getattr(mo, "__version__", ""))
 
-    # A backend counts as available only with both halves installed: the dataframe
-    # library and the OpenEye adapter cnotebook renders through.
-    pandas_ok = _installed("pandas") and _installed("oepandas")
-    polars_ok = _installed("polars") and _installed("oepolars")
+    # A backend counts as available with the dataframe library and at least one of the
+    # molecule packages cnotebook renders through.
+    providers = tuple(name for names in _PROVIDER_PACKAGES.values() for name in names if _installed(name))
+    pandas_ok = _installed("pandas") and any(name in providers for name in _PROVIDER_PACKAGES["pandas"])
+    polars_ok = _installed("polars") and any(name in providers for name in _PROVIDER_PACKAGES["polars"])
 
     return CNotebookEnvInfo(
         pandas_version=_version("pandas") if pandas_ok else "",
@@ -285,6 +296,7 @@ def _detect_environment() -> CNotebookEnvInfo:
         c3d_available=True,
         is_jupyter_notebook=is_jupyter,
         is_marimo_notebook=is_marimo,
+        frame_providers=providers,
     )
 
 
@@ -330,8 +342,6 @@ _activate_ipython()
 
 # Each adapter attaches when -- and only when -- the library it adapts finishes importing,
 # whether that happens before this line or long after it.
-from .frames import PROVIDER_PACKAGES as _PROVIDER_PACKAGES
-
 for _package in (*_PROVIDER_PACKAGES["pandas"], *_PROVIDER_PACKAGES["polars"]):
     _hooks.on_import(_package, f"cnotebook.frames.providers:_attach_{_package}")
 _hooks.on_import("marimo", "cnotebook.marimo_ext:_attach")
@@ -396,9 +406,9 @@ __all__ = [
     "warn",
 ]
 
-if not (_installed("pandas") and _installed("oepandas")):
+if not (_installed("pandas") and any(_installed(name) for name in _PROVIDER_PACKAGES["pandas"])):
     __all__.remove("render_dataframe")
-if not (_installed("polars") and _installed("oepolars")):
+if not (_installed("polars") and any(_installed(name) for name in _PROVIDER_PACKAGES["polars"])):
     __all__.remove("render_polars_dataframe")
 
 

@@ -144,6 +144,7 @@ class TestCNotebookEnvInfo:
         assert "molgrid=" in repr_str
         assert "jupyter=" in repr_str
         assert "marimo_nb=" in repr_str
+        assert "providers=" in repr_str
 
 
 class TestCNotebookEnvInfoReadOnly:
@@ -235,39 +236,51 @@ def _find_spec_without(*missing: str):
 class TestEnvDetection:
     """Test environment detection accuracy"""
 
+    @staticmethod
+    def _installed(name):
+        return importlib.util.find_spec(name) is not None
+
     def test_pandas_available_reflects_imports(self):
-        """Test pandas_available reflects actual pandas/oepandas availability"""
+        """pandas is available with pandas and either molecule package."""
         env = get_env()
-        pandas_available = (
-            importlib.util.find_spec("pandas") is not None
-            and importlib.util.find_spec("oepandas") is not None
-        )
-        assert env.pandas_available is pandas_available
+        expected = self._installed("pandas") and (self._installed("oepandas") or self._installed("rdpandas"))
+        assert env.pandas_available is expected
 
     def test_polars_available_reflects_imports(self):
-        """Test polars_available reflects actual polars/oepolars availability"""
+        """polars is available with polars and either molecule package."""
         env = get_env()
-        polars_available = (
-            importlib.util.find_spec("polars") is not None
-            and importlib.util.find_spec("oepolars") is not None
-        )
-        assert env.polars_available is polars_available
+        expected = self._installed("polars") and (self._installed("oepolars") or self._installed("rdpolars"))
+        assert env.polars_available is expected
 
-    @pytest.mark.parametrize("missing", ["pandas", "oepandas"])
-    def test_pandas_needs_both_packages_installed(self, missing):
-        """Detection asks the installed specs, so either half missing turns pandas off."""
-        with patch("importlib.util.find_spec", side_effect=_find_spec_without(missing)):
+    @pytest.mark.parametrize("missing", [("pandas",), ("oepandas", "rdpandas")])
+    def test_pandas_needs_the_library_and_a_provider(self, missing):
+        """Without pandas, or without both molecule packages, pandas support is off."""
+        with patch("importlib.util.find_spec", side_effect=_find_spec_without(*missing)):
             env = get_env()
         assert env.pandas_available is False
         assert env.pandas_version == ""
 
-    @pytest.mark.parametrize("missing", ["polars", "oepolars"])
-    def test_polars_needs_both_packages_installed(self, missing):
-        """Detection asks the installed specs, so either half missing turns polars off."""
-        with patch("importlib.util.find_spec", side_effect=_find_spec_without(missing)):
+    @pytest.mark.parametrize("missing", [("polars",), ("oepolars", "rdpolars")])
+    def test_polars_needs_the_library_and_a_provider(self, missing):
+        """Without polars, or without both molecule packages, polars support is off."""
+        with patch("importlib.util.find_spec", side_effect=_find_spec_without(*missing)):
             env = get_env()
         assert env.polars_available is False
         assert env.polars_version == ""
+
+    def test_one_provider_is_enough(self):
+        """rdpandas alone makes pandas available."""
+        if not (self._installed("pandas") and self._installed("rdpandas")):
+            pytest.skip("pandas and rdpandas are needed")
+        with patch("importlib.util.find_spec", side_effect=_find_spec_without("oepandas")):
+            env = get_env()
+        assert env.pandas_available is True
+        assert "rdpandas" in env.frame_providers and "oepandas" not in env.frame_providers
+
+    def test_frame_providers_lists_installed_packages(self):
+        """The list names every installed provider package and nothing else."""
+        expected = tuple(n for n in ("oepandas", "rdpandas", "oepolars", "rdpolars") if self._installed(n))
+        assert get_env().frame_providers == expected
 
     def test_molgrid_availability_follows_anywidget(self):
         """MolGrid's widget needs anywidget, and nothing is imported to find out."""

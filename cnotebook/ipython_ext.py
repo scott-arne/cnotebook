@@ -85,11 +85,15 @@ def register_ipython_formatters() -> None:
 
 
 def _render_pandas(df: Any) -> str:
-    """Render a pandas DataFrame through cnotebook, or through pandas if that is not possible.
+    """Render a pandas DataFrame through cnotebook, or through pandas if no molecule package is loaded.
 
     :param df: Frame IPython asked to format.
     :returns: HTML for the frame.
     """
+    from cnotebook.frames.providers import frame_providers
+
+    if not frame_providers("pandas"):
+        return df._repr_html_()
     try:
         from cnotebook.pandas_ext import render_dataframe
     except ImportError:
@@ -98,11 +102,15 @@ def _render_pandas(df: Any) -> str:
 
 
 def _render_polars(df: Any) -> str:
-    """Render a polars DataFrame through cnotebook, or through polars if that is not possible.
+    """Render a polars DataFrame through cnotebook, or through polars if no molecule package is loaded.
 
     :param df: Frame IPython asked to format.
     :returns: HTML for the frame.
     """
+    from cnotebook.frames.providers import frame_providers
+
+    if not frame_providers("polars"):
+        return df._repr_html_()
     try:
         from cnotebook.polars_ext import render_polars_dataframe
     except ImportError:

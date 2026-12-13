@@ -441,12 +441,14 @@ def _attach() -> None:
         if not isinstance(registry, MutableMapping):
             raise TypeError(f"marimo's opinionated formatter registry is a {type(registry).__name__}")
 
+        from cnotebook.frames.providers import frame_providers
+
         pending: dict[type, Callable[[Any], tuple[str, str]]] = {}
-        if "pandas" in sys.modules and "oepandas" in sys.modules:
+        if "pandas" in sys.modules and frame_providers("pandas"):
             import pandas as pd
 
             pending[pd.DataFrame] = marimo_pandas_formatter
-        if "polars" in sys.modules and "oepolars" in sys.modules:
+        if "polars" in sys.modules and frame_providers("polars"):
             import polars as pl
 
             pending[pl.DataFrame] = marimo_polars_formatter

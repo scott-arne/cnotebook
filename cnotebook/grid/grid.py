@@ -188,6 +188,19 @@ def _is_pandas(obj: Any) -> bool:
     return hasattr(obj, "iloc")
 
 
+def _is_chemistry_column(column) -> bool:
+    """Report whether a frame column holds molecules, queries, displays or design units.
+
+    :param column: pandas or polars Series from the source frame.
+    :returns: True for a provider-owned column that renders as a depiction.
+    """
+    from cnotebook.core.table import ColumnKind
+    from cnotebook.frames.providers import provider_for_dtype
+
+    provider = provider_for_dtype("pandas" if _is_pandas(column) else "polars", column.dtype)
+    return provider is not None and provider.kind_of(column.dtype) is not ColumnKind.OTHER
+
+
 @functools.cache
 def _static_asset(name: str) -> str:
     """Read a front-end asset from the package's static directory.
@@ -504,8 +517,8 @@ class MolGrid:
         for name, col in self._fields.items():
             dtype_str = str(dataframe[col].dtype).lower()
 
-            # Skip molecule dtypes (oepandas MoleculeDtype) and numbers.
-            if "molecule" in dtype_str:
+            # Skip chemistry columns and numbers.
+            if _is_chemistry_column(dataframe[col]):
                 continue
             if any(t in dtype_str for t in ("int", "float", "double", "decimal")):
                 continue
@@ -542,9 +555,8 @@ class MolGrid:
 
         info_fields = []
         for name, col in self._fields.items():
-            # Skip the chemistry dtypes, whose values have no useful text form.
-            dtype_str = str(dataframe[col].dtype).lower()
-            if "molecule" in dtype_str or "display" in dtype_str or "design" in dtype_str:
+            # Skip the chemistry columns, whose values have no useful text form.
+            if _is_chemistry_column(dataframe[col]):
                 continue
 
             info_fields.append(name)

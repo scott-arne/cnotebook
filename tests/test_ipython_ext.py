@@ -180,3 +180,15 @@ class TestRegisterDataFrameFormattersByName:
         with patch("builtins.__import__", side_effect=guard):
             assert ipython_ext._render_pandas(Frame()) == "<table>plain</table>"
             assert ipython_ext._render_polars(Frame()) == "<table>plain</table>"
+
+
+def test_frames_render_through_their_library_without_a_provider(monkeypatch):
+    """A plain frame in a session with no molecule package keeps pandas' and polars' own HTML."""
+    import pandas as pd
+
+    import cnotebook.frames.providers as fp
+    from cnotebook import ipython_ext
+
+    monkeypatch.setattr(fp, "_PROVIDERS", {"pandas": {}, "polars": {}})
+    df = pd.DataFrame({"a": [1, 2]})
+    assert ipython_ext._render_pandas(df) == df._repr_html_()
