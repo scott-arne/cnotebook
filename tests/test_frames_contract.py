@@ -79,6 +79,27 @@ def _polars_dtype(toolkit):
     return importlib.import_module(_TOOLKITS[toolkit][2]).MoleculeType()
 
 
+_CANVAS = {
+    "openeye": ("cnotebook.engines.openeye.canvas", "OpenEyeCanvas"),
+    "rdkit": ("cnotebook.engines.rdkit.canvas", "RDKitCanvas"),
+}
+
+
+def _record_canvas_text(monkeypatch, toolkit) -> list[str]:
+    """Record the text drawn on *toolkit*'s canvas; it is still drawn, so the images do not change."""
+    module, name = _CANVAS[toolkit]
+    canvas_cls = getattr(importlib.import_module(module), name)
+    original = canvas_cls.draw_text
+    drawn: list[str] = []
+
+    def draw_text(self, x, y, text, **kwargs):
+        drawn.append(text)
+        return original(self, x, y, text, **kwargs)
+
+    monkeypatch.setattr(canvas_cls, "draw_text", draw_text)
+    return drawn
+
+
 def _cells(html: str) -> list[str]:
     return re.findall(r"<td>(.*?)</td>", html, flags=re.DOTALL)
 
@@ -94,7 +115,7 @@ def _marimo_html(formatted) -> str:
 
 
 @pytest.mark.parametrize("image_format", ["svg", "png"])
-def test_pandas_and_polars_render_identical_cells(toolkit, image_format):
+def test_pandas_and_polars_render_identical_cells(toolkit, image_format, monkeypatch):
     pdf = pd.DataFrame({"mol": pd.Series(_mols(toolkit), dtype=_pandas_dtype(toolkit))})
     pdf["mol"].chem.set_render_options(image_format=image_format, device_pixel_ratio=1.0, max_heavy_atoms=100)
     pdf["mol"].chem.highlight("c1ccccc1")
@@ -119,10 +140,17 @@ def test_pandas_and_polars_render_identical_cells(toolkit, image_format):
         assert "<svg" in pandas_cells[0]
         assert "<svg" in pandas_cells[2]
         assert "<svg" in pandas_cells[-1]
-        # RDKit's SVG canvas draws text as glyph outlines, so only OpenEye's labels are searchable.
         if toolkit == "openeye":
             assert "Empty Molecule" in pandas_cells[-1]
             assert "Exceeds Max Heavy Atoms" in pandas_cells[2]
+    # RDKit's SVG draws text as glyph outlines and no PNG carries text, so the labels are read
+    # from the canvas instead: each placeholder row, rendered alone, must give the same cell as
+    # in the full frame and draw exactly its own labels.
+    drawn = _record_canvas_text(monkeypatch, toolkit)
+    for row, labels in ((2, ["Exceeds Max Heavy Atoms", "for Rendering"]), (-1, ["Empty Molecule"])):
+        drawn.clear()
+        assert _images(_cells(render_dataframe(pdf.iloc[[row]], max_rows=0))) == [pandas_cells[row]]
+        assert drawn == labels
 
 
 def test_marimo_formatters_match_table_renderers(toolkit, monkeypatch):
