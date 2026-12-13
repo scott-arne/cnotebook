@@ -30416,6 +30416,8 @@ class TestThirdPartyMethods:
 Run: `venv/bin/python -m pytest tests/test_frames_protocol.py -v`
 Expected: PASS for every installed package. A failure here is a plan conflict; report it and stop.
 
+Correction (2026-12-13), Task 48 Step 2: protocol v1 refuses `.chem` method names that start with `_` (Task 29 tests that rule), so the `TestThirdPartyMethods` probes `_cnb_probe_obj` and `_cnb_probe_prop` fail with `ValueError`. Rename them `cnb_probe_obj` and `cnb_probe_prop`, and run each of the two tests in a child Python process (`subprocess.run([sys.executable, "-c", ...])`, asserting a zero exit code), because the protocol cannot unregister a method and a public probe name must not stay on `.chem` for the rest of the test session.
+
 - [ ] **Step 4: Write the failing provider tests**
 
 `tests/test_frames_providers.py`:
