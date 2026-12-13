@@ -20,7 +20,7 @@ name = "cnotebook"
 dynamic = ["version", "dependencies"]
 
 # One-line description or tagline
-description = "Chemistry visualization in Jupyter Notebooks with the OpenEye Toolkits"
+description = "Chemistry visualization in Jupyter and marimo notebooks with the OpenEye Toolkits or RDKit"
 
 # Longer description or project README file
 # https://packaging.python.org/specifications/core-metadata/#description-optional
@@ -43,6 +43,7 @@ keywords = [
     "jupyter",
     "marimo",
     "openeye",
+    "rdkit",
     "scientific-computing"
 ]
 
@@ -96,15 +97,28 @@ classifiers = [
 # branch's clean baseline was measured with, which is what CI installs.
 dev = ["invoke", "build", "twine", "pytest", "ruff~=0.16.6", "mypy~=2.3.1"]
 test = ["pytest", "pytest-cov"]
-pandas = ["pandas>=2.2.2", "oepandas>=3.3.0"]
-polars = ["polars>=1.44.1", "oepolars>=0.4.0"]
-dataframes = [
-    "pandas>=2.2.2",
-    "oepandas>=3.3.0",
-    "polars>=1.44.1",
-    "oepolars>=0.4.0",
-]
+openeye = ["openeye-toolkits>=2025.2.1"]
+rdkit = ["rdkit>=2024.09.1"]
+oepandas = ["openeye-toolkits>=2025.2.1", "pandas>=2.2.2", "oepandas>=3.4.0"]
+oepolars = ["openeye-toolkits>=2025.2.1", "polars>=1.44.1", "oepolars>=0.6.0"]
+rdpandas = ["rdkit>=2024.09.1", "pandas>=2.2.2", "rdpandas>=1.0.0"]
+rdpolars = ["rdkit>=2024.09.1", "polars>=1.44.1", "rdpolars>=1.0.0"]
 notebook = ["anywidget>=0.9.0", "ipython>=8.0.0", "marimo>=0.13.0"]
+# Every extra is written out as plain requirements (none refers to another extra), so the
+# all extra repeats the floors above; tests/test_packaging.py checks they agree.
+all = [
+    "openeye-toolkits>=2025.2.1",
+    "rdkit>=2024.09.1",
+    "pandas>=2.2.2",
+    "polars>=1.44.1",
+    "oepandas>=3.4.0",
+    "oepolars>=0.6.0",
+    "rdpandas>=1.0.0",
+    "rdpolars>=1.0.0",
+    "anywidget>=0.9.0",
+    "ipython>=8.0.0",
+    "marimo>=0.13.0",
+]
 
 # ----------------------------------------------------------------------------------------
 # These configurations are specific to the `setuptools` build backend

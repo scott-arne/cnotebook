@@ -26,16 +26,24 @@ _PYTHON_CLASSIFIERS = {
     "Programming Language :: Python :: 3 :: Only",
 }
 
-_PANDAS_EXTRA = {"pandas": ">=2.2.2", "oepandas": ">=3.3.0"}
-_POLARS_EXTRA = {"polars": ">=1.44.1", "oepolars": ">=0.4.0"}
+_OPENEYE = {"openeye-toolkits": ">=2025.2.1"}
+_RDKIT = {"rdkit": ">=2024.09.1"}
+_PANDAS = {"pandas": ">=2.2.2"}
+_POLARS = {"polars": ">=1.44.1"}
+_NOTEBOOK = {"anywidget": ">=0.9.0", "ipython": ">=8.0.0", "marimo": ">=0.13.0"}
 
 _EXTRAS = {
-    "pandas": _PANDAS_EXTRA,
-    "polars": _POLARS_EXTRA,
-    # The dataframes extra exists to install both adapters at once, so it is their merge and
-    # nothing else; a floor that drifts from the single-library extra is the failure to catch.
-    "dataframes": _PANDAS_EXTRA | _POLARS_EXTRA,
-    "notebook": {"anywidget": ">=0.9.0", "ipython": ">=8.0.0", "marimo": ">=0.13.0"},
+    "openeye": _OPENEYE,
+    "rdkit": _RDKIT,
+    "oepandas": _OPENEYE | _PANDAS | {"oepandas": ">=3.4.0"},
+    "oepolars": _OPENEYE | _POLARS | {"oepolars": ">=0.6.0"},
+    "rdpandas": _RDKIT | _PANDAS | {"rdpandas": ">=1.0.0"},
+    "rdpolars": _RDKIT | _POLARS | {"rdpolars": ">=1.0.0"},
+    "notebook": _NOTEBOOK,
+    # The all extra is every other runtime extra merged, written out because no extra may
+    # refer to another; a floor that drifts from its single-purpose extra is the failure to catch.
+    "all": _OPENEYE | _RDKIT | _PANDAS | _POLARS | _NOTEBOOK
+    | {"oepandas": ">=3.4.0", "oepolars": ">=0.6.0", "rdpandas": ">=1.0.0", "rdpolars": ">=1.0.0"},
     "test": {"pytest": "", "pytest-cov": ""},
     "dev": {"invoke": "", "build": "", "twine": "", "pytest": "", "ruff": "~=0.16.6", "mypy": "~=2.3.1"},
 }
@@ -88,3 +96,46 @@ def test_package_data_ships_the_static_assets():
             assert glob.glob(str(_REPO_ROOT / "cnotebook" / pattern)), pattern
         else:
             assert (_REPO_ROOT / "cnotebook" / pattern).is_file(), pattern
+
+
+def test_base_install_requires_no_toolkit():
+    """requirements.txt lists no requirement at all: every toolkit comes from an extra."""
+    lines = [line.strip() for line in (_REPO_ROOT / "requirements.txt").read_text().splitlines()]
+    assert [line for line in lines if line and not line.startswith("#")] == []
+
+
+def test_description_and_keywords_name_both_toolkits():
+    """PyPI search finds the package under either toolkit."""
+    project = _pyproject()["project"]
+    assert "RDKit" in project["description"] and "OpenEye" in project["description"]
+    assert {"openeye", "rdkit"} <= set(project["keywords"])
+
+
+def test_built_metadata_carries_the_extras(tmp_path):
+    """The METADATA setuptools builds has the same requirement sets as the table above."""
+    import email.parser
+    import subprocess
+    import sys
+
+    code = ("import sys; from setuptools import build_meta; "
+            "print(build_meta.prepare_metadata_for_build_wheel(sys.argv[1]))")
+    result = subprocess.run([sys.executable, "-c", code, str(tmp_path)], cwd=_REPO_ROOT,
+                            capture_output=True, text=True, check=False, timeout=300)
+    assert result.returncode == 0, result.stderr
+    dist_info = result.stdout.strip().splitlines()[-1]
+    metadata = email.parser.Parser().parsestr((tmp_path / dist_info / "METADATA").read_text())
+    by_extra: dict[str, dict[str, str]] = {}
+    base = []
+    for line in metadata.get_all("Requires-Dist") or []:
+        req = Requirement(line)
+        extra = next((m for m in _EXTRAS if req.marker is not None and req.marker.evaluate({"extra": m})), None)
+        if extra is None:
+            base.append(req.name)
+            continue
+        for name in _EXTRAS:
+            if req.marker.evaluate({"extra": name}):
+                by_extra.setdefault(name, {})[canonicalize_name(req.name)] = str(req.specifier)
+    assert base == []
+    assert set(metadata.get_all("Provides-Extra") or []) == set(_EXTRAS)
+    for name, expected in _EXTRAS.items():
+        assert by_extra.get(name, {}) == expected, name

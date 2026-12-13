@@ -1,6 +1,4 @@
-# Core dependencies for CNotebook
-# OpenEye Toolkits (requires commercial license) - REQUIRED
-openeye-toolkits>=2025.2.1
-
-# All notebook/dataframe dependencies are OPTIONAL extras (see pyproject [project.optional-dependencies]).
-# CNotebook auto-detects available backends and environments.
+# CNotebook has no required dependencies. Choose a toolkit through an extra:
+#   pip install "cnotebook[openeye]"   or   pip install "cnotebook[rdkit]"
+# DataFrame support: cnotebook[oepandas], [oepolars], [rdpandas], [rdpolars]; widgets: cnotebook[notebook];
+# everything: cnotebook[all]. See [project.optional-dependencies] in pyproject.toml.
