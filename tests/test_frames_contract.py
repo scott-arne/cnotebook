@@ -110,6 +110,7 @@ def test_pandas_and_polars_render_identical_cells(toolkit, image_format):
     assert pandas_cells == polars_cells
     assert "width:200px;height:200px" in pandas_cells[-1]
     assert "width:200px;height:200px" in pandas_cells[2]
+    assert pandas_cells[-1] != pandas_cells[2]  # the empty and too-large placeholders differ
     if image_format == "png":
         assert "data:image/png;base64," in pandas_cells[0]
         assert "data:image/png;base64," in pandas_cells[2]
