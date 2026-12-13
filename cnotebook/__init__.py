@@ -334,7 +334,6 @@ from .frames import PROVIDER_PACKAGES as _PROVIDER_PACKAGES
 
 for _package in (*_PROVIDER_PACKAGES["pandas"], *_PROVIDER_PACKAGES["polars"]):
     _hooks.on_import(_package, f"cnotebook.frames.providers:_attach_{_package}")
-_hooks.on_import("oepandas", "cnotebook.pandas_ext:_attach")
 _hooks.on_import("oepolars", "cnotebook.polars_ext:_attach")
 _hooks.on_import("marimo", "cnotebook.marimo_ext:_attach")
 _hooks.on_import("rdkit.Chem", "cnotebook.engines.rdkit.notebook:install_marimo_mime")

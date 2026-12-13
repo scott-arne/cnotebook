@@ -10,7 +10,6 @@ from functools import partial
 from typing import Any
 
 import numpy as np
-import oepandas as oepd
 import pandas as pd
 
 from .context import get_series_context, pass_cnotebook_context
@@ -25,7 +24,7 @@ from .core.table import (
     cell_html,
     pandas_max_rows_argument,
 )
-from .core.versions import at_least as _at_least
+from .frames.providers import chem_namespace, ensure_single_toolkit, frame_providers, provider_for_dtype
 from .render import CNotebookContext
 
 # Only register iPython formatters if that is present
@@ -42,22 +41,7 @@ SMARTS_DELIMITER_RE = re.compile(r'\s*[|\r\n\t]+\s*')
 log = logging.getLogger("cnotebook")
 
 
-def _oepandas_types(*names: str) -> tuple[type, ...]:
-    """
-    Resolve optional OEPandas type names.
-
-    :param names: Attribute names to resolve from the ``oepandas`` module.
-    :returns: Tuple of available types.
-    """
-    return tuple(
-        typ for name in names
-        if isinstance((typ := getattr(oepd, name, None)), type)
-    )
-
-
-_DEPICTABLE_MOLECULE_DTYPES = _oepandas_types("MoleculeDtype", "QueryDtype")
-_DEPICTABLE_MOLECULE_ARRAYS = _oepandas_types("MoleculeArray", "QueryArray")
-_DEPICTABLE_MOLECULE_DTYPE_MESSAGE = "oepandas.MoleculeDtype or oepandas.QueryDtype"
+_DEPICTABLE_MOLECULE_DTYPE_MESSAGE = "a molecule or query dtype from oepandas or rdpandas"
 _RENDER_OPTION_UNSET = object()
 
 # Stands in for a missing depiction cell: Pandas renders NA scalars as the literal text "None"
@@ -68,45 +52,39 @@ _MISSING_CELL = object()
 _MAX_COLWIDTH_LOCK = threading.Lock()
 
 
-def _is_depictable_molecule_dtype(dtype: Any) -> bool:
-    """
-    Check whether a Pandas dtype contains OpenEye molecules CNotebook can depict.
-
-    :param dtype: Pandas dtype to check.
-    :returns: ``True`` for OEPandas molecule or query dtypes.
-    """
-    return isinstance(dtype, _DEPICTABLE_MOLECULE_DTYPES)
-
-
-def _as_depictable_molecule_array(arr: Any) -> Any:
-    """
-    Validate an OEPandas array that stores depictable OpenEye molecules.
-
-    :param arr: Array object from a Pandas Series.
-    :returns: The validated array.
-    :raises TypeError: If the array is not a supported OEPandas molecule array.
-    """
-    if not isinstance(arr, _DEPICTABLE_MOLECULE_ARRAYS):
-        raise TypeError(f"Expected an OEPandas molecule or query array, got {type(arr).__name__}")
-    return arr
-
-
 def classify_dtype(dtype: Any) -> ColumnKind:
     """
     Map a Pandas dtype to the kind of cell rendering it needs.
 
     :param dtype: Pandas dtype of a column.
-    :returns: Column kind; ``ColumnKind.OTHER`` for every dtype Pandas renders itself.
+    :returns: Column kind from the provider that owns *dtype*; ``ColumnKind.OTHER`` for every
+        dtype Pandas renders itself.
     """
-    if isinstance(dtype, _oepandas_types("MoleculeDtype")):
-        return ColumnKind.MOLECULE
-    if isinstance(dtype, _oepandas_types("QueryDtype")):
-        return ColumnKind.QUERY
-    if isinstance(dtype, _oepandas_types("DisplayDtype")):
-        return ColumnKind.DISPLAY
-    if isinstance(dtype, _oepandas_types("DesignUnitDtype")):
-        return ColumnKind.DESIGN_UNIT
-    return ColumnKind.OTHER
+    provider = provider_for_dtype("pandas", dtype)
+    return ColumnKind.OTHER if provider is None else provider.kind_of(dtype)
+
+
+def _is_depictable_molecule_dtype(dtype: Any) -> bool:
+    """
+    Check whether a Pandas dtype holds molecules cnotebook can depict.
+
+    :param dtype: Pandas dtype to check.
+    :returns: ``True`` for a provider's molecule or query dtype.
+    """
+    return classify_dtype(dtype) in (ColumnKind.MOLECULE, ColumnKind.QUERY)
+
+
+def _as_depictable_molecule_array(arr: Any) -> Any:
+    """
+    Validate a provider array that stores depictable molecules.
+
+    :param arr: Array object from a Pandas Series.
+    :returns: The validated array.
+    :raises TypeError: If the array carries no ``metadata`` dict, which every provider array has.
+    """
+    if not isinstance(getattr(arr, "metadata", None), dict):
+        raise TypeError(f"Expected a molecule or query array from oepandas or rdpandas, got {type(arr).__name__}")
+    return arr
 
 
 class PandasFrameAdapter:
@@ -455,7 +433,6 @@ else:
 # CNotebook Series accessor extensions for OEPandas .chem accessor
 ########################################################################################################################
 
-_MIN_OEPANDAS = "3.3.0"
 _ATTACHED = False
 
 
@@ -469,7 +446,7 @@ def _require_molecule_series(series: pd.Series, method: str) -> Any:
 
 
 class PandasColumnAdapter:
-    """Column adapter over a pandas Series backed by an oepandas array."""
+    """Column adapter over a pandas Series backed by an oepandas or rdpandas array."""
 
     def __init__(self, series: pd.Series):
         self.series = series
@@ -576,24 +553,28 @@ def _molecule_columns(df: pd.DataFrame, molecule_columns, method: str) -> list[i
     :param method: Caller method name for diagnostics.
     :returns: List of column positions (not labels).
     :raises TypeError: If a specified column is not a molecule column.
+    :raises TypeError: The namespace's MixedToolkitError when the columns span both toolkits.
     """
     if molecule_columns is None:
         # All molecule columns by position
-        return [pos for pos in range(len(df.columns)) if _is_depictable_molecule_dtype(df.dtypes.iloc[pos])]
-    # User-specified labels
-    names = [molecule_columns] if isinstance(molecule_columns, str) else list(molecule_columns)
-    positions = []
-    for label in names:
-        matches = [pos for pos in range(len(df.columns)) if df.columns[pos] == label]
-        if not matches:
-            # stacklevel=3 steps over this helper and the accessor so the user's call is blamed.
-            warn(f"{label!r} not found in DataFrame columns ({', '.join(map(str, df.columns))}); skipped by {method}",
-                 stacklevel=3)
-        else:
-            for pos in matches:
-                if not _is_depictable_molecule_dtype(df.dtypes.iloc[pos]):
-                    raise TypeError(f"{method} only works on molecule columns; column {label!r} has dtype {df.dtypes.iloc[pos]}")
-            positions.extend(matches)
+        positions = [pos for pos in range(len(df.columns)) if _is_depictable_molecule_dtype(df.dtypes.iloc[pos])]
+    else:
+        # User-specified labels
+        names = [molecule_columns] if isinstance(molecule_columns, str) else list(molecule_columns)
+        positions = []
+        for label in names:
+            matches = [pos for pos in range(len(df.columns)) if df.columns[pos] == label]
+            if not matches:
+                # stacklevel=3 steps over this helper and the accessor so the user's call is blamed.
+                warn(f"{label!r} not found in DataFrame columns ({', '.join(map(str, df.columns))}); "
+                     f"skipped by {method}", stacklevel=3)
+            else:
+                for pos in matches:
+                    if not _is_depictable_molecule_dtype(df.dtypes.iloc[pos]):
+                        raise TypeError(f"{method} only works on molecule columns; column {label!r} has dtype "
+                                        f"{df.dtypes.iloc[pos]}")
+                positions.extend(matches)
+    ensure_single_toolkit("pandas", [df.dtypes.iloc[pos] for pos in positions], method)
     return positions
 
 
@@ -699,10 +680,12 @@ def _dataframe_copy_molecules(self, source_column, dest_column) -> pd.DataFrame:
     """
     pos = _unique_column_label(self._obj, source_column, "copy_molecules", missing=ValueError)
     _unique_output_label(self._obj, dest_column, "copy_molecules")
-    if not isinstance(self._obj.dtypes.iloc[pos], oepd.MoleculeDtype):
-        raise TypeError(f"copy_molecules only works on molecule columns; {source_column!r} has dtype {self._obj.dtypes.iloc[pos]}")
-    source_series = self._obj[source_column]
-    copied = source_series.chem.copy_molecules()
+    dtype = self._obj.dtypes.iloc[pos]
+    if classify_dtype(dtype) is not ColumnKind.MOLECULE:
+        raise TypeError(f"copy_molecules only works on molecule columns; {source_column!r} has dtype {dtype}")
+    provider = provider_for_dtype("pandas", dtype)
+    assert provider is not None  # classify_dtype found one
+    copied = provider.copy_molecules(self._obj.iloc[:, pos])
     arr = copied.array
     # Copy the context so the copy has independent rendering state
     if "cnotebook" in arr.metadata:
@@ -713,10 +696,19 @@ def _dataframe_copy_molecules(self, source_column, dest_column) -> pd.DataFrame:
     return self._obj
 
 
-def _display_column(depictions: list, index) -> pd.Series:
-    arr = oepd.DisplayArray([d.display if d is not None else None for d in depictions],
-                            metadata={"cnotebook_depictions": depictions})
-    return pd.Series(arr, index=index, dtype=oepd.DisplayDtype())
+def _display_column(source_dtype: Any, label: Hashable, depictions: list, index) -> pd.Series:
+    """Build a display column with the provider of the molecule column it came from.
+
+    :param source_dtype: Dtype of the source molecule column.
+    :param label: Name of the new column.
+    :param depictions: One depiction (or ``None``) per row.
+    :param index: Index of the frame the column joins.
+    :returns: An oepandas or rdpandas display Series.
+    """
+    provider = provider_for_dtype("pandas", source_dtype)
+    if provider is None:
+        raise TypeError(f"no DataFrame package owns dtype {source_dtype}")
+    return provider.make_display_column(str(label), depictions, index)
 
 
 def _dataframe_highlight_using_column(self, molecule_column, pattern_column, *, highlighted_column="highlighted_substructures",
@@ -736,11 +728,12 @@ def _dataframe_highlight_using_column(self, molecule_column, pattern_column, *, 
     df = self._obj if inplace else self._obj.copy()
     # Check for unique labels (test truthiness correctly: color_column is not None)
     mol_pos = _unique_column_label(df, molecule_column, "highlight_using_column")
-    _unique_column_label(df, pattern_column, "highlight_using_column")
+    pattern_pos = _unique_column_label(df, pattern_column, "highlight_using_column")
     if color_column is not None:
         _unique_column_label(df, color_column, "highlight_using_column")
     _unique_output_label(df, highlighted_column, "highlight_using_column")
     arr = _require_molecule_series(df.iloc[:, mol_pos], "highlight_using_column")
+    ensure_single_toolkit("pandas", [df.dtypes.iloc[mol_pos], df.dtypes.iloc[pattern_pos]], "highlight_using_column")
     ctx = get_series_context(arr.metadata)
     # Handle color_column properly (test color_column is not None, not truthiness)
     if color_column is not None:
@@ -754,7 +747,7 @@ def _dataframe_highlight_using_column(self, molecule_column, pattern_column, *, 
     else:
         colors = None
     depictions = columnops.build_highlight_column(list(arr), list(df[pattern_column]), colors=colors, style=style, ctx=ctx)
-    df[highlighted_column] = _display_column(depictions, df.index)
+    df[highlighted_column] = _display_column(df.dtypes.iloc[mol_pos], highlighted_column, depictions, df.index)
     return df
 
 
@@ -785,15 +778,16 @@ def _dataframe_fingerprint_similarity(self, molecule_column, ref=None, *, tanimo
     _unique_output_label(df, tanimoto_column, "fingerprint_similarity")
     _unique_output_label(df, reference_similarity_column, "fingerprint_similarity")
     _unique_output_label(df, target_similarity_column, "fingerprint_similarity")
-    if not isinstance(df.dtypes.iloc[mol_pos], oepd.MoleculeDtype):
-        raise TypeError(f"Column {molecule_column!r} does not have dtype oepandas.MoleculeDtype")
+    if classify_dtype(df.dtypes.iloc[mol_pos]) is not ColumnKind.MOLECULE:
+        raise TypeError(f"Column {molecule_column!r} does not have a molecule dtype (oepandas or rdpandas)")
     arr = df.iloc[:, mol_pos].array
     ctx = get_series_context(arr.metadata)
     result = columnops.fingerprint_similarity(list(arr), ref, fptype=fptype, num_bits=num_bits, min_distance=min_distance,
                                               max_distance=max_distance, atom_type=atom_type, bond_type=bond_type, ctx=ctx)
     df[tanimoto_column] = pd.Series([float("nan") if t is None else t for t in result.tanimotos], index=df.index, dtype=float)
-    df[reference_similarity_column] = _display_column(result.reference, df.index)
-    df[target_similarity_column] = _display_column(result.target, df.index)
+    source_dtype = df.dtypes.iloc[mol_pos]
+    df[reference_similarity_column] = _display_column(source_dtype, reference_similarity_column, result.reference, df.index)
+    df[target_similarity_column] = _display_column(source_dtype, target_similarity_column, result.target, df.index)
     return df
 
 
@@ -908,41 +902,46 @@ def _dataframe_style(self):
     return styler
 
 
-def _attach() -> None:
-    """Attach cnotebook methods to the oepandas accessors (idempotent, version-guarded).
+_SERIES_METHODS: dict[str, typing.Callable[..., Any]] = {
+    "highlight": _series_highlight, "align_depictions": _series_align_depictions,
+    "set_render_options": _series_set_render_options, "reset_depictions": _series_reset_depictions,
+    "clear_formatting_rules": _series_clear_formatting_rules,
+    "recalculate_depiction_coordinates": _series_recalculate_depiction_coordinates, "molgrid": _series_molgrid,
+}
+_DATAFRAME_METHODS: dict[str, typing.Callable[..., Any]] = {
+    "set_render_options": _dataframe_set_render_options,
+    "recalculate_depiction_coordinates": _dataframe_recalculate_depiction_coordinates,
+    "reset_depictions": _dataframe_reset_depictions, "clear_formatting_rules": _dataframe_clear_formatting_rules,
+    "highlight": _dataframe_highlight, "copy_molecules": _dataframe_copy_molecules,
+    "highlight_using_column": _dataframe_highlight_using_column,
+    "fingerprint_similarity": _dataframe_fingerprint_similarity, "molgrid": _dataframe_molgrid,
+    "style": _dataframe_style,
+}
 
-    Pandas support becoming available is also what tells the marimo adapter it can
-    register a pandas table formatter.
+
+def _attach() -> None:
+    """Register cnotebook's methods on the shared pandas ``.chem`` accessor (idempotent).
+
+    Nothing happens until oepandas or rdpandas has registered a provider; the provider
+    hook calls this again when one does. cnotebook's methods are registered with
+    ``overwrite=True`` so they win over a provider method of the same name, as the 4.x
+    ``setattr`` did. Pandas support becoming available is also what tells the marimo
+    adapter it can register a pandas table formatter.
     """
     global _ATTACHED
-    if _ATTACHED:
+    if _ATTACHED or not frame_providers("pandas"):
         return
     try:
-        # InvalidVersion is a ValueError, so an unreadable version lands in the handler below.
-        if not _at_least(oepd.__version__, _MIN_OEPANDAS):
-            raise ImportError(f"oepandas {oepd.__version__} is older than {_MIN_OEPANDAS}")
-        from oepandas.pandas_extensions import OEDataFrameAccessor, OESeriesAccessor
-    except (ImportError, AttributeError, ValueError) as exc:
+        namespace = chem_namespace("pandas")
+        for name, func in _SERIES_METHODS.items():
+            namespace.register_series_method("pandas", name, func, overwrite=True)
+        namespace.register_series_method("pandas", "alignment_report", property(_series_alignment_report),
+                                         overwrite=True)
+        for name, func in _DATAFRAME_METHODS.items():
+            namespace.register_dataframe_method("pandas", name, func, overwrite=True)
+    except (ImportError, AttributeError, TypeError, ValueError, LookupError) as exc:
         warn(f"cnotebook pandas integration disabled: {exc}")
         return
-    for name, func in {
-        "highlight": _series_highlight, "align_depictions": _series_align_depictions,
-        "set_render_options": _series_set_render_options, "reset_depictions": _series_reset_depictions,
-        "clear_formatting_rules": _series_clear_formatting_rules,
-        "recalculate_depiction_coordinates": _series_recalculate_depiction_coordinates, "molgrid": _series_molgrid,
-    }.items():
-        setattr(OESeriesAccessor, name, func)
-    OESeriesAccessor.alignment_report = property(_series_alignment_report)  # type: ignore[attr-defined]
-    for name, func in {
-        "set_render_options": _dataframe_set_render_options,
-        "recalculate_depiction_coordinates": _dataframe_recalculate_depiction_coordinates,
-        "reset_depictions": _dataframe_reset_depictions, "clear_formatting_rules": _dataframe_clear_formatting_rules,
-        "highlight": _dataframe_highlight, "copy_molecules": _dataframe_copy_molecules,
-        "highlight_using_column": _dataframe_highlight_using_column,
-        "fingerprint_similarity": _dataframe_fingerprint_similarity, "molgrid": _dataframe_molgrid,
-        "style": _dataframe_style,
-    }.items():
-        setattr(OEDataFrameAccessor, name, func)
     if "marimo" in sys.modules:
         # A marimo problem must not cost the caller pandas support, so the tail cannot
         # be allowed to escape before _ATTACHED is set.

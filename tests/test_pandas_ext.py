@@ -2238,22 +2238,6 @@ def test_series_molgrid_frame_argument():
     assert df["mol"].chem.molgrid().information_fields == []
 
 
-def test_attach_is_idempotent_and_guarded(monkeypatch):
-    from oepandas.pandas_extensions import OESeriesAccessor
-
-    before = OESeriesAccessor.highlight
-    pe._attach()
-    pe._attach()
-    assert OESeriesAccessor.highlight is before or callable(OESeriesAccessor.highlight)
-    monkeypatch.setattr(pe, "_MIN_OEPANDAS", "99.0.0")
-    monkeypatch.setattr(pe, "_ATTACHED", False)
-    with pytest.warns(CNotebookWarning, match="pandas integration disabled"):
-        pe._attach()
-    monkeypatch.setattr(pe, "_MIN_OEPANDAS", "3.3.0")
-    monkeypatch.setattr(pe, "_ATTACHED", False)
-    pe._attach()
-
-
 def test_attach_survives_a_failing_marimo_tail(monkeypatch, caplog):
     """A marimo that blows up must cost the caller marimo tables, not pandas support.
 
@@ -2563,29 +2547,6 @@ def test_highlight_using_column_with_duplicate_output_raises():
     # Frame should be unchanged (no depiction work done)
     assert list(df.columns) == original_columns
     assert list(df.dtypes) == original_dtypes
-
-
-def test_attach_with_dev_version(monkeypatch):
-    """_attach should reject dev versions."""
-    monkeypatch.setattr(pe, "_ATTACHED", False)
-    monkeypatch.setattr(oepd, "__version__", "3.3.0.dev1")
-
-    with pytest.warns(CNotebookWarning, match="pandas integration disabled"):
-        pe._attach()
-
-
-def test_attach_with_local_version(monkeypatch):
-    """_attach should accept local versions like 3.3.0+corp."""
-    monkeypatch.setattr(pe, "_ATTACHED", False)
-    monkeypatch.setattr(oepd, "__version__", "3.3.0+corp")
-
-    pe._attach()
-
-    # Should attach successfully
-    from oepandas.pandas_extensions import OESeriesAccessor
-    assert hasattr(OESeriesAccessor, "highlight")
-    monkeypatch.setattr(oepd, "__version__", oepd.__version__)
-    pe._attach()
 
 
 ########################################################################################################################

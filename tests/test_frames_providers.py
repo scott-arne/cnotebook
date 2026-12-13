@@ -179,6 +179,18 @@ class TestVersionGuard:
             fp._attach_package("oepandas")
         assert fp.frame_providers("pandas") == ()
 
+    @pytest.mark.parametrize("version, attaches", [("3.4.0.dev1", False), ("3.4.0+corp", True)])
+    def test_dev_versions_are_older_and_local_versions_are_not(self, isolated, monkeypatch, version, attaches):
+        """PEP 440 order: a dev release precedes 3.4.0, a local build of 3.4.0 is 3.4.0."""
+        module = pytest.importorskip("oepandas")
+        monkeypatch.setattr(module, "__version__", version)
+        if attaches:
+            fp._attach_package("oepandas")
+        else:
+            with pytest.warns(CNotebookWarning, match="pandas integration disabled for oepandas"):
+                fp._attach_package("oepandas")
+        assert bool(fp.frame_providers("pandas")) is attaches
+
 
 class TestDefaultToolkitBehaviour:
     """With both pandas providers installed, new molecule columns follow cnotebook's engine setting."""
