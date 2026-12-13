@@ -3792,7 +3792,8 @@ is listed in :doc:`capabilities`.
 One frame can hold OpenEye and RDKit molecule columns, and it renders as usual. A ``.chem``
 call that spans molecule columns of both toolkits raises ``MixedToolkitError`` (a
 ``TypeError``); call it on each toolkit's columns separately. Catch the error through
-``chem_namespace_errors("pandas")`` or ``pd.Series.chem.MixedToolkitError`` (see
+``chem_namespace_errors("pandas")`` (imported from oepandas or rdpandas) or
+``pd.Series.chem.MixedToolkitError`` (see
 :doc:`migration-5`, N10).
 
 MolGrid from DataFrames
