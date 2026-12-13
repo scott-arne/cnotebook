@@ -131,6 +131,19 @@ class TestMixedFrames:
             both.chem.highlight("mol", "c1ccccc1")
         assert [callbacks(0), callbacks(1)] == before
 
+    def test_highlight_on_a_label_covering_a_non_molecule_column_changes_nothing(self):
+        """A label covering a molecule column and an integer column raises before the molecule column changes."""
+        df = pd.concat([pd.DataFrame({"mol": _rd_series()}), pd.DataFrame({"mol": [1, 2, 3]})], axis=1)
+
+        def callbacks():
+            ctx = df.iloc[:, 0].array.metadata.get("cnotebook")
+            return None if ctx is None else list(ctx.callbacks)
+
+        before = callbacks()
+        with pytest.raises(TypeError, match="molecule"):
+            df.chem.highlight("mol", "c1ccccc1")
+        assert callbacks() == before
+
 
 class TestAttach:
     """Registration through the shared namespace."""

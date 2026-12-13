@@ -658,13 +658,16 @@ def _dataframe_highlight(self, molecule_column, pattern, *, color=None, style="o
     :param pattern: SMARTS, search object, or iterable of those.
     :param color: Highlight color(s).
     :param style: Highlight style name or constant.
+    :raises TypeError: If a column with this label is not a molecule or query column.
     :raises TypeError: The namespace's MixedToolkitError when the label spans both toolkits.
     """
     if molecule_column not in self._obj.columns:
         raise ValueError(f"Column {molecule_column!r} not found in DataFrame columns")
     # Find all columns with this label and highlight each
     positions = [pos for pos in range(len(self._obj.columns)) if self._obj.columns[pos] == molecule_column]
-    # Check every matched column first so a mixed label changes no column at all.
+    # Check every matched column first so a bad or mixed label changes no column at all.
+    for pos in positions:
+        _require_molecule_series(self._obj.iloc[:, pos], "highlight")
     ensure_single_toolkit("pandas", [self._obj.dtypes.iloc[pos] for pos in positions], "highlight")
     for pos in positions:
         self._obj.iloc[:, pos].chem.highlight(pattern, color=color, style=style)
