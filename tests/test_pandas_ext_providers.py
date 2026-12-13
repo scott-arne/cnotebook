@@ -117,6 +117,20 @@ class TestMixedFrames:
         with pytest.raises(mixed_toolkit_error("pandas")):
             mixed.chem.highlight_using_column("oe", "q")
 
+    def test_highlight_on_a_label_spanning_two_toolkits_changes_nothing(self, mixed):
+        """One label covering both toolkits raises before either column gains a callback."""
+        both = pd.concat([mixed[["oe"]], mixed[["rd"]]], axis=1)
+        both.columns = ["mol", "mol"]
+
+        def callbacks(pos):
+            ctx = both.iloc[:, pos].array.metadata.get("cnotebook")
+            return None if ctx is None else list(ctx.callbacks)
+
+        before = [callbacks(0), callbacks(1)]
+        with pytest.raises(pd.Series.chem.MixedToolkitError):
+            both.chem.highlight("mol", "c1ccccc1")
+        assert [callbacks(0), callbacks(1)] == before
+
 
 class TestAttach:
     """Registration through the shared namespace."""
