@@ -8,7 +8,6 @@ from collections.abc import Hashable, Iterable
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
-import oepolars as oeplr  # pyright: ignore
 import polars as pl
 
 from .context import create_local_context, pass_cnotebook_context
@@ -17,7 +16,7 @@ from .core import formatters as _fmt
 from .core.columnops import AlignmentReport
 from .core.errors import _report, warn
 from .core.table import ColumnKind, RowWindow, polars_row_window, render_table
-from .core.versions import at_least as _at_least
+from .frames.providers import chem_namespace, ensure_single_toolkit, frame_providers, provider_for_dtype
 from .render import CNotebookContext
 
 # Only register iPython formatters if that is present
@@ -118,15 +117,11 @@ def classify_dtype(dtype: Any) -> ColumnKind:
     Map a Polars dtype to the kind of cell rendering it needs.
 
     :param dtype: Polars dtype of a column.
-    :returns: Column kind; ``ColumnKind.OTHER`` for every dtype rendered as text.
+    :returns: Column kind from the provider that owns *dtype*; ``ColumnKind.OTHER`` for every
+        dtype rendered as text.
     """
-    if isinstance(dtype, oeplr.MoleculeType):
-        return ColumnKind.MOLECULE
-    if isinstance(dtype, oeplr.DisplayType):
-        return ColumnKind.DISPLAY
-    if isinstance(dtype, oeplr.DesignUnitType):
-        return ColumnKind.DESIGN_UNIT
-    return ColumnKind.OTHER
+    provider = provider_for_dtype("polars", dtype)
+    return ColumnKind.OTHER if provider is None else provider.kind_of(dtype)
 
 
 def _dtype_name(dtype: Any) -> str:
@@ -134,10 +129,10 @@ def _dtype_name(dtype: Any) -> str:
     Name a Polars dtype the way the Polars table writer does.
 
     :param dtype: Polars dtype of a column.
-    :returns: ``ext[<name>]`` for the OEPolars extension dtypes, whose ``str()`` would
+    :returns: ``ext[<name>]`` for a provider's extension types, whose ``str()`` would
         otherwise print the internal registry token, and ``str(dtype)`` for the rest.
     """
-    if isinstance(dtype, (oeplr.MoleculeType, oeplr.DisplayType, oeplr.DesignUnitType)):
+    if provider_for_dtype("polars", dtype) is not None:
         return f"ext[{dtype.ext_name()}]"
     return str(dtype)
 
@@ -367,12 +362,9 @@ def render_polars_dataframe(
 
 
 ########################################################################################################################
-# Column accessor methods (attached to the oepolars chem namespaces)
+# Column accessor methods registered on the shared polars .chem namespaces
 ########################################################################################################################
 
-# The accessors are registered through oepolars' public extension hooks, which only exist
-# from this release on.
-_MIN_OEPOLARS = (0, 4, 0)
 _ATTACHED = False
 
 
@@ -396,8 +388,8 @@ def _require_molecule(
     """
     if column not in df.columns:
         raise missing(f"Column {column!r} not found in DataFrame columns ({', '.join(df.columns)})")
-    if not isinstance(df.schema[column], oeplr.MoleculeType):
-        raise TypeError(f"{method} only works on molecule columns (oepolars.MoleculeType). "
+    if classify_dtype(df.schema[column]) is not ColumnKind.MOLECULE:
+        raise TypeError(f"{method} only works on molecule columns (oepolars or rdpolars MoleculeType). "
                         f"Column {column!r} has type {df.schema[column]}.")
 
 
@@ -445,8 +437,8 @@ class PolarsColumnAdapter:
         :param mols: Replacement molecules, one per row.
         """
         dtype = self.frame.schema[self.column]
-        # oepolars' molecule dtypes take the token in their constructor; the base polars
-        # DataType the type stubs describe takes no arguments.
+        # oepolars' and rdpolars' molecule dtypes take the token in their constructor; the
+        # base polars DataType the type stubs describe takes no arguments.
         self.frame = self.frame.with_columns(
             pl.Series(self.column, mols, dtype=type(dtype)(getattr(dtype, "token", None)))  # type: ignore[call-arg]
         )
@@ -575,20 +567,23 @@ def _columns(df: pl.DataFrame, molecule_columns: str | Iterable[str] | None, met
     :param method: Accessor name, used in the warnings.
     :returns: The usable molecule column names, in the order requested. Names that are
         absent or hold something else are reported with a warning and left out.
+    :raises TypeError: The namespace's MixedToolkitError when the columns span both toolkits.
     """
     if molecule_columns is None:
-        return [name for name in df.columns if isinstance(df.schema[name], oeplr.MoleculeType)]
-    names = [molecule_columns] if isinstance(molecule_columns, str) else list(molecule_columns)
-    found = []
-    for name in names:
-        # stacklevel=3 steps over this helper and the accessor so the user's call is blamed.
-        if name not in df.columns:
-            warn(f"{name!r} not found in DataFrame columns ({', '.join(df.columns)}); skipped by {method}",
-                 stacklevel=3)
-        elif not isinstance(df.schema[name], oeplr.MoleculeType):
-            warn(f"Column {name!r} does not have a MoleculeType; skipped by {method}", stacklevel=3)
-        else:
-            found.append(name)
+        found = [name for name in df.columns if classify_dtype(df.schema[name]) is ColumnKind.MOLECULE]
+    else:
+        names = [molecule_columns] if isinstance(molecule_columns, str) else list(molecule_columns)
+        found = []
+        for name in names:
+            # stacklevel=3 steps over this helper and the accessor so the user's call is blamed.
+            if name not in df.columns:
+                warn(f"{name!r} not found in DataFrame columns ({', '.join(df.columns)}); skipped by {method}",
+                     stacklevel=3)
+            elif classify_dtype(df.schema[name]) is not ColumnKind.MOLECULE:
+                warn(f"Column {name!r} does not have a MoleculeType; skipped by {method}", stacklevel=3)
+            else:
+                found.append(name)
+    ensure_single_toolkit("polars", [df.schema[name] for name in found], method)
     return found
 
 
@@ -610,19 +605,20 @@ def _copied_token(df: pl.DataFrame, column: str, *, keep_report: bool = False) -
     return token
 
 
-def _display_series(name: str, depictions: list[Any], token: str) -> pl.Series:
+def _display_series(name: str, depictions: list[Any], token: str, source_dtype: Any) -> pl.Series:
     """
-    Build a display column from prepared depictions.
+    Build a display column from prepared depictions, with the source column's provider.
 
     :param name: Column name.
-    :param depictions: One :class:`~cnotebook.core.render.Depiction` per row, or ``None``
-        where no depiction could be made.
+    :param depictions: One :class:`~cnotebook.core.render.Depiction` per row, or ``None``.
     :param token: Token to carry on the column dtype.
-    :returns: A ``DisplayType`` Series. Only the display is stored, and it keeps its
-        molecule alive through the owner reference the depiction set on it.
+    :param source_dtype: Dtype of the molecule column the depictions came from.
+    :returns: An oepolars or rdpolars ``DisplayType`` Series.
     """
-    return pl.Series(name, [d.display if d is not None else None for d in depictions],
-                     dtype=oeplr.DisplayType(token))
+    provider = provider_for_dtype("polars", source_dtype)
+    if provider is None:
+        raise TypeError(f"no DataFrame package owns dtype {source_dtype}")
+    return provider.make_display_column(name, depictions, token)
 
 
 def _dataframe_highlight(
@@ -782,12 +778,13 @@ def _dataframe_copy_molecules(self, source_column: str, dest_column: str) -> pl.
     :raises TypeError: When *source_column* does not hold molecules.
     """
     _require_molecule(self._df, source_column, "copy_molecules")
-    # CreateCopy() keeps the conformers of a multi-conformer molecule, which the graph
-    # molecule constructor would drop.
-    copies = [None if m is None else m.CreateCopy() for m in self._df.get_column(source_column).to_list()]
+    source_dtype = self._df.schema[source_column]
+    provider = provider_for_dtype("polars", source_dtype)
+    assert provider is not None  # _require_molecule found one
+    copies = provider.copy_molecules(self._df.get_column(source_column)).to_list()
     # B6: the copy starts from the source's whole state, its alignment report included.
     token = _copied_token(self._df, source_column, keep_report=True)
-    return self._df.with_columns(pl.Series(dest_column, copies, dtype=oeplr.MoleculeType(token)))
+    return self._df.with_columns(pl.Series(dest_column, copies, dtype=type(source_dtype)(token)))  # type: ignore[call-arg]
 
 
 def _dataframe_highlight_using_column(
@@ -823,6 +820,7 @@ def _dataframe_highlight_using_column(
     for name in (pattern_column,) + ((color_column,) if color_column is not None else ()):
         if name not in df.columns:
             raise KeyError(f"{name!r} not found in DataFrame columns ({', '.join(df.columns)})")
+    ensure_single_toolkit("polars", [df.schema[molecule_column], df.schema[pattern_column]], "highlight_using_column")
     ctx = PolarsFrameAdapter(df).context(df.columns.index(molecule_column))
     if color_column is not None:
         # Null cells stay None so columnops skips colouring those rows.
@@ -836,7 +834,8 @@ def _dataframe_highlight_using_column(
         style=style,
         ctx=ctx,
     )
-    return df.with_columns(_display_series(highlighted_column, depictions, _copied_token(df, molecule_column)))
+    return df.with_columns(_display_series(highlighted_column, depictions, _copied_token(df, molecule_column),
+                                           df.schema[molecule_column]))
 
 
 def _dataframe_fingerprint_similarity(
@@ -893,8 +892,8 @@ def _dataframe_fingerprint_similarity(
     token = _copied_token(df, molecule_column)
     return df.with_columns([
         pl.Series(tanimoto_column, result.tanimotos, dtype=pl.Float64),
-        _display_series(reference_similarity_column, result.reference, token),
-        _display_series(target_similarity_column, result.target, token),
+        _display_series(reference_similarity_column, result.reference, token, df.schema[molecule_column]),
+        _display_series(target_similarity_column, result.target, token, df.schema[molecule_column]),
     ])
 
 
@@ -915,8 +914,8 @@ def _series_align_depictions(
     :raises TypeError: When the Series does not hold molecules.
     """
     series = self._series
-    if not isinstance(series.dtype, oeplr.MoleculeType):
-        raise TypeError("align_depictions only works on molecule columns (oepolars.MoleculeType).")
+    if classify_dtype(series.dtype) is not ColumnKind.MOLECULE:
+        raise TypeError("align_depictions only works on molecule columns (oepolars or rdpolars MoleculeType).")
     # polars gives an unnamed Series a label of its own inside a frame, so work with the
     # frame's label and put the Series' own name back on the way out.
     frame = pl.DataFrame([series])
@@ -935,8 +934,9 @@ def _series_recalculate_depiction_coordinates(self, **options: Any) -> pl.Series
     :raises TypeError: When the Series does not hold molecules.
     """
     series = self._series
-    if not isinstance(series.dtype, oeplr.MoleculeType):
-        raise TypeError("recalculate_depiction_coordinates only works on molecule columns (oepolars.MoleculeType).")
+    if classify_dtype(series.dtype) is not ColumnKind.MOLECULE:
+        raise TypeError("recalculate_depiction_coordinates only works on molecule columns "
+                        "(oepolars or rdpolars MoleculeType).")
     frame = pl.DataFrame([series])
     label = frame.columns[0]
     col = fork_column(frame, label, "recalculate_depiction_coordinates")
@@ -990,45 +990,48 @@ def _dataframe_molgrid(
                    title=title, tooltip_fields=tooltip_fields, **kwargs)
 
 
+_SERIES_METHODS: dict[str, typing.Callable[..., Any]] = {
+    "align_depictions": _series_align_depictions,
+    "recalculate_depiction_coordinates": _series_recalculate_depiction_coordinates,
+    "molgrid": _series_molgrid,
+}
+_DATAFRAME_METHODS: dict[str, typing.Callable[..., Any]] = {
+    "highlight": _dataframe_highlight,
+    "set_render_options": _dataframe_set_render_options,
+    "reset_depictions": _dataframe_reset_depictions,
+    "clear_formatting_rules": _dataframe_clear_formatting_rules,
+    "align_depictions": _dataframe_align_depictions,
+    "alignment_report": _dataframe_alignment_report,
+    "recalculate_depiction_coordinates": _dataframe_recalculate_depiction_coordinates,
+    "copy_molecules": _dataframe_copy_molecules,
+    "highlight_using_column": _dataframe_highlight_using_column,
+    "fingerprint_similarity": _dataframe_fingerprint_similarity,
+    "molgrid": _dataframe_molgrid,
+}
+
+
 def _attach() -> None:
     """
-    Register the accessor methods through oepolars' public extension hooks.
+    Register cnotebook's methods on the shared polars ``.chem`` namespaces (idempotent).
 
-    The call is idempotent and version-guarded: an oepolars too old for the hooks, or one
-    whose version cannot be read, leaves the accessors unregistered and warns rather than
-    failing the import of cnotebook. Polars support becoming available is also what tells
-    the marimo adapter it can register a polars table formatter.
+    Nothing happens until oepolars or rdpolars has registered a provider; the provider
+    hook calls this again when one does. A namespace that refuses the registration
+    leaves the methods unregistered and warns rather than failing the import. Polars
+    support becoming available is also what tells the marimo adapter it can register a
+    polars table formatter.
     """
     global _ATTACHED
-    if _ATTACHED:
+    if _ATTACHED or not frame_providers("polars"):
         return
     try:
-        if not _at_least(oeplr.__version__, _MIN_OEPOLARS):
-            raise ImportError(f"oepolars {oeplr.__version__} is older than {'.'.join(map(str, _MIN_OEPOLARS))}")
-        from oepolars import extensions
-    except (ImportError, AttributeError, ValueError) as exc:
+        namespace = chem_namespace("polars")
+        for name, series_func in _SERIES_METHODS.items():
+            namespace.register_series_method("polars", name, series_func, overwrite=True)
+        for name, frame_func in _DATAFRAME_METHODS.items():
+            namespace.register_dataframe_method("polars", name, frame_func, overwrite=True)
+    except (ImportError, AttributeError, TypeError, ValueError, LookupError) as exc:
         warn(f"cnotebook polars integration disabled: {exc}")
         return
-    for name, series_func in {
-        "align_depictions": _series_align_depictions,
-        "recalculate_depiction_coordinates": _series_recalculate_depiction_coordinates,
-        "molgrid": _series_molgrid,
-    }.items():
-        extensions.register_series_method(name, series_func, overwrite=True)
-    for name, frame_func in {
-        "highlight": _dataframe_highlight,
-        "set_render_options": _dataframe_set_render_options,
-        "reset_depictions": _dataframe_reset_depictions,
-        "clear_formatting_rules": _dataframe_clear_formatting_rules,
-        "align_depictions": _dataframe_align_depictions,
-        "alignment_report": _dataframe_alignment_report,
-        "recalculate_depiction_coordinates": _dataframe_recalculate_depiction_coordinates,
-        "copy_molecules": _dataframe_copy_molecules,
-        "highlight_using_column": _dataframe_highlight_using_column,
-        "fingerprint_similarity": _dataframe_fingerprint_similarity,
-        "molgrid": _dataframe_molgrid,
-    }.items():
-        extensions.register_dataframe_method(name, frame_func, overwrite=True)
     if "marimo" in sys.modules:
         # A marimo problem must not cost the caller polars support, so the tail cannot
         # be allowed to escape before _ATTACHED is set.

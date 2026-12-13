@@ -1517,62 +1517,13 @@ def test_fingerprint_similarity_displays_keep_molecules():
     assert html.count("<img") + html.count("<svg") == 4
 
 
-def test_polars_attach_is_idempotent_and_guarded(monkeypatch):
-    pe._attach()
-    pe._attach()
-    monkeypatch.setattr(pe, "_MIN_OEPOLARS", (99, 0, 0))
-    monkeypatch.setattr(pe, "_ATTACHED", False)
-    with pytest.warns(CNotebookWarning, match="polars integration disabled"):
-        pe._attach()
-    monkeypatch.setattr(pe, "_MIN_OEPOLARS", (0, 4, 0))
-    monkeypatch.setattr(pe, "_ATTACHED", False)
-    pe._attach()
-    assert not hasattr(pe, "_dataframe_column_contexts")
-
-
-@pytest.mark.parametrize("without_packaging", [False, True], ids=["packaging", "fallback"])
-@pytest.mark.parametrize(("version", "attaches"), [
-    ("0.4.0", True),
-    ("0.3.9", False),
-    ("0.4.0.dev1", False),
-    ("0.4.0rc1", False),
-    ("0.4.0.post1", True),
-    ("0.4.0-1", True),
-    ("0.4.0post1", True),
-    ("0.4.0-r1", True),
-    ("0.4.0.post1.dev1", True),
-    ("0.4.0+corp", True),
-    ("1!0.4.0", True),
-    ("not-a-version", False),
-    # Release segments shorter or longer than the floor, and the v prefix
-    ("0.4", True),
-    ("1", True),
-    ("v0.4.0", True),
-])
-def test_polars_attach_version_guard(monkeypatch, version, attaches, without_packaging):
-    """PEP 440 ordering decides: pre-releases and dev builds of the floor are below it,
-    post-releases are not. The packaging-less fallback must reach the same verdict."""
-    if without_packaging:
-        # A None entry in sys.modules makes the import of packaging fail
-        monkeypatch.setitem(sys.modules, "packaging.version", None)
-    monkeypatch.setattr(oeplr, "__version__", version)
-    monkeypatch.setattr(pe, "_ATTACHED", False)
-    if attaches:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", CNotebookWarning)
-            pe._attach()
-        assert pe._ATTACHED
-    else:
-        with pytest.warns(CNotebookWarning, match="polars integration disabled"):
-            pe._attach()
-        assert not pe._ATTACHED
-
-
 def test_at_least_without_packaging_rejects_an_unreadable_version(monkeypatch):
     """The fallback parser reports a version it cannot read, like packaging does."""
+    from cnotebook.core.versions import at_least
+
     monkeypatch.setitem(sys.modules, "packaging.version", None)
     with pytest.raises(ValueError, match="release number"):
-        pe._at_least("not-a-version", (0, 4, 0))
+        at_least("not-a-version", (0, 4, 0))
 
 
 def test_polars_attach_survives_a_failing_marimo_tail(monkeypatch, caplog):

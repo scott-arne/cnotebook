@@ -62,7 +62,7 @@ _PROVIDERS: dict[str, dict[str, FrameProvider]] = {"pandas": {}, "polars": {}}
 
 # Library -> adapter module whose _attach() registers cnotebook's .chem methods. Filled by
 # the adapter tasks once each adapter no longer imports a specific package.
-_ADAPTERS: dict[str, str] = {"pandas": "cnotebook.pandas_ext"}
+_ADAPTERS: dict[str, str] = {"pandas": "cnotebook.pandas_ext", "polars": "cnotebook.polars_ext"}
 
 # Libraries whose namespace already has cnotebook's preference callable.
 _DEFAULT_SET: set[str] = set()

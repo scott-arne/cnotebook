@@ -191,6 +191,14 @@ class TestVersionGuard:
                 fp._attach_package("oepandas")
         assert bool(fp.frame_providers("pandas")) is attaches
 
+    def test_old_oepolars_is_skipped_with_a_warning(self, isolated, monkeypatch):
+        """oepolars 0.5.x has no ``.chem`` registry."""
+        module = pytest.importorskip("oepolars")
+        monkeypatch.setattr(module, "__version__", "0.5.0")
+        with pytest.warns(CNotebookWarning, match=r"polars integration disabled for oepolars: oepolars 0.5.0 is older than 0.6.0"):
+            fp._attach_package("oepolars")
+        assert fp.frame_providers("polars") == ()
+
 
 class TestDefaultToolkitBehaviour:
     """With both pandas providers installed, new molecule columns follow cnotebook's engine setting."""
