@@ -39,15 +39,12 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:  # Annotations only; the runtime imports are deferred (see below).
-    from openeye import oechem
+from typing import Any
 
 # Running a script by path does not put the repository on sys.path, so `import
 # cnotebook` would resolve through whatever editable install is active; inside a git
 # worktree that is the main checkout rather than this tree. Prepending the repository
-# root makes the check exercise the code it ships with. The openeye and cnotebook
+# root makes the check exercise the code it ships with. The toolkit and cnotebook
 # imports live in the functions that need them, both because they have to run after
 # this line and so `invoke smoke` can call discover_shell() without loading the
 # toolkits.
@@ -270,14 +267,24 @@ class _ShellRun:
     timed_out: bool
 
 
-def _molecules() -> list[oechem.OEGraphMol]:
+def _molecules(engine: str = "openeye") -> list[Any]:
     """Build the molecules both documents are generated from.
 
+    :param engine: ``"openeye"`` or ``"rdkit"``; the toolkit the molecules belong to, which is
+        also the engine cnotebook renders them with.
     :returns: One molecule per entry in :data:`_SMILES`.
     """
+    molecules = []
+    if engine == "rdkit":
+        from rdkit import Chem
+
+        for smiles in _SMILES:
+            mol = Chem.MolFromSmiles(smiles)
+            mol.SetProp("_Name", smiles)
+            molecules.append(mol)
+        return molecules
     from openeye import oechem
 
-    molecules = []
     for smiles in _SMILES:
         mol = oechem.OEGraphMol()
         oechem.OESmilesToMol(mol, smiles)
@@ -352,7 +359,7 @@ def _with_probe(document: str, kind: str, timeout_ms: int) -> str:
     return f"{head}{_probe_script(kind, timeout_ms)}</body>{tail}"
 
 
-def _write_documents(out: Path, *, ready_timeout_ms: int) -> dict[str, Path]:
+def _write_documents(out: Path, *, ready_timeout_ms: int, engine: str = "openeye") -> dict[str, Path]:
     """Generate the static documents and the instrumented copies under *out*.
 
     The document as cnotebook produces it is kept next to the copy the shell
@@ -360,13 +367,14 @@ def _write_documents(out: Path, *, ready_timeout_ms: int) -> dict[str, Path]:
 
     :param out: Directory to write into.
     :param ready_timeout_ms: Probe timeout for the instrumented copies.
+    :param engine: Toolkit the documents' molecules are built with.
     :returns: Mapping of artifact name to path; the ``*_load`` entries are the
         documents the shell is pointed at.
     """
     from cnotebook.c3d import C3D
     from cnotebook.grid import MolGrid
 
-    molecules = _molecules()
+    molecules = _molecules(engine=engine)
     # Both constructors resolve every option they are not given through the machine's
     # configuration (CNOTEBOOK_CONFIG or the home config file), so the fixture states
     # the ones the check asserts on. Left ambient, a configured page size below the
@@ -713,6 +721,8 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         default=10000,
         help="page time budget, in milliseconds; the injected probes wait at most 80%% of it",
     )
+    parser.add_argument("--engine", choices=("openeye", "rdkit"), default="openeye",
+                        help="toolkit the documents' molecules are built with (default: openeye)")
     parser.add_argument("--verbose", action="store_true", help="print the environment and the command lines")
     return parser.parse_args(argv)
 
@@ -749,7 +759,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"shell: {shell}")
     print(f"artifacts: {out}")
 
-    documents = _write_documents(out, ready_timeout_ms=_ready_timeout(args.virtual_time_budget))
+    documents = _write_documents(
+        out, ready_timeout_ms=_ready_timeout(args.virtual_time_budget), engine=args.engine
+    )
 
     runs = {
         name: _run_shell(

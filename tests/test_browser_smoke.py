@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from cnotebook.engines import available_engines
+
 pytestmark = pytest.mark.browser
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -42,10 +44,11 @@ _SHELL = _load_check().discover_shell()
 
 
 @pytest.mark.skipif(_SHELL is None, reason="Playwright headless shell not installed")
-def test_static_documents_boot_without_console_errors(tmp_path: Path) -> None:
-    """Test both static documents boot, expose the host API and render their cards."""
+@pytest.mark.parametrize("engine", available_engines())
+def test_static_documents_boot_without_console_errors(tmp_path: Path, engine: str) -> None:
+    """Test both static documents boot, expose the host API and render their cards, per engine."""
     result = subprocess.run(
-        [sys.executable, str(_SCRIPT), "--shell", str(_SHELL), "--out", str(tmp_path)],
+        [sys.executable, str(_SCRIPT), "--shell", str(_SHELL), "--out", str(tmp_path), "--engine", engine],
         capture_output=True,
         text=True,
         check=False,
