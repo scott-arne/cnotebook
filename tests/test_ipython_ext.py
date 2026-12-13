@@ -5,6 +5,7 @@ import pytest
 
 from cnotebook import ipython_ext
 from cnotebook.core import render
+from cnotebook.engines import available_engines
 from cnotebook.ipython_ext import (
     register_dataframe_formatters_by_name,
     register_ipython_formatters,
@@ -33,6 +34,7 @@ def _make_mock_ipython():
 class TestRegisterByName:
     """Bare toolkit objects are registered by type name for every available engine."""
 
+    @pytest.mark.skipif("openeye" not in available_engines(), reason="OpenEye Toolkits not installed")
     @patch("cnotebook.ipython_ext._get_ipython")
     def test_registers_openeye_type_names(self, mock_get_ipython):
         """Every OpenEye class name is deferred to its neutral renderer; no type is imported."""

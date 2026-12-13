@@ -2,7 +2,14 @@ import base64
 import pickle
 
 import pytest
-from openeye import oechem
+
+try:
+    from openeye import oechem
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = None
+
+requires_openeye = pytest.mark.skipif(oechem is None, reason="OpenEye Toolkits not installed")
 
 from cnotebook.core.io import (
     MoleculeParseError,
@@ -12,6 +19,7 @@ from cnotebook.core.io import (
 )
 
 
+@requires_openeye
 def test_load_smiles():
     mol = load_molecule("c1ccccc1", "smiles")
     assert mol.NumAtoms() == 6
@@ -27,6 +35,7 @@ def test_molecule_parse_error_is_picklable():
     assert restored.format == "smiles"
 
 
+@requires_openeye
 def test_load_design_unit_roundtrip():
     # Build a design unit, serialize to oedu bytes, base64-encode, and read it back.
     mol = oechem.OEGraphMol()
@@ -46,6 +55,7 @@ def test_load_design_unit_bad_base64_raises():
     assert exc.value.format == "oedu"
 
 
+@requires_openeye
 def test_load_inchi_uses_inchi_reader_not_smiles():
     # Benzene InChI; must parse to 6 carbons (would be wrong via OESmilesToMol).
     inchi = "InChI=1S/C6H6/c1-2-4-6-5-3-1/h1-6H"
@@ -53,12 +63,14 @@ def test_load_inchi_uses_inchi_reader_not_smiles():
     assert oechem.OECount(mol, oechem.OEIsCarbon()) == 6
 
 
+@requires_openeye
 def test_load_sdf_multi_record():
     sdf_one = _benzene_sdf()
     mols = load_molecules(sdf_one + sdf_one, "sdf")
     assert len(mols) == 2
 
 
+@requires_openeye
 def test_name_precedence_explicit_wins(monkeypatch):
     # When the caller passes nothing, title comes from the parsed record.
     mol = load_molecule("c1ccccc1 benzene", "smiles")
@@ -96,6 +108,7 @@ def _benzene_sdf() -> str:
     return oms.GetString().decode("utf-8")
 
 
+@requires_openeye
 def test_load_molecules_smiles_multi_record():
     mols = load_molecules("CCO ethanol\n\nc1ccccc1 benzene\n", "smiles")
     assert [m.GetTitle() for m in mols] == ["ethanol", "benzene"]
@@ -106,6 +119,7 @@ def test_load_molecules_smiles_reports_bad_line():
         load_molecules("CCO\nnot_a_smiles(\n", "smiles")
 
 
+@requires_openeye
 def test_load_molecule_smiles_first_record_only():
     """load_molecule should return only the first valid SMILES record and ignore later ones."""
     # Valid first record, malformed second record

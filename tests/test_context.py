@@ -1,5 +1,12 @@
 import pytest
-from openeye import oechem, oedepict
+
+try:
+    from openeye import oechem, oedepict
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = oedepict = None
+
+requires_openeye = pytest.mark.skipif(oechem is None, reason="OpenEye Toolkits not installed")
 
 from cnotebook.context import (
     DEFERRED,
@@ -72,6 +79,7 @@ class TestDeferredValue:
 class TestCNotebookContext:
     """Test the CNotebookContext class"""
     
+    @requires_openeye
     def test_init_default(self):
         """Test default initialization"""
         ctx = CNotebookContext()
@@ -165,6 +173,7 @@ class TestCNotebookContext:
         with pytest.raises(KeyError, match="No MIME type registered for image format unknown"):
             _ = ctx.image_mime_type
     
+    @requires_openeye
     def test_display_options(self):
         """Test display options property"""
         ctx = CNotebookContext(
@@ -187,6 +196,7 @@ class TestCNotebookContext:
         assert opts.GetTitleFontScale() == pytest.approx(1.2)
         assert opts.GetBondWidthScaling() is True
 
+    @requires_openeye
     def test_effective_scale_is_factor_of_default(self):
         """effective_scale multiplies structure_scale by OpenEye's default scale."""
         ctx = CNotebookContext(structure_scale=1.0)
@@ -195,6 +205,7 @@ class TestCNotebookContext:
         ctx.structure_scale = 0.5
         assert ctx.effective_scale == pytest.approx(0.5 * oedepict.OEScale_Default)
 
+    @requires_openeye
     def test_auto_scale_overrides_structure_scale(self):
         """auto_scale forces AutoScale regardless of structure_scale."""
         ctx = CNotebookContext(structure_scale=1.5, auto_scale=True)
@@ -257,6 +268,7 @@ class TestCNotebookContext:
 
         assert ctx.callbacks == ()
     
+    @requires_openeye
     def test_create_molecule_display(self):
         """Test creating molecule display"""
         ctx = CNotebookContext(width=300, height=400)
@@ -601,6 +613,7 @@ class TestCNotebookContextEdgeCases:
         ctx.title = False
         assert ctx.title is False
 
+    @requires_openeye
     def test_create_molecule_display_size_enforcement(self):
         """Test that create_molecule_display respects max_width under AutoScale."""
         ctx = CNotebookContext(max_width=200, auto_scale=True)
@@ -613,6 +626,7 @@ class TestCNotebookContextEdgeCases:
         assert isinstance(disp, oedepict.OE2DMolDisplay)
         assert disp.GetWidth() <= 200
 
+    @requires_openeye
     def test_create_molecule_display_fixed_scale_skips_min_enforcement(self):
         """Fixed-scale mode must not pad a small structure up to min_width/min_height."""
         ctx = CNotebookContext(min_width=200, min_height=200)
@@ -626,6 +640,7 @@ class TestCNotebookContextEdgeCases:
         assert disp.GetWidth() < 200
         assert disp.GetHeight() < 200
 
+    @requires_openeye
     def test_create_molecule_display_fixed_scale_skips_max_enforcement(self):
         """Fixed-scale mode must not clamp a large structure down to max_width/max_height."""
         reference_ctx = CNotebookContext()
@@ -642,6 +657,7 @@ class TestCNotebookContextEdgeCases:
         assert disp.GetWidth() == reference_disp.GetWidth()
         assert disp.GetHeight() == reference_disp.GetHeight()
 
+    @requires_openeye
     def test_create_molecule_display_autoscale_enforces_min(self):
         """AutoScale mode pads small structures up to the min canvas."""
         ctx = CNotebookContext(
@@ -659,6 +675,7 @@ class TestCNotebookContextEdgeCases:
         assert disp.GetHeight() >= 200
 
 
+@requires_openeye
 def test_local_context_defers_title_and_label_scale():
     g = cnotebook_context.get()
     saved = (g.title, g.atom_label_font_scale, g.device_pixel_ratio)

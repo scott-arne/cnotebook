@@ -1,7 +1,14 @@
 import time
 
 import pytest
-from openeye import oechem
+
+try:
+    from openeye import oechem
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = None
+
+requires_openeye = pytest.mark.skipif(oechem is None, reason="OpenEye Toolkits not installed")
 
 from cnotebook.core.context import CNotebookContext
 from cnotebook.core.errors import CNotebookError
@@ -183,6 +190,7 @@ def test_polars_row_window(nrows, max_rows, configured, head, tail):
     assert window.truncated == (len(head) + len(tail) < nrows)
 
 
+@requires_openeye
 def test_cell_html_dispatches_each_column_kind():
     ctx = CNotebookContext(image_format="svg")
     mol = _mol()
@@ -240,6 +248,7 @@ def test_render_table_escapes_hostile_labels_index_and_dtypes():
     assert html.count("<tr") == 3 and html.count("<td>") == 3
 
 
+@requires_openeye
 def test_render_table_renders_molecule_cells_and_min_width():
     ctx = CNotebookContext(image_format="svg", width=150)
     adapter = ListFrameAdapter(["mol"], [ColumnKind.MOLECULE], [[_mol(), None]], ctx=ctx, index=False)
@@ -264,6 +273,7 @@ def test_render_table_single_row_window():
     assert "<td>0</td>" in html and "<td>9</td>" not in html
 
 
+@requires_openeye
 def test_render_table_explicit_ctx_overrides_columns():
     column_ctx = CNotebookContext(image_format="svg")
     override = CNotebookContext(image_format="png", device_pixel_ratio=1.0)
@@ -272,6 +282,7 @@ def test_render_table_explicit_ctx_overrides_columns():
     assert "data:image/png" in render_table(adapter, ctx=override)
 
 
+@requires_openeye
 def test_render_table_token_like_text_in_cells_is_plain_text():
     adapter = ListFrameAdapter(["mol", "note"], [ColumnKind.MOLECULE, ColumnKind.OTHER],
                                [[_mol()], ["@@CN-0000000000000000-1@@"]])

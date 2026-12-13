@@ -1228,7 +1228,7 @@ import gc
 import sys
 import warnings
 
-from openeye import oechem
+oechem = pytest.importorskip("openeye.oechem")
 
 import cnotebook.polars_ext as pe
 from cnotebook.core import columnops

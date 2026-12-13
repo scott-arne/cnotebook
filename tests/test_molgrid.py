@@ -4,7 +4,9 @@ import ast
 from pathlib import Path
 
 import pytest
-from openeye import oechem, oedepict
+
+oechem = pytest.importorskip("openeye.oechem")
+from openeye import oedepict
 
 import cnotebook.grid.grid as grid_module
 from cnotebook.context import CNotebookContext

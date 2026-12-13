@@ -7,11 +7,13 @@ import types
 import warnings
 from unittest.mock import MagicMock, patch
 
-import oepolars as oeplr
 import pandas as pd
 import polars as pl
 import pytest
-from openeye import oechem, oedepict
+
+oechem = pytest.importorskip("openeye.oechem")
+oeplr = pytest.importorskip("oepolars")
+from openeye import oedepict
 
 # Import the other display functions for testing
 import cnotebook.marimo_ext

@@ -3,7 +3,9 @@ import re
 from unittest.mock import MagicMock, patch
 
 import pytest
-from openeye import oechem, oedepict
+
+oechem = pytest.importorskip("openeye.oechem")
+from openeye import oedepict
 
 from cnotebook.context import CNotebookContext
 from cnotebook.render import (

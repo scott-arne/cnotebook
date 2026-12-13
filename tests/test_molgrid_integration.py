@@ -1,6 +1,8 @@
 """Integration tests for MolGrid."""
 
-from openeye import oechem
+import pytest
+
+oechem = pytest.importorskip("openeye.oechem")
 
 
 def create_test_molecules():

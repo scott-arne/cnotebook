@@ -7,7 +7,14 @@ import stat
 import sys
 
 import pytest
-from openeye import oechem
+
+try:
+    from openeye import oechem
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = None
+
+requires_openeye = pytest.mark.skipif(oechem is None, reason="OpenEye Toolkits not installed")
 
 from cnotebook import config as cn_config
 from cnotebook.core.errors import CNotebookError, CNotebookWarning
@@ -18,9 +25,9 @@ from cnotebook.core.errors import CNotebookError, CNotebookWarning
 
 
 @pytest.fixture()
-def ethanol_3d() -> oechem.OEMol:
+def ethanol_3d() -> "oechem.OEMol":
     """Return an ethanol molecule with Omega-generated 3D coordinates."""
-    from openeye import oeomega
+    oeomega = pytest.importorskip("openeye.oeomega")
 
     mol = oechem.OEMol()
     oechem.OESmilesToMol(mol, "CCO")
@@ -816,6 +823,7 @@ class TestC3DMapConversion:
         with pytest.raises(ValueError, match="Unsupported map format"):
             convert_map(path)
 
+    @requires_openeye
     def test_convert_map_oescalar_grid_uses_title(self):
         """OEScalarGrid inputs should be written as embedded CCP4 data."""
         from openeye import oegrid
@@ -839,6 +847,7 @@ class TestC3DMapConversion:
         assert data.encoding == "base64"
         assert len(data.data) > 0
 
+    @requires_openeye
     def test_convert_map_accepts_oescalar_grid_subclass(self):
         """A user-defined OEScalarGrid subclass should convert like the base class."""
         from openeye import oegrid
@@ -1497,6 +1506,7 @@ class TestC3DAddMolecules:
         viewer.add_molecules([ethanol_3d], prefix="Series A - ")
         assert viewer._molecules[0].name == "Series A - ethanol"
 
+    @requires_openeye
     def test_prefix_with_untitled_molecule(self):
         """Untitled molecules with prefix should get 1-based index names."""
         from openeye import oechem, oeomega
@@ -1527,6 +1537,7 @@ class TestC3DAddMolecules:
         # convert_molecule falls back to mol.GetTitle() which is "ethanol"
         assert viewer._molecules[0].name == "ethanol"
 
+    @requires_openeye
     def test_no_prefix_untitled_molecule(self):
         """Without prefix and no title, delegate falls back to 'molecule'."""
         from openeye import oechem, oeomega
@@ -1691,6 +1702,7 @@ class TestC3DAddDesignUnits:
         mock_add.assert_called_once_with(du, name=None, disabled=False)
 
 
+@requires_openeye
 def test_add_molecule_generate_3d_flag(monkeypatch):
     import cnotebook.c3d.c3d as c3d_module
     from cnotebook.c3d import C3D
@@ -1707,6 +1719,7 @@ def test_add_molecule_generate_3d_flag(monkeypatch):
     assert seen["generate_3d"] is False
 
 
+@requires_openeye
 def test_add_molecules_forwards_generate_3d_false(monkeypatch):
     """add_molecules should forward generate_3d=False to all add_molecule calls."""
     import cnotebook.c3d.c3d as c3d_module
@@ -1732,6 +1745,7 @@ def test_add_molecules_forwards_generate_3d_false(monkeypatch):
     assert all(call["generate_3d"] is False for call in calls)
 
 
+@requires_openeye
 def test_add_molecules_defaults_generate_3d_true(monkeypatch):
     """add_molecules should default generate_3d=True when not specified."""
     import cnotebook.c3d.c3d as c3d_module
@@ -2295,9 +2309,9 @@ def test_widget_output_is_small(viewer):
 _MAX_INTERVAL_MS = 2147483647
 
 
-def _conformers(n: int = 3, title: str = "butanol") -> oechem.OEMol:
+def _conformers(n: int = 3, title: str = "butanol") -> "oechem.OEMol":
     """Return a molecule carrying *n* Omega conformers, titled *title*."""
-    from openeye import oeomega
+    oeomega = pytest.importorskip("openeye.oeomega")
 
     mol = oechem.OEMol()
     oechem.OESmilesToMol(mol, "CCCCO")
@@ -2325,6 +2339,7 @@ def test_convenience_operations(ethanol_3d):
     assert ops[2] == {"op": "distance", "a": "resi 1", "b": "resi 2", "name": "d1"}
 
 
+@requires_openeye
 def test_add_conformers_and_animate():
     from openeye import oeomega
 

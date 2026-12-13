@@ -862,6 +862,7 @@ class TestDrawnAtTheBondLength:
         Placed where OpenEye puts its label boxes, the glyphs may reach into the margins
         (by up to 2 px at 1.0, alanine), as OpenEye's text does, but stay on the canvas.
         """
+        pytest.importorskip("openeye.oedepict")
         from tests.parity import shared_pair
 
         _oemol, rdmol = shared_pair(smiles)

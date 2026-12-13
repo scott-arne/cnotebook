@@ -4,7 +4,8 @@ import os
 import warnings
 
 import pytest
-from openeye import oechem
+
+oechem = pytest.importorskip("openeye.oechem")
 
 from cnotebook.c3d.convert import (
     MoleculeData,

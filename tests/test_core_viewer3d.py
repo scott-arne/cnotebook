@@ -2,7 +2,15 @@ import json
 import warnings
 from pathlib import Path
 
-from openeye import oechem
+import pytest
+
+try:
+    from openeye import oechem
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = None
+
+requires_openeye = pytest.mark.skipif(oechem is None, reason="OpenEye Toolkits not installed")
 
 from cnotebook.core import viewer3d
 from cnotebook.core.convert import convert_conformers, convert_molecule
@@ -29,6 +37,7 @@ def _conformers():
     return convert_conformers(mol, name="confs")
 
 
+@requires_openeye
 def test_build_init_payload_single_molecule_smart_ui():
     payload = viewer3d.build_init_payload(
         [_benzene()], [], ui=None, ui_explicit=False,
@@ -41,6 +50,7 @@ def test_build_init_payload_single_molecule_smart_ui():
     assert payload["theme"] == "auto"
 
 
+@requires_openeye
 def test_every_payload_molecule_carries_the_frames_flag():
     """The GUI reads `frames` per entry: an entry that omits it loads every model at
     once, so the key is always written rather than only for the entries that set it."""
@@ -53,6 +63,7 @@ def test_every_payload_molecule_carries_the_frames_flag():
     assert payload["molecules"][1]["data"].count("$$$$") == 3
 
 
+@requires_openeye
 def test_render_html_sets_container_size_and_inlines_payload():
     payload = viewer3d.build_init_payload(
         [_benzene()], [], ui=None, ui_explicit=False,
@@ -66,6 +77,7 @@ def test_render_html_sets_container_size_and_inlines_payload():
     assert "height: 480px" in html or "height:480px" in html
 
 
+@requires_openeye
 def test_render_html_escapes_script_breakout():
     # A molecule name containing </script> must not break out of the inline script.
     mol = oechem.OEMol()
@@ -121,6 +133,7 @@ def test_escape_script_json_is_pure_ascii_for_every_vector():
         assert out.isprintable()
 
 
+@requires_openeye
 def test_render_html_stays_encodable_with_a_lone_surrogate_name():
     # os.fsdecode of a non-UTF-8 filename produces lone surrogates. If they reached the
     # payload text raw, the documented export (open(...).write(html)) and any HTTP
@@ -139,6 +152,7 @@ def test_render_html_stays_encodable_with_a_lone_surrogate_name():
     html.encode("utf-8")  # would raise UnicodeEncodeError on a raw surrogate
 
 
+@requires_openeye
 def test_render_html_embeds_the_public_escaper_output():
     payload = viewer3d.build_init_payload(
         [_benzene()], [], ui=None, ui_explicit=False,

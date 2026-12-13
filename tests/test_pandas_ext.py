@@ -7,7 +7,9 @@ from unittest.mock import MagicMock, patch
 
 import pandas as pd
 import pytest
-from openeye import oechem, oedepict
+
+oechem = pytest.importorskip("openeye.oechem")
+from openeye import oedepict
 
 import cnotebook.pandas_ext as pe
 from cnotebook.context import CNotebookContext

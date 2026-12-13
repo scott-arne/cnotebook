@@ -4,7 +4,9 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-from openeye import oechem, oedepict, oegraphsim
+
+oechem = pytest.importorskip("openeye.oechem")
+from openeye import oedepict, oegraphsim
 
 import cnotebook
 from cnotebook.align import (

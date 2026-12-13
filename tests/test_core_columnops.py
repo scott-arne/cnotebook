@@ -4,7 +4,9 @@ import re
 import warnings
 
 import pytest
-from openeye import oechem, oedepict, oegraphsim
+
+oechem = pytest.importorskip("openeye.oechem")
+from openeye import oedepict, oegraphsim
 
 from cnotebook.core import columnops
 from cnotebook.core.columnops import AlignmentReport, SimilarityResult

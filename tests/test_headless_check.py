@@ -219,6 +219,8 @@ def test_write_documents_ignores_a_hostile_ambient_configuration(monkeypatch, tm
     A configured page size below the molecule count, or PNG images, would otherwise fail
     the check on documents the check itself asked for rather than on the front ends.
     """
+    # The documents are built from OpenEye molecules unless an engine is named.
+    pytest.importorskip("openeye.oechem")
     from cnotebook import config as cn_config
 
     # A fresh Config stands in for whatever CNOTEBOOK_CONFIG or the home config file

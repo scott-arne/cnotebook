@@ -11,7 +11,14 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-from openeye import oechem, oedepict
+
+try:
+    from openeye import oechem, oedepict
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = oedepict = None
+
+requires_openeye = pytest.mark.skipif(oechem is None, reason="OpenEye Toolkits not installed")
 
 import cnotebook
 from cnotebook import (
@@ -498,6 +505,7 @@ class TestErrorHandling:
 class TestDisplayFunction:
     """Test the display() function"""
 
+    @requires_openeye
     @patch('cnotebook._display_html')
     def test_display_molecule(self, mock_display_html):
         """Test display with an OEMolBase molecule"""
@@ -515,6 +523,7 @@ class TestDisplayFunction:
         assert isinstance(result, str)
         assert "<" in result
 
+    @requires_openeye
     @patch('cnotebook._display_html')
     def test_display_molecule_with_ctx(self, mock_display_html):
         """Test display with an explicit CNotebookContext"""
@@ -533,6 +542,7 @@ class TestDisplayFunction:
         assert isinstance(result, str)
         assert "<" in result
 
+    @requires_openeye
     @patch('cnotebook._display_html')
     def test_display_oedisplay(self, mock_display_html):
         """Test display with an OE2DMolDisplay object"""
@@ -811,6 +821,7 @@ class TestLazyExports:
                 _ = cnotebook.does_not_exist
 
 
+@requires_openeye
 def test_user_warnings_are_cnotebook_warnings():
     from cnotebook.core.helpers import create_structure_highlighter
 
@@ -856,6 +867,7 @@ def test_display_honours_column_contexts():
 class TestDisplayC3DMolGridStatic:
     """Test display() with C3D and MolGrid static parameter handling."""
 
+    @requires_openeye
     def test_display_c3d_without_static(self):
         """Test display(c3d) works when C3D.display doesn't support static yet."""
         env = get_env()
@@ -870,6 +882,7 @@ class TestDisplayC3DMolGridStatic:
             result = cnotebook.display(c3d)
         assert result is not None
 
+    @requires_openeye
     def test_display_c3d_static_none_works(self):
         """Test display(c3d, static=None) works."""
         env = get_env()
@@ -884,6 +897,7 @@ class TestDisplayC3DMolGridStatic:
             result = cnotebook.display(c3d, static=None)
         assert result is not None
 
+    @requires_openeye
     def test_display_c3d_static_true_forwards(self):
         """Test display(c3d, static=True) returns the self-contained HTML output."""
         env = get_env()
@@ -897,6 +911,7 @@ class TestDisplayC3DMolGridStatic:
         result = cnotebook.display(c3d, static=True)
         assert "<iframe" in result._repr_html_()
 
+    @requires_openeye
     def test_display_c3d_static_false_forwards(self):
         """Test display(c3d, static=False) returns the live widget."""
         env = get_env()
@@ -912,6 +927,7 @@ class TestDisplayC3DMolGridStatic:
         result = cnotebook.display(c3d, static=False)
         assert isinstance(result, C3DWidget)
 
+    @requires_openeye
     def test_display_molgrid_without_static(self):
         """Test display(molgrid) works when MolGrid.display doesn't support static yet."""
         env = get_env()
@@ -927,6 +943,7 @@ class TestDisplayC3DMolGridStatic:
             result = cnotebook.display(mg)
         assert result is not None
 
+    @requires_openeye
     def test_display_molgrid_static_none_works(self):
         """Test display(molgrid, static=None) works."""
         env = get_env()
@@ -942,6 +959,7 @@ class TestDisplayC3DMolGridStatic:
             result = cnotebook.display(mg, static=None)
         assert result is not None
 
+    @requires_openeye
     def test_display_molgrid_static_true_forwards(self):
         """Test display(molgrid, static=True) returns the self-contained HTML output."""
         env = get_env()
@@ -956,6 +974,7 @@ class TestDisplayC3DMolGridStatic:
         result = cnotebook.display(mg, static=True)
         assert "<iframe" in result._repr_html_()
 
+    @requires_openeye
     def test_display_molgrid_static_false_forwards(self):
         """Test display(molgrid, static=False) returns the live widget."""
         env = get_env()
