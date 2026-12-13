@@ -660,7 +660,9 @@ def make_display(depiction: Any, ctx: CNotebookContext, style: Style | None, *,
     """
     style = style if style is not None else ctx.resolved_style
     mol = depiction.mol
-    title = mol_title(mol) if ctx.title and not hide_title and style.title_location != "hidden" else ""
+    # OpenEye keeps the title band for an untitled molecule, so the canvas does not depend on the title.
+    band = bool(ctx.title) and not hide_title and style.title_location != "hidden"
+    title = mol_title(mol) if band else ""
     if scale is not None:
         bond_px: float | None = scale
     elif ctx.auto_scale:
@@ -671,7 +673,7 @@ def make_display(depiction: Any, ctx: CNotebookContext, style: Style | None, *,
         mol, style, ctx, bond_px=bond_px,
         width=ctx.width if width is None else width,
         height=ctx.height if height is None else height,
-        has_title=bool(title), margin=margin,
+        has_title=band, margin=margin,
     )
     values = draw_options_for(style, ctx, mol, bond_px=used)
     measured = extent(used)
@@ -680,7 +682,7 @@ def make_display(depiction: Any, ctx: CNotebookContext, style: Style | None, *,
     values["placement"] = (*_anchor(mol, measured, used, square), *measured.ink_box)
     # Both hold only for this molecule; a callback that changes it gets RDKit's own fit.
     values["measuredKey"] = measured_key(mol, values, font_path())
-    values["titleBand"] = h * title_height_percent(style) / 100 if title else 0.0
+    values["titleBand"] = h * title_height_percent(style) / 100 if band else 0.0
     fraction = margin_fraction(style, margin)
     values["marginX"] = w * fraction
     values["marginY"] = (h - values["titleBand"]) * fraction
@@ -692,7 +694,7 @@ def make_display(depiction: Any, ctx: CNotebookContext, style: Style | None, *,
 
     return RDKitDisplay(
         mol=mol, width=w, height=h, draw_options=values, title=title,
-        title_location=style.title_location if title else "hidden",
+        title_location=style.title_location if band else "hidden",
         style_name=style.name, font_file=font_path(), bond_px=used, layout=layout_for,
     )
 

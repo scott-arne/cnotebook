@@ -1199,11 +1199,14 @@ class TestSizeLimitsAroundTheFloor:
         assert disp.height == max_height
 
     def test_min_below_the_floor_keeps_the_floor(self):
-        """A min_width below the floor changes nothing: the floored canvas already meets it."""
+        """A min_width below the floor changes nothing: the floored canvas already meets it.
+
+        The height includes the title band, which OpenEye keeps for an untitled molecule (56 x 63).
+        """
         disp, _ = _display(_mol("C", title=""), auto_scale=True, min_width=40, min_height=None)
-        assert (disp.width, disp.height) == (56, 56)
+        assert (disp.width, disp.height) == (56, 63)
         disp, _ = _display(_mol("C", title=""), auto_scale=True, min_width=None, min_height=40)
-        assert (disp.width, disp.height) == (56, 56)
+        assert (disp.width, disp.height) == (56, 63)
 
 
 def _png_chunks(data):

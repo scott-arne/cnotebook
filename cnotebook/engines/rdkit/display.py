@@ -191,8 +191,11 @@ class RDKitDisplay:
         )
 
     def title_band(self) -> float:
-        """Height of the title band in logical pixels (0 when no title is drawn)."""
-        if not self.title or self.title_location not in ("top", "bottom"):
+        """Height of the title band in logical pixels (0 when the display reserves none).
+
+        The band is kept for an empty title, as OpenEye keeps it for an untitled molecule.
+        """
+        if self.title_location not in ("top", "bottom"):
             return 0.0
         return float(self.draw_options.get("titleBand", 0.0))
 
@@ -263,7 +266,7 @@ class RDKitDisplay:
                 opts.scaleBondWidth = scaled
             drawer.SetOffset(*offset)
             draw_structure(drawer, self, new_drawer)
-            if band:
+            if band and self.title:
                 self._draw_title(drawer, scale, band)
             drawer.FinishDrawing()
             return drawer

@@ -86,3 +86,19 @@ class TestDrawingUnit:
                                oe_unit_px=oe_unit, rd_unit_px=rd_unit)
         assert metrics["bond_length"] == pytest.approx(rd_unit / oe_unit - 1.0)
         assert metrics["bond_length"] < -TOLERANCES["bond_length"]
+
+
+class TestUntitledCanvas:
+    """An untitled molecule keeps the title band on both engines, so the canvas sizes still agree (C4)."""
+
+    @pytest.mark.parametrize("smiles", ["CC(=O)Oc1ccccc1C(=O)O", "c1ccccc1", "CCO"])
+    def test_canvas_within_tolerance(self, smiles):
+        oemol, rdmol = shared_pair(smiles)
+        oemol.SetTitle("")
+        rdmol.ClearProp("_Name")
+        ctx = CNotebookContext(image_format="svg")
+        oe_disp = make_depiction(oemol, ctx=ctx).display
+        rd_disp = make_depiction(rdmol, ctx=ctx).display
+        assert rd_disp.title == ""
+        assert rd_disp.width == pytest.approx(oe_disp.GetWidth(), rel=TOLERANCES["canvas_width"])
+        assert rd_disp.height == pytest.approx(oe_disp.GetHeight(), rel=TOLERANCES["canvas_height"])
