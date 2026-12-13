@@ -15,7 +15,11 @@ Prerequisites
 
 .. code-block:: bash
 
-    pip install "cnotebook[pandas]"
+    pip install "cnotebook[oepandas]"    # OpenEye molecules
+    pip install "cnotebook[rdpandas]"    # RDKit molecules
+
+The examples in this section use OpenEye molecules; see `RDKit columns (rdpandas and rdpolars)`_
+for RDKit.
 
 Creating Molecule Columns
 ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -2018,7 +2022,11 @@ Prerequisites
 
 .. code-block:: bash
 
-    pip install "cnotebook[polars]"
+    pip install "cnotebook[oepolars]"    # OpenEye molecules
+    pip install "cnotebook[rdpolars]"    # RDKit molecules
+
+The examples in this section use OpenEye molecules; see `RDKit columns (rdpandas and rdpolars)`_
+for RDKit.
 
 Creating Molecule Columns
 ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -3732,6 +3740,60 @@ Clear the settings on both sides before concatenating, then apply them to the re
 
 Applying the render options after the concatenation keeps one token across the whole
 result. ``vstack`` is subject to the same rule. See :doc:`migration-4` (M23).
+
+RDKit columns (rdpandas and rdpolars)
+-------------------------------------
+
+rdpandas and rdpolars hold RDKit ``Chem.Mol`` objects in ``rdmolecule`` columns. The ``.chem``
+methods shown above work on these columns as they do on OpenEye columns: rendering,
+highlighting, alignment, fingerprint similarity and MolGrid. What each method does on RDKit
+is listed in :doc:`capabilities`.
+
+**Pandas:**
+
+.. code-block:: python
+
+    import cnotebook
+    import pandas as pd
+    import rdpandas
+    from rdkit import Chem
+
+    smiles = ["c1ccccc1", "c1cnccc1", "n1cnccc1"]
+    df = pd.DataFrame({
+        "Name": ["Benzene", "Pyridine", "Pyrimidine"],
+        "Molecule": pd.Series([Chem.MolFromSmiles(s) for s in smiles], dtype="rdmolecule"),
+    })
+
+    # Highlight aromatic nitrogens (in place)
+    df.Molecule.chem.highlight("n")
+
+    df
+
+**Polars:**
+
+.. code-block:: python
+
+    import cnotebook
+    import polars as pl
+    import rdpolars
+    from rdkit import Chem
+
+    smiles = ["c1ccccc1", "c1cnccc1", "n1cnccc1"]
+    df = pl.DataFrame({
+        "Name": ["Benzene", "Pyridine", "Pyrimidine"],
+        "Molecule": pl.Series([Chem.MolFromSmiles(s) for s in smiles], dtype=rdpolars.MoleculeType()),
+    })
+
+    # Highlight aromatic nitrogens (returns a new frame)
+    df = df.chem.highlight("Molecule", "n")
+
+    df
+
+One frame can hold OpenEye and RDKit molecule columns, and it renders as usual. A ``.chem``
+call that spans molecule columns of both toolkits raises ``MixedToolkitError`` (a
+``TypeError``); call it on each toolkit's columns separately. Catch the error through
+``chem_namespace_errors("pandas")`` or ``pd.Series.chem.MixedToolkitError`` (see
+:doc:`migration-5`, N10).
 
 MolGrid from DataFrames
 -----------------------

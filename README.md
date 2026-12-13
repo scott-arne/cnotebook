@@ -2,12 +2,13 @@
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![OpenEye Toolkits](https://img.shields.io/badge/OpenEye-2025.2.1+-green.svg)](https://www.eyesopen.com/toolkits)
+[![RDKit](https://img.shields.io/badge/RDKit-2024.09.1+-green.svg)](https://www.rdkit.org)
 
 **Author:** Scott Arne Johnson ([scott.arne.johnson@gmail.com](mailto:scott.arne.johnson@gmail.com))
 
 **Documentation:** https://cnotebook.readthedocs.io/en/latest/
 
-CNotebook provides chemistry visualization for Jupyter Notebooks and Marimo using the OpenEye Toolkits.
+CNotebook provides chemistry visualization for Jupyter Notebooks and Marimo using the OpenEye Toolkits or RDKit.
 Import the package and your molecular data will automatically render as chemical structures without additional
 configuration.
 
@@ -56,19 +57,20 @@ View proteins, ligands, and design units in an interactive 3Dmol.js-powered view
 
 ## Installation
 
+CNotebook installs no toolkit by itself. Install it with the toolkit you use:
+
 ```bash
-pip install cnotebook
+pip install "cnotebook[openeye]"   # OpenEye Toolkits; needs a valid license (free for academia)
+pip install "cnotebook[rdkit]"     # RDKit
 ```
 
-**Prerequisites:** 
-- [OpenEye Toolkits](http://eyesopen.com): `pip install openeye-toolkits`
-- You must have a valid license (free for academia).
+Each molecule is drawn by its own toolkit; see [Choosing an Engine](docs/engines.rst) for how CNotebook picks one when it creates molecules itself.
 
-**Optional backends:**
-- Pandas support: `pip install "cnotebook[pandas]"` or `pip install pandas "oepandas>=3.3.0"`
-- Polars support: `pip install "cnotebook[polars]"` or `pip install polars "oepolars>=0.4.0"`
-- Both backends: `pip install "cnotebook[dataframes]"`
+**Optional extras:**
+- Pandas support: `pip install "cnotebook[oepandas]"` (OpenEye) or `pip install "cnotebook[rdpandas]"` (RDKit)
+- Polars support: `pip install "cnotebook[oepolars]"` (OpenEye) or `pip install "cnotebook[rdpolars]"` (RDKit)
 - Live widgets in Jupyter and Marimo: `pip install "cnotebook[notebook]"`
+- Everything: `pip install "cnotebook[all]"`
 
 Neither DataFrame backend is required unless you work with DataFrames. Without the `notebook` extra, `display()` falls back to static HTML and warns once.
 

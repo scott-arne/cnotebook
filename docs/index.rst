@@ -2,13 +2,15 @@ CNotebook Documentation
 =======================
 
 **CNotebook** provides ergonomic chemistry visualization in Jupyter Notebooks and
-Marimo with the OpenEye Toolkits. Simply import the package and your molecular
+Marimo with the OpenEye Toolkits or RDKit. Simply import the package and your molecular
 data will be automatically rendered as chemical structures.
 
 Key Features
 ------------
 
 - **Zero Configuration**: Just import and molecules render as structures
+- **OpenEye or RDKit**: Each molecule is drawn by its own toolkit, with a shared look (see :doc:`engines`)
+- **Style Presets**: One preset drives both renderers (see :doc:`styles`)
 - **Multiple Environments**: Supports Jupyter Notebooks and Marimo
 - **DataFrame Integration**: Works with Pandas and Polars DataFrames
 - **MolGrid Interactive Grids**: Browse, search, and select molecules
@@ -21,7 +23,7 @@ Key Features
 Native Object Support
 =====================
 
-Make ``OEMol``, ``OEGraphMol``, ``OE2DMolDisplay``, and ``OEDesignUnit``
+Make ``OEMol``, ``OEGraphMol``, ``OE2DMolDisplay`` and ``OEDesignUnit``, and RDKit ``Chem.Mol``,
 first-class citizens in your notebook with native, highly configurable rendering.
 
 .. image:: _static/molecule_with_style.png
@@ -112,11 +114,16 @@ Contents
    :caption: User Guide
 
    rendering
+   engines
+   styles
+   capabilities
+   parity_gallery
    dataframes
    molgrid
    c3d
    configuration
    advanced_rendering
+   migration-5
    migration-4
 
 .. toctree::

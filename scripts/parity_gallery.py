@@ -2,12 +2,14 @@
 
 Usage, from the repository root:
 
-    venv/bin/python -c "import runpy; runpy.run_path('scripts/parity_gallery.py', run_name='__main__')" -- [--out DIR] [--report]
+    venv/bin/python -c "import runpy; runpy.run_path('scripts/parity_gallery.py', run_name='__main__')" -- [--out DIR] [--report] [--png]
 
 Writes DIR/index.html (default: $TMPDIR/cnotebook-parity). With --report, prints the
 median of each metric over the corpus and the engine_overrides["rdkit"] values that
 would centre them. Below the corpus table the page compares every highlight style on a
-few corpus molecules, in PNG and in SVG.
+few corpus molecules, in PNG and in SVG. With --png, also writes DIR/NN-<name>.png for
+every corpus molecule: OpenEye and RDKit plain, then OpenEye and RDKit highlighted, left
+to right (the images docs/parity_gallery.rst embeds).
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import argparse
 import base64
 import html
 import os
+import re
 import statistics
 import sys
 import warnings
@@ -79,6 +82,41 @@ def _highlighted(mol, fmt: str, ctx: CNotebookContext) -> str:
     except EngineCapabilityError as exc:
         return f"<em>not available yet: {html.escape(str(exc))}</em>"
     return _cell(render_display(disp, format=fmt, ctx=ctx), fmt)
+
+
+def _highlighted_png(mol, ctx: CNotebookContext) -> bytes | None:
+    from cnotebook.core.helpers import highlight_smarts
+
+    try:
+        disp = highlight_smarts(mol, HIGHLIGHT_SMARTS)
+    except EngineCapabilityError:
+        return None
+    return render_display(disp, format="png", ctx=ctx)
+
+
+def _write_png_strip(path: Path, plain: list[bytes], highlighted: list[bytes | None]) -> None:
+    """Paste the plain pair and the highlighted pair left to right on one white strip."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    gap = 40
+    pairs = [[Image.open(BytesIO(data)).convert("RGB") for data in pair if data is not None]
+             for pair in (plain, highlighted)]
+    tiles = [tile for pair in pairs for tile in pair]
+    width = sum(tile.width for tile in tiles) + gap * (len([p for p in pairs if p]) - 1)
+    strip = Image.new("RGB", (width, max(tile.height for tile in tiles)), "white")
+    x = 0
+    for pair in pairs:
+        for tile in pair:
+            strip.paste(tile, (x, 0))
+            x += tile.width
+        x += gap
+    strip.save(path, optimize=True)
+
+
+def _slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
 def _image_cell(image: RenderedImage) -> str:
@@ -148,11 +186,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=Path(os.environ.get("TMPDIR", "/tmp")) / "cnotebook-parity")
     parser.add_argument("--report", action="store_true")
+    parser.add_argument("--png", action="store_true")
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     rows, all_metrics = [], []
-    for name, smiles in parity_corpus():
+    for number, (name, smiles) in enumerate(parity_corpus(), start=1):
         oemol, rdmol = shared_pair(smiles)
+        if args.png:
+            # OpenEye draws an oversampled PNG into the top-left corner of the larger
+            # canvas without scaling it, so the strips use logical-size PNGs.
+            pctx = CNotebookContext(image_format="png", device_pixel_ratio=1.0)
+            _write_png_strip(args.out / f"{number:02d}-{_slug(name)}.png",
+                             [render_molecule(mol, format="png", ctx=pctx) for mol in (oemol, rdmol)],
+                             [_highlighted_png(mol, pctx) for mol in (oemol, rdmol)])
         ctx = CNotebookContext(image_format="svg")
         oe_svg = render_molecule(oemol, format="svg", ctx=ctx)
         rd_svg = render_molecule(rdmol, format="svg", ctx=ctx)

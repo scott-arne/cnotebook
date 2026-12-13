@@ -5,6 +5,43 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- RDKit as a second engine: RDKit `Chem.Mol` objects render, highlight, align and appear in MolGrid, C3D, IPython and marimo; each object is handled by its own toolkit
+- Engine registry (`cnotebook.engines`) with `configure(engine=...)`, `CNOTEBOOK_ENGINE` and `[render] engine`
+- Style presets (`cnotebook.styles`) with the `openeye` preset, `[styles.<name>]` configuration tables and the `style` context option
+- `RenderedImage`, `Color`, `Palette`, `HighlightStyle`, `Orientation`, `Match` and `FingerprintSpec` neutral types
+- `EngineCapabilityError`, `EngineUnavailableError` and `MixedToolkitError`
+- `add_callback(func, engine=...)` and the `cnotebook_engine` callback attribute
+- DataFrame support for rdpandas and rdpolars through the shared `.chem` registry; `get_env().frame_providers`
+- Extras `openeye`, `rdkit`, `oepandas`, `oepolars`, `rdpandas`, `rdpolars` and `all`
+- Docs: engine selection, styles and presets, capability matrix, parity gallery, 5.0 migration guide
+- CI jobs for OpenEye only, RDKit only and both toolkits; import-isolation tests
+
+### Changed
+- No toolkit is installed by default; OpenEye output under the default `openeye` style is byte-identical to 4.0.0
+- cnotebook's pandas and polars methods register through the `.chem` registry and work on columns of either toolkit
+- MolGrid classifies frame columns through the DataFrame providers instead of dtype names
+- polars query columns render as depictions
+
+### Removed
+- The `pandas`, `polars` and `dataframes` extras
+
+### Migration
+- N01 Install `cnotebook[openeye]` or `cnotebook[rdkit]`; no toolkit is installed by default
+- N02 Use the `oepandas`, `oepolars`, `rdpandas`, `rdpolars` or `all` extras
+- N03 DataFrame support needs `oepandas>=3.4.0` / `oepolars>=0.6.0`
+- N04 `import cnotebook` without a toolkit raises `ImportError`
+- N05 `RenderedImage` replaces `OEImage` in `Depiction.render_image` and related helpers
+- N06 `display_options` and `effective_scale` are OpenEye-only
+- N07 Register OpenEye-API callbacks with `engine="openeye"`
+- N08 `oemol_to_*`, `oedisp_to_*`, `oedu_to_*` accept OpenEye objects only
+- N09 cnotebook methods are no longer attributes of the oepandas accessor classes
+- N10 DataFrame calls spanning both toolkits raise `MixedToolkitError`
+- N11 polars query columns render as depictions
+- N12 `pandas_available` / `polars_available` count rdpandas / rdpolars
+
 ## [4.0.0] - 2026-09-13
 
 ### Added

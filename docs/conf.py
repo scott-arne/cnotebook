@@ -48,7 +48,7 @@ extensions = [
 ]
 
 templates_path = ["_templates"]
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "plans", "superpowers"]
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "plans", "superpowers", "hyperpowers"]
 
 # Napoleon settings for Google/NumPy style docstrings
 napoleon_google_docstring = False
@@ -73,6 +73,7 @@ autodoc_typehints = "description"
 autodoc_mock_imports = [
     "openeye", "openeye.oechem", "openeye.oedepict", "openeye.oegraphsim", "openeye.oegrapheme",
     "openeye.oeomega", "openeye.oegrid",
+    "rdkit", "rdkit.Chem", "rdkit.Chem.Draw", "rdkit.Geometry", "rdpandas", "rdpolars",
     "numpy", "pandas", "oepandas", "oepandas.pandas_extensions", "polars", "oepolars", "oepolars.extensions",
     "anywidget", "traitlets", "marimo", "IPython", "IPython.core.getipython", "IPython.display",
 ]

@@ -165,3 +165,38 @@ def test_font_scale_range_is_documented_as_a_recommendation():
         for number, line in enumerate((_REPO_ROOT / path).read_text().split("\n"), start=1):
             if "0.5 to 2.0" in line or "0.5-2.0" in line:
                 assert "recommend" in line.lower(), f"{path}:{number}: {line.strip()!r}"
+
+
+_MIGRATION_5 = range(1, 13)
+
+
+def test_migration_5_guide_covers_every_breaking_change():
+    """The 5.0 migration guide and the changelog carry every N identifier."""
+    guide = (_REPO_ROOT / "docs/migration-5.rst").read_text()
+    changelog = (_REPO_ROOT / "CHANGELOG.md").read_text()
+    for number in _MIGRATION_5:
+        assert f"N{number:02d}" in guide, f"N{number:02d} missing from the migration guide"
+        assert f"N{number:02d}" in changelog, f"N{number:02d} missing from the changelog"
+
+
+def test_new_pages_are_in_the_toctree():
+    """Every 5.0 page is reachable from the index."""
+    index = (_REPO_ROOT / "docs/index.rst").read_text()
+    for page in ("engines", "styles", "capabilities", "parity_gallery", "migration-5"):
+        assert (_REPO_ROOT / "docs" / f"{page}.rst").is_file(), page
+        assert f"   {page}\n" in index, page
+
+
+def test_capability_matrix_covers_section_13():
+    """The capability page lists every row of the spec's section 13 table."""
+    text = (_REPO_ROOT / "docs/capabilities.rst").read_text()
+    for row in ("Cogwheel highlight", "Approximate MCS", "Fingerprint aligner", "Fingerprint ``maccs``",
+                "Loading MOL2", "Design units", "``OEScalarGrid`` maps", "Display callbacks"):
+        assert row in text, row
+
+
+def test_installation_names_every_extra():
+    """The installation page documents the extras pyproject defines."""
+    text = (_REPO_ROOT / "docs/installation.rst").read_text()
+    for extra in ("openeye", "rdkit", "oepandas", "oepolars", "rdpandas", "rdpolars", "notebook", "all"):
+        assert f"cnotebook[{extra}]" in text, extra
