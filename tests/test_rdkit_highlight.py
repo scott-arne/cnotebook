@@ -6,9 +6,9 @@ import re
 import warnings
 
 import pytest
-from PIL import Image
 
 Chem = pytest.importorskip("rdkit.Chem")
+from PIL import Image
 from rdkit.Chem.Draw import rdMolDraw2D
 
 from cnotebook.core import errors

@@ -9,8 +9,8 @@ render
 Rendering Functions
 -------------------
 
-The ``render`` module provides core functions for converting OpenEye molecules
-to HTML representations. ``cnotebook.render`` re-exports every name on this
+The ``render`` module provides core functions for converting OpenEye or RDKit
+molecules to HTML representations. ``cnotebook.render`` re-exports every name on this
 page, so ``from cnotebook.render import render_molecule`` and
 ``from cnotebook.core.render import render_molecule`` are the same import.
 

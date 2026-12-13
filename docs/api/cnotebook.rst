@@ -12,7 +12,7 @@ Package Overview
 
 The ``cnotebook`` package provides automatic molecule rendering in Jupyter and
 Marimo notebooks. Simply importing the package registers formatters for OpenEye
-molecule objects.
+and RDKit molecule objects.
 
 Usage
 -----

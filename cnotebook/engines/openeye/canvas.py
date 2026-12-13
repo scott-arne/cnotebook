@@ -11,8 +11,8 @@ from cnotebook.core.vocabulary import IMAGE_FORMATS
 from cnotebook.engines.openeye.convert import alignment_int, oe_color
 
 _MIME = {"png": "image/png", "svg": "image/svg+xml"}
-# Part A draws placeholder text in OpenEye's Arial family, as 4.x does; Task 15 takes the
-# family from the style.
+# Placeholder text uses OpenEye's Arial family, as 4.x does; both engines draw placeholders
+# in a sans family whatever the style says.
 _FONT_FAMILY = oedepict.OEFontFamily_Arial
 
 

@@ -1,6 +1,6 @@
 """Dependency-light rendering engine shared by cnotebook and oefastapi.
 
-Imports here require only the OpenEye Toolkits and the standard library.
+Imports here need no chemistry toolkit; each engine loads its toolkit when first used.
 """
 
 from cnotebook.core import formatters, table, viewer3d, vocabulary

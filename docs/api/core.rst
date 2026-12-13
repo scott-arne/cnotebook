@@ -1,8 +1,8 @@
 core
 ====
 
-``cnotebook.core`` is the backend-neutral layer: it imports only the OpenEye
-toolkits and the Python standard library, and it holds the code the pandas,
+``cnotebook.core`` is the backend-neutral layer: it imports no chemistry toolkit
+(each engine loads its own when first used), and it holds the code the pandas,
 polars and marimo adapters share. The two largest core modules have pages of
 their own: :doc:`render` documents ``cnotebook.core.render`` and :doc:`context`
 documents ``cnotebook.core.context``.

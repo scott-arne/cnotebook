@@ -60,7 +60,7 @@ BEST_FIT_ORIENTATION = -1
 _BEST_FIT_CANDIDATES = (Orientation.DEFAULT, Orientation.HORIZONTAL)
 
 # OpenEye's default structure scale (oedepict.OEScale_Default), the bond length that
-# structure_scale multiplies. Stage 2 replaces it with the active style's bond_length.
+# structure_scale multiplies. Grid scaling stays relative to this constant under every style.
 _REFERENCE_SCALE = 37.5
 
 # Depiction margin (percent) used for grid cards. In fixed-scale mode the

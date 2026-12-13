@@ -98,7 +98,7 @@ mol
 ```
 <img src="docs/_static/benzene.png" />
 
-CNotebook registers formatters so OpenEye molecule objects display as chemical structures instead of text representations.
+CNotebook registers formatters so OpenEye and RDKit molecule objects display as chemical structures instead of text representations.
 
 ## Features
 

@@ -549,8 +549,8 @@ def fingerprint_similarity(
         if mol_engine is not engine:
             assert mol_engine is not None
             raise MixedToolkitError(
-                f"fingerprint_similarity cannot compare a {engine.name} reference with "
-                f"{mol_engine.name} molecules"
+                f"fingerprint_similarity cannot compare a reference molecule from {engine.name} with "
+                f"molecules from {mol_engine.name}"
             )
 
         # Both molecules are copied: they are prepared and then owned by their depictions
