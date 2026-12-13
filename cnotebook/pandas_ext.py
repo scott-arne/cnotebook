@@ -428,7 +428,7 @@ else:
     def register_pandas_formatters():
         pass
 
-
+# CNotebook methods registered on the shared pandas .chem namespace
 ########################################################################################################################
 # CNotebook Series accessor extensions for OEPandas .chem accessor
 ########################################################################################################################
