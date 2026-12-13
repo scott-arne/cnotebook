@@ -7,6 +7,7 @@ the documents by exactly the same rules.
 """
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -42,11 +43,17 @@ def _load_check():
 
 _SHELL = _load_check().discover_shell()
 
+# CI installs the shell before this runs, so a missing one there is a broken install or
+# search, not an optional dependency; a skip would report the step green having tested
+# nothing. Local runs without the variable keep skipping.
+_REQUIRE_SHELL = os.environ.get("CNOTEBOOK_REQUIRE_HEADLESS_SHELL") == "1"
 
-@pytest.mark.skipif(_SHELL is None, reason="Playwright headless shell not installed")
+
+@pytest.mark.skipif(_SHELL is None and not _REQUIRE_SHELL, reason="Playwright headless shell not installed")
 @pytest.mark.parametrize("engine", available_engines())
 def test_static_documents_boot_without_console_errors(tmp_path: Path, engine: str) -> None:
     """Test both static documents boot, expose the host API and render their cards, per engine."""
+    assert _SHELL is not None, "CNOTEBOOK_REQUIRE_HEADLESS_SHELL=1 but no Playwright headless shell was found"
     result = subprocess.run(
         [sys.executable, str(_SCRIPT), "--shell", str(_SHELL), "--out", str(tmp_path), "--engine", engine],
         capture_output=True,

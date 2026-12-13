@@ -50,10 +50,17 @@ from typing import Any
 # toolkits.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-#: Where Playwright caches the headless shell on macOS; the build number varies.
-SHELL_GLOB = (
-    "~/Library/Caches/ms-playwright/chromium_headless_shell-*"
-    "/chrome-headless-shell-mac-arm64/chrome-headless-shell"
+#: Playwright's default browser caches on macOS and Linux. ``PLAYWRIGHT_BROWSERS_PATH``
+#: replaces them, as it does for Playwright itself.
+PLAYWRIGHT_CACHES = ("~/Library/Caches/ms-playwright", "~/.cache/ms-playwright")
+
+#: The headless shell inside a cache on macOS and Linux, the layouts `npx playwright
+#: install chromium-headless-shell` produces; the build number varies.
+SHELL_GLOBS = (
+    "chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell",
+    "chromium_headless_shell-*/chrome-headless-shell-mac-x64/chrome-headless-shell",
+    "chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell",
+    "chromium_headless_shell-*/chrome-headless-shell-linux-arm64/chrome-headless-shell",
 )
 
 _SMOKE_PREFIX = "CNOTEBOOK_SMOKE"
@@ -223,11 +230,23 @@ _PROBES = {"c3d": _C3D_PROBE_JS, "molgrid": _MOLGRID_PROBE_JS}
 def _build_number(path: str) -> int:
     """Extract the Playwright build number from a cached shell path.
 
-    :param path: A path matching :data:`SHELL_GLOB`.
+    :param path: A path matching one of :data:`SHELL_GLOBS`.
     :returns: The build number, or ``-1`` when the path carries none.
     """
     match = re.search(r"chromium_headless_shell-(\d+)", path)
     return int(match.group(1)) if match else -1
+
+
+def shell_patterns() -> list[str]:
+    """List the glob patterns :func:`discover_shell` searches.
+
+    :returns: Each of :data:`SHELL_GLOBS` under each cache directory searched.
+    """
+    relocated = os.environ.get("PLAYWRIGHT_BROWSERS_PATH")
+    # "0" asks Playwright to install inside node_modules, which has no fixed location
+    # to search, so the default caches are searched instead.
+    caches = (relocated,) if relocated and relocated != "0" else PLAYWRIGHT_CACHES
+    return [os.path.join(os.path.expanduser(cache), layout) for cache in caches for layout in SHELL_GLOBS]
 
 
 def discover_shell() -> str | None:
@@ -241,10 +260,11 @@ def discover_shell() -> str | None:
     override = os.environ.get("CNOTEBOOK_HEADLESS_SHELL")
     if override:
         return override
-    # Sorted on the build number as an integer, so build 10000 beats build 1234; the
-    # path is the tiebreak for anything the pattern matched without a build number.
+    # Sorted on the build number as an integer across every pattern, so build 10000
+    # beats build 1234 whichever platform layout it sits in; the path is the tiebreak
+    # for anything a pattern matched without a build number.
     found = sorted(
-        glob.glob(os.path.expanduser(SHELL_GLOB)),
+        (path for pattern in shell_patterns() for path in glob.glob(pattern)),
         key=lambda path: (_build_number(path), path),
         reverse=True,
     )
@@ -737,7 +757,7 @@ def main(argv: list[str] | None = None) -> int:
     shell = args.shell or discover_shell()
     if shell is None:
         print(
-            f"No headless shell found under {SHELL_GLOB}.\n"
+            f"No headless shell found under any of {', '.join(shell_patterns())}.\n"
             "Install one with `npx playwright install chromium-headless-shell` "
             "or point CNOTEBOOK_HEADLESS_SHELL at an executable.",
             file=sys.stderr,

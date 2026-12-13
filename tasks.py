@@ -47,14 +47,14 @@ def smoke(c, shell=None, out=None):
     # the same place; importing it here keeps the OpenEye toolkits out of every other
     # task, since headless_check loads them only when it renders the documents.
     sys.path.insert(0, str(ROOT / "scripts"))
-    from headless_check import SHELL_GLOB, discover_shell
+    from headless_check import discover_shell, shell_patterns
 
     shell = shell or discover_shell()
     if shell is None:
         # The shell is a developer-machine prerequisite, not part of the repository, so
         # its absence is reported and skipped rather than failed.
         print(
-            f"No headless shell found under {SHELL_GLOB}.\n"
+            f"No headless shell found under any of {', '.join(shell_patterns())}.\n"
             "Skipping the smoke check. Install one with "
             "`npx playwright install chromium-headless-shell`, "
             "or point CNOTEBOOK_HEADLESS_SHELL at an executable."

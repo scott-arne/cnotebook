@@ -127,6 +127,8 @@ jobs:
         if: env.LICENCE_RUN == 'true' && matrix.deps == 'latest' && matrix.python == '3.12'
         env:
           OE_LICENSE: ${{ runner.temp }}/oe_license.txt
+          # Fail rather than skip if the shell just installed cannot be found.
+          CNOTEBOOK_REQUIRE_HEADLESS_SHELL: "1"
         run: |
           npx --yes playwright install --with-deps chromium-headless-shell
           python -m pytest -m browser tests/test_browser_smoke.py
@@ -162,6 +164,9 @@ jobs:
         run: python -m pytest -m "not browser"
       - name: Run the browser smoke check
         if: matrix.deps == 'latest' && matrix.python == '3.12'
+        env:
+          # Fail rather than skip if the shell just installed cannot be found.
+          CNOTEBOOK_REQUIRE_HEADLESS_SHELL: "1"
         run: |
           npx --yes playwright install --with-deps chromium-headless-shell
           python -m pytest -m browser tests/test_browser_smoke.py

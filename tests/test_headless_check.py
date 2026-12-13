@@ -250,6 +250,7 @@ def test_ready_timeout_stays_below_the_time_budget():
 def test_discover_shell_prefers_the_highest_build_number(monkeypatch, tmp_path):
     """Test discovery compares build numbers as integers, not as text."""
     monkeypatch.delenv("CNOTEBOOK_HEADLESS_SHELL", raising=False)
+    monkeypatch.delenv("PLAYWRIGHT_BROWSERS_PATH", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
     cache = tmp_path / "Library" / "Caches" / "ms-playwright"
     shells = {}
@@ -267,6 +268,54 @@ def test_discover_shell_prefers_the_highest_build_number(monkeypatch, tmp_path):
     assert _CHECK.discover_shell() == str(shells[10000])
 
 
+def _fake_shell(cache, build, platform_dir):
+    """Create an empty file where Playwright installs the headless shell.
+
+    :param cache: The Playwright browser cache directory.
+    :param build: The build number in the install directory name.
+    :param platform_dir: The per-platform directory, e.g. ``chrome-headless-shell-linux64``.
+    :returns: Path to the fake shell.
+    """
+    shell = cache / f"chromium_headless_shell-{build}" / platform_dir / "chrome-headless-shell"
+    shell.parent.mkdir(parents=True)
+    shell.write_text("#!/bin/sh\n", encoding="utf-8")
+    return shell
+
+
+def test_discover_shell_finds_the_linux_install(monkeypatch, tmp_path):
+    """Test the shell `playwright install` puts in the Linux cache is found, as on CI."""
+    monkeypatch.delenv("CNOTEBOOK_HEADLESS_SHELL", raising=False)
+    monkeypatch.delenv("PLAYWRIGHT_BROWSERS_PATH", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    shell = _fake_shell(tmp_path / ".cache" / "ms-playwright", 1255, "chrome-headless-shell-linux64")
+
+    assert _CHECK.discover_shell() == str(shell)
+
+
+def test_discover_shell_prefers_the_highest_build_across_platforms(monkeypatch, tmp_path):
+    """Test the build number decides between macOS and Linux installs, not the search order."""
+    monkeypatch.delenv("CNOTEBOOK_HEADLESS_SHELL", raising=False)
+    monkeypatch.delenv("PLAYWRIGHT_BROWSERS_PATH", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    mac_cache = tmp_path / "Library" / "Caches" / "ms-playwright"
+    linux_cache = tmp_path / ".cache" / "ms-playwright"
+    _fake_shell(mac_cache, 1234, "chrome-headless-shell-mac-arm64")
+    newest = _fake_shell(linux_cache, 1255, "chrome-headless-shell-linux64")
+    _fake_shell(linux_cache, 1217, "chrome-headless-shell-linux64")
+
+    assert _CHECK.discover_shell() == str(newest)
+
+
+def test_discover_shell_searches_playwright_browsers_path(monkeypatch, tmp_path):
+    """Test a cache relocated with PLAYWRIGHT_BROWSERS_PATH is searched instead of the defaults."""
+    monkeypatch.delenv("CNOTEBOOK_HEADLESS_SHELL", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(tmp_path / "browsers"))
+    shell = _fake_shell(tmp_path / "browsers", 1255, "chrome-headless-shell-linux64")
+
+    assert _CHECK.discover_shell() == str(shell)
+
+
 def test_discover_shell_honours_the_environment_override(monkeypatch, tmp_path):
     """Test CNOTEBOOK_HEADLESS_SHELL wins over whatever is cached."""
     monkeypatch.setenv("CNOTEBOOK_HEADLESS_SHELL", str(tmp_path / "elsewhere" / "shell"))
@@ -277,6 +326,7 @@ def test_discover_shell_honours_the_environment_override(monkeypatch, tmp_path):
 def test_discover_shell_reports_nothing_when_none_is_installed(monkeypatch, tmp_path):
     """Test an empty cache is reported as no shell rather than guessed at."""
     monkeypatch.delenv("CNOTEBOOK_HEADLESS_SHELL", raising=False)
+    monkeypatch.delenv("PLAYWRIGHT_BROWSERS_PATH", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
 
     assert _CHECK.discover_shell() is None
