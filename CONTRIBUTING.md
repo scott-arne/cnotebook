@@ -61,7 +61,7 @@ This project adheres to a Code of Conduct that all contributors are expected to 
 4. **Install development dependencies** (the same extras the CI test job installs, so the
    DataFrame and widget tests run locally instead of skipping):
    ```bash
-   pip install -e ".[dev,test,dataframes,notebook]"
+   pip install -e ".[dev,test,all]"
    ```
 
 ### OpenEye Toolkits Setup
