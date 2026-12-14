@@ -375,6 +375,9 @@ You can also use any of the normal highlighting capabilities:
 
     .. code-block:: python
 
+        # Remove the highlighting added above
+        df["Molecule"].chem.clear_formatting_rules()
+
         # Highlight using normal stick highlighting
         df.Molecule.chem.highlight("c1ccccc1", style=oedepict.OEHighlightStyle_Stick, color=oechem.OELightBlue)
 
@@ -486,6 +489,9 @@ You can also use any of the normal highlighting capabilities:
 
     .. code-block:: python
 
+        # Remove the highlighting added above
+        df["Molecule"].chem.clear_formatting_rules()
+
         # Highlight using normal stick highlighting
         df.Molecule.chem.highlight("c1ccccc1", style="stick", color="#a0a0ff")  # Light blue
 
@@ -498,6 +504,9 @@ You can also use any of the normal highlighting capabilities:
 Finally, you can highlight a substructure based on the value in another column, rather than a fixed pattern:
 
 .. code-block:: python
+
+    # Remove the highlighting added above
+    df["Molecule"].chem.clear_formatting_rules()
 
     # Add a different pattern for each row
     df["Pattern"] = ["cc", "cnc", "ncn"]
