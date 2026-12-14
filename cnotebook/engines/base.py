@@ -25,6 +25,7 @@ from cnotebook.core.types import (
 if TYPE_CHECKING:
     from cnotebook.core.context import CNotebookContext
     from cnotebook.core.render import Depiction
+    from cnotebook.styles import Style
 
 MCSFunc = Literal["atoms", "bonds", "atoms_and_cycles", "bonds_and_cycles"]
 MCS_FUNCS: tuple[str, ...] = ("atoms", "bonds", "atoms_and_cycles", "bonds_and_cycles")
@@ -177,6 +178,15 @@ class Engine(Protocol):
     def display_size(self, display: Any) -> tuple[float, float]: ...
     def display_scale(self, display: Any) -> float: ...
     def copy_display(self, display: Any) -> Any: ...
+    def display_style(self, display: Any) -> Style | None:
+        """The style *display* was built with by :meth:`make_display`.
+
+        Highlights that name no colour or style take them from this style.
+
+        :param display: Native display.
+        :returns: The style, or ``None`` for a display not built by :meth:`make_display`.
+        """
+        ...
     def render_display(self, display: Any, ctx: CNotebookContext) -> RenderedImage: ...
     def canvas(self, width: float, height: float, image_format: str, *, scale: float = 1.0) -> Canvas: ...
     def scale_bond_widths(self, display: Any, factor: float) -> None:

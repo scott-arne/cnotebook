@@ -24,8 +24,6 @@ from cnotebook.core.helpers import (
 )
 from cnotebook.core.render import Depiction, make_depiction, prepare_depiction_copy
 from cnotebook.core.types import (
-    LIGHT_BLUE,
-    LIGHT_COLORS,
     BondColors,
     Color,
     DisplayRule,
@@ -416,12 +414,13 @@ def build_highlight_column(
 
     :param mols: Molecules (``None``/invalid rows yield ``None``).
     :param patterns: Per-row patterns (delimited SMARTS, query objects, iterables, or ``None``).
-    :param colors: Optional per-row colours; ``None`` entries use the light palette.
+    :param colors: Optional per-row colours; ``None`` entries use the style's ``highlight_palette``.
     :param style: Highlight style.
     :param ctx: Render context for the displays.
     :returns: Depictions aligned with *mols*.
     """
     parsed_style = parse_highlight_style(style)
+    drawn_with = ctx.resolved_style
     result: list[Depiction | None] = []
     for position, mol in enumerate(mols):
         if not _is_valid_molecule(mol):
@@ -433,7 +432,7 @@ def build_highlight_column(
         color = (
             parse_color(colors[position])
             if colors is not None and colors[position] is not None
-            else LIGHT_COLORS
+            else drawn_with.highlight_palette
         )
         rules: list[DisplayRule] = []
         for query in _parse_patterns(patterns[position], engine):
@@ -442,7 +441,7 @@ def build_highlight_column(
             if parsed_style is HighlightStyle.OVERLAY_BALL_AND_STICK and isinstance(color, Palette):
                 rules.append(HighlightOverlay(matches=matches, palette=color))
                 continue
-            single = color if isinstance(color, Color) else (color[0] if len(color) else LIGHT_BLUE)
+            single = color if isinstance(color, Color) else (color[0] if len(color) else drawn_with.highlight_color)
             rule_style = (
                 HighlightStyle.BALL_AND_STICK
                 if parsed_style is HighlightStyle.OVERLAY_BALL_AND_STICK

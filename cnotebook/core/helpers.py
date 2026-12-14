@@ -3,12 +3,11 @@ import re
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any, TypeAlias
 
-from cnotebook.core.context import CNotebookContext
+from cnotebook.core.context import CNotebookContext, cnotebook_context
 from cnotebook.core.errors import MixedToolkitError, warn
 from cnotebook.core.render import Depiction, make_depiction
 from cnotebook.core.types import (
     LIGHT_BLUE,
-    LIGHT_COLORS,
     Color,
     DisplayRule,
     Highlight,
@@ -18,6 +17,7 @@ from cnotebook.core.types import (
     Palette,
 )
 from cnotebook.engines import Engine, engine_for, find_molecule_engine
+from cnotebook.styles import Style
 
 log = logging.getLogger("cnotebook")
 
@@ -122,12 +122,13 @@ class StructureHighlighter:
     ``CNotebookContext.add_callback`` and the ``callbacks`` setter read.
 
     :param query: SMARTS string or a query object of one toolkit.
-    :param color: Single colour, or a palette (cycled by the overlay style).
+    :param color: Single colour, or a palette (cycled by the overlay style); ``None`` takes
+        the ``highlight_palette`` of the style the display was drawn with.
     :param style: Highlight style.
     :raises TypeError: If *query* is neither a string nor a query object.
     """
 
-    def __init__(self, query: Any, color: Color | Palette, style: HighlightStyle) -> None:
+    def __init__(self, query: Any, color: Color | Palette | None, style: HighlightStyle) -> None:
         self.query = query
         self.color = color
         self.style = style
@@ -153,21 +154,24 @@ class StructureHighlighter:
             compiled = self._compiled[engine.name] = engine.from_smarts(self.query)
         return compiled
 
-    def rule_for(self, engine: Engine, mol: Any) -> DisplayRule:
+    def rule_for(self, engine: Engine, mol: Any, style: Style | None = None) -> DisplayRule:
         """Build the display rule for *mol*'s matches.
 
         :param engine: Engine that owns *mol*.
         :param mol: Molecule shown by the display being highlighted.
+        :param style: Style of that display, which supplies the colours when the highlighter
+            has none; ``None`` uses the current context's style.
         :returns: A ``HighlightOverlay`` for the overlay style with a palette, otherwise a
             ``Highlight`` with one colour.
         """
         matches = tuple(engine.substructure_matches(mol, self._query_for(engine), unique=True))
-        if isinstance(self.color, Palette):
+        color = self.color
+        if color is None:
+            color = (style if style is not None else cnotebook_context.get().resolved_style).highlight_palette
+        if isinstance(color, Palette):
             if self.style is HighlightStyle.OVERLAY_BALL_AND_STICK:
-                return HighlightOverlay(matches=matches, palette=self.color)
-            color = self.color[0] if len(self.color) else LIGHT_BLUE
-        else:
-            color = self.color
+                return HighlightOverlay(matches=matches, palette=color)
+            color = color[0] if len(color) else LIGHT_BLUE
         return Highlight(matches=matches, color=color, style=self.style)
 
     def __call__(self, display: Any) -> None:
@@ -175,7 +179,9 @@ class StructureHighlighter:
         if found is None:
             raise TypeError(f"Cannot highlight a {type(display).__name__}")
         engine = found[0]
-        engine.apply_rule(display, self.rule_for(engine, engine.display_molecule(display)))
+        # Only a highlighter without its own colours needs the display's style
+        style = engine.display_style(display) if self.color is None else None
+        engine.apply_rule(display, self.rule_for(engine, engine.display_molecule(display), style))
 
 
 def create_structure_highlighter(
@@ -189,13 +195,13 @@ def create_structure_highlighter(
         ``oechem.OEMCSSearch``, ``oechem.OEQMol``); a query object restricts the callback
         to its toolkit.
     :param color: Highlight colour or palette, in any form :func:`parse_highlight_color`
-        accepts. Defaults to the light palette.
+        accepts. Defaults to the ``highlight_palette`` of the style each display is drawn with.
     :param style: Highlight style in any form :func:`parse_highlight_style` accepts.
         Defaults to ``"overlay_default"`` (overlay ball-and-stick).
     :returns: The highlighter, usable with ``ctx.add_callback`` or ``ctx.callbacks``.
     :raises TypeError: For an unsupported query, colour or style type.
     """
-    parsed_color = LIGHT_COLORS if color is None else parse_highlight_color(color)
+    parsed_color = None if color is None else parse_highlight_color(color)
     parsed_style = parse_highlight_style(style)
     if parsed_style is HighlightStyle.OVERLAY_BALL_AND_STICK and isinstance(parsed_color, Color):
         warn("Overlay coloring is not compatible with a single color. Falling back to standard highlighting")

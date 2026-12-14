@@ -9,7 +9,8 @@ from openeye import oechem, oedepict
 from cnotebook.core.types import Color, HighlightStyle, Match, Orientation, Palette
 
 _HIGHLIGHT_STYLES: dict[HighlightStyle, int] = {
-    # Part A has no style preset yet, so DEFAULT is OpenEye's own default (== Color == 1).
+    # Displays built by make_display resolve DEFAULT from their style before converting (apply_rule);
+    # any other display gets OpenEye's own default (== Color == 1).
     HighlightStyle.DEFAULT: oedepict.OEHighlightStyle_Default,
     HighlightStyle.COLOR: oedepict.OEHighlightStyle_Color,
     HighlightStyle.STICK: oedepict.OEHighlightStyle_Stick,

@@ -7,7 +7,15 @@ from typing import TYPE_CHECKING, Any
 
 from openeye import oechem, oedepict, oegrapheme
 
-from cnotebook.core.types import BondColors, DisplayRule, Highlight, HighlightOverlay, NativeCallback, RenderedImage
+from cnotebook.core.types import (
+    BondColors,
+    DisplayRule,
+    Highlight,
+    HighlightOverlay,
+    HighlightStyle,
+    NativeCallback,
+    RenderedImage,
+)
 from cnotebook.engines.base import PrepareOptions
 from cnotebook.engines.openeye.canvas import OpenEyeCanvas
 from cnotebook.engines.openeye.convert import (
@@ -163,6 +171,8 @@ class DepictMixin:
             disp = oedepict.OE2DMolDisplay(mol, opts)
         # The display does not own its molecule; this reference keeps the copy alive.
         disp._cnotebook_owner = mol
+        # Highlights that name no colour or style read them from this (display_style).
+        disp._cnotebook_style = style
         return disp
 
     def apply_rule(self, display: Any, rule: DisplayRule) -> None:
@@ -170,7 +180,11 @@ class DepictMixin:
         mol = display.GetMolecule()
         if isinstance(rule, Highlight):
             color = oe_color(rule.color)
-            style = highlight_style_int(rule.style)
+            rule_style = rule.style
+            drawn_with = self.display_style(display)
+            if rule_style is HighlightStyle.DEFAULT and drawn_with is not None:
+                rule_style = drawn_with.highlight_style
+            style = highlight_style_int(rule_style)
             for match in rule.matches:
                 oedepict.OEAddHighlighting(display, color, style, atom_bond_set(mol, match))
         elif isinstance(rule, HighlightOverlay):
@@ -200,7 +214,12 @@ class DepictMixin:
         """A copy that keeps the original's molecule owner alive."""
         copy = oedepict.OE2DMolDisplay(display)
         copy._cnotebook_owner = getattr(display, "_cnotebook_owner", None)
+        copy._cnotebook_style = getattr(display, "_cnotebook_style", None)
         return copy
+
+    def display_style(self, display: Any) -> Style | None:
+        """The style :meth:`make_display` recorded on *display*; ``None`` for other displays."""
+        return getattr(display, "_cnotebook_style", None)
 
     def render_display(self, display: Any, ctx: CNotebookContext) -> RenderedImage:
         """Render with PNG oversampled by ``ctx.device_pixel_ratio``; SVG at logical size."""

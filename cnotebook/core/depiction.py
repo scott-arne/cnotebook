@@ -13,14 +13,13 @@ from cnotebook.core.context import CNotebookContext, cnotebook_context
 from cnotebook.core.helpers import escape_html
 from cnotebook.core.render import Depiction, create_img_tag, image_to_html, make_depiction, molecule_image
 from cnotebook.core.types import (
-    CONTRAST_COLORS,
-    LIGHT_BLUE,
     Color,
     Highlight,
     HighlightStyle,
     RenderedImage,
 )
 from cnotebook.engines import Engine, default_engine, find_molecule_engine
+from cnotebook.styles import Style
 
 log = logging.getLogger("cnotebook")
 
@@ -48,14 +47,18 @@ def _require_engine(mol: Any) -> Engine:
     return engine
 
 
-def _alert_rules(engine: Engine, mol: Any, groups: list[AlertGroup], style: HighlightStyle) -> tuple[Highlight, ...]:
-    """One highlight per alert group with matches; ``None`` colours take the contrast colours in order."""
-    colors = iter(CONTRAST_COLORS)
+def _alert_rules(engine: Engine, mol: Any, groups: list[AlertGroup], style: HighlightStyle,
+                 palette_from: Style) -> tuple[Highlight, ...]:
+    """One highlight per alert group with matches.
+
+    ``None`` colours take *palette_from*'s contrast palette in order, then its highlight colour.
+    """
+    colors = iter(palette_from.contrast_palette)
     rules = []
     for _label, color, matches in groups:
         if not matches:
             continue
-        resolved = Color.parse(color) if color is not None else next(colors, LIGHT_BLUE)
+        resolved = Color.parse(color) if color is not None else next(colors, palette_from.highlight_color)
         rules.append(Highlight(
             matches=tuple(engine.match_from_atoms(mol, match) for match in matches),
             color=resolved, style=style,
@@ -76,8 +79,8 @@ def highlight_alerts(
 ) -> RenderedImage:
     """Render a molecule with each alert group's atoms highlighted.
 
-    Each group is highlighted in its own colour (taken in order from the contrast colours
-    when the group's colour is ``None``). Groups with no matches are skipped. This
+    Each group is highlighted in its own colour (taken in order from the style's
+    ``contrast_palette`` when the group's colour is ``None``). Groups with no matches are skipped. This
     primitive returns a bare highlighted image; the colour-to-label legend is an HTML
     concern owned by :func:`render_summary`. When alert groups share atoms, later groups'
     highlights are drawn over earlier ones.
@@ -97,7 +100,8 @@ def highlight_alerts(
     base = make_depiction(mol, ctx=render_ctx, apply_callbacks=False)
     rule_style = HighlightStyle.STICK if style == "stick" else HighlightStyle.BALL_AND_STICK
     depiction = Depiction(
-        engine, base.mol, render_ctx, rules=_alert_rules(engine, base.mol, groups, rule_style),
+        engine, base.mol, render_ctx,
+        rules=_alert_rules(engine, base.mol, groups, rule_style, render_ctx.resolved_style),
         apply_callbacks=False,
     )
     # 4.x drew this image at the display's own size, without HiDPI oversampling
@@ -200,14 +204,15 @@ def render_path(
     return _path_image(steps, terminal, format, _resolve_ctx(ctx))
 
 
-def _legend_html(groups: list[AlertGroup]) -> str:
+def _legend_html(groups: list[AlertGroup], palette_from: Style) -> str:
     if not groups:
         return ""
     items = []
-    colors = iter(CONTRAST_COLORS)
+    # The same colours _alert_rules gives the highlights
+    colors = iter(palette_from.contrast_palette)
     for label, color, matches in groups:
         if matches:
-            swatch = _color_hex(color if color is not None else next(colors, LIGHT_BLUE))
+            swatch = _color_hex(color if color is not None else next(colors, palette_from.highlight_color))
             items.append(
                 f"<li><span style='display:inline-block;width:10px;height:10px;"
                 f"background:{swatch};margin-right:4px'></span>{escape_html(label)}</li>"
@@ -226,7 +231,7 @@ def _summary_html(mol_html, alert_groups, paths, render_ctx, legend) -> str:
             f"font-family:sans-serif'>{escape_html(source_label)}</div>"
             f"{render_path(steps, terminal, format='html', ctx=render_ctx)}</div>"
         )
-    legend_html = _legend_html(alert_groups) if legend else ""
+    legend_html = _legend_html(alert_groups, render_ctx.resolved_style) if legend else ""
     return (
         "<div style='display:flex;gap:16px;align-items:flex-start'>"
         f"<div>{mol_html}{legend_html}</div>"
@@ -289,7 +294,7 @@ def summary_image(
         base = make_depiction(mol, ctx=cell_ctx, apply_callbacks=False)
         depiction = Depiction(
             engine, base.mol, cell_ctx,
-            rules=_alert_rules(engine, base.mol, alert_groups, HighlightStyle.BALL_AND_STICK),
+            rules=_alert_rules(engine, base.mol, alert_groups, HighlightStyle.BALL_AND_STICK, cell_ctx.resolved_style),
             apply_callbacks=False,
         )
         canvas.draw_display(depiction.display, 0, 0, cell_width, cell_height)

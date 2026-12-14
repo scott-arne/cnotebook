@@ -695,7 +695,7 @@ def make_display(depiction: Any, ctx: CNotebookContext, style: Style | None, *,
     return RDKitDisplay(
         mol=mol, width=w, height=h, draw_options=values, title=title,
         title_location=style.title_location if band else "hidden",
-        style_name=style.name, font_file=font_path(), bond_px=used, layout=layout_for,
+        style_name=style.name, font_file=font_path(), bond_px=used, layout=layout_for, style=style,
     )
 
 

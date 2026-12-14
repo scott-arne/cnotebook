@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from contextlib import AbstractContextManager
-from typing import Any, Literal, NoReturn
+from typing import TYPE_CHECKING, Any, Literal, NoReturn
 
 from rdkit import Chem, rdBase
 
@@ -25,6 +25,9 @@ from cnotebook.engines.rdkit import match as _match
 from cnotebook.engines.rdkit import threed as _threed
 from cnotebook.engines.rdkit.canvas import RDKitCanvas
 from cnotebook.engines.rdkit.display import RDKitDisplay, measured_key
+
+if TYPE_CHECKING:
+    from cnotebook.styles import Style
 
 _DEFAULT_PREPARE = PrepareOptions()
 _DEFAULT_MCS = MCSOptions()
@@ -124,6 +127,10 @@ class RDKitEngine:
 
     def copy_display(self, display: RDKitDisplay) -> RDKitDisplay:
         return display.copy()
+
+    def display_style(self, display: RDKitDisplay) -> Style | None:
+        """The style :func:`~cnotebook.engines.rdkit.render.make_display` drew *display* with."""
+        return display.style
 
     def render_display(self, display: RDKitDisplay, ctx: Any) -> RenderedImage:
         fmt = ctx.image_format

@@ -8,7 +8,7 @@ import struct
 import zlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from rdkit import Chem
 from rdkit.Chem.Draw import rdMolDraw2D
@@ -17,6 +17,9 @@ from rdkit.Geometry import Point2D
 from cnotebook.core.types import Color
 from cnotebook.engines.rdkit.depict import bond_unit_length
 from cnotebook.engines.rdkit.style import LIBERATION_CAP_HEIGHT, TITLE_BASELINE_FACTOR, apply_draw_options
+
+if TYPE_CHECKING:
+    from cnotebook.styles import Style
 
 PNG_DPI = 144
 """Density OpenEye writes into every PNG, whatever the device pixel ratio."""
@@ -167,6 +170,7 @@ class RDKitDisplay:
     bond_px: float = 0.0
     highlight_layers: list[HighlightLayer] = field(default_factory=list)
     layout: Callable[[Chem.Mol], RDKitDisplay] | None = field(default=None, repr=False, compare=False)
+    style: Style | None = field(default=None, repr=False, compare=False)
 
     def copy(self) -> RDKitDisplay:
         """Deep copy, including the molecule, so a callback cannot reach the original."""
@@ -188,6 +192,7 @@ class RDKitDisplay:
             bond_px=self.bond_px,
             highlight_layers=_copy.deepcopy(self.highlight_layers),
             layout=self.layout,
+            style=self.style,
         )
 
     def title_band(self) -> float:
