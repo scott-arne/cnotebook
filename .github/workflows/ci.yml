@@ -114,7 +114,7 @@ jobs:
         if: env.LICENCE_RUN == 'true' && matrix.toolkits == 'both' && matrix.deps == 'minimum'
         run: |
           pip install --extra-index-url https://pypi.anaconda.org/openeye/simple ".[test]" \
-            "openeye-toolkits==${{ matrix.openeye_min }}" "rdkit==2024.9.1" \
+            "openeye-toolkits==${{ matrix.openeye_min }}" "rdkit==2025.9.2" \
             "pandas==${{ matrix.pandas_min }}" "oepandas==3.4.0" "rdpandas==1.0.0" \
             "polars==1.44.1" "oepolars==0.6.0" "rdpolars==1.0.0" \
             "anywidget==0.9.0" "ipython==8.0.0" "marimo==0.13.0"
@@ -130,6 +130,11 @@ jobs:
           # Fail rather than skip if the shell just installed cannot be found.
           CNOTEBOOK_REQUIRE_HEADLESS_SHELL: "1"
         run: |
+          # Ubuntu 24.04+ runners block the unprivileged user namespaces Chrome's sandbox needs,
+          # and the shell dies with SIGTRAP before loading a page.
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
           npx --yes playwright install --with-deps chromium-headless-shell
           python -m pytest -m browser tests/test_browser_smoke.py
       - name: Skipped notice
@@ -144,7 +149,7 @@ jobs:
         python: ["3.11", "3.12", "3.13"]
         deps: [latest]
         include:
-          # The RDKit floor from spec section 2, on the oldest supported Python.
+          # The RDKit floor (raised to 2025.09.2 at release), on the oldest supported Python.
           - python: "3.11"
             deps: minimum
     steps:
@@ -158,7 +163,7 @@ jobs:
       - name: Install (minimum)
         if: matrix.deps == 'minimum'
         run: |
-          pip install ".[test]" "rdkit==2024.9.1" "pandas==2.2.2" "rdpandas==1.0.0" \
+          pip install ".[test]" "rdkit==2025.9.2" "pandas==2.2.2" "rdpandas==1.0.0" \
             "polars==1.44.1" "rdpolars==1.0.0" "anywidget==0.9.0" "ipython==8.0.0" "marimo==0.13.0"
       - name: Run the Python suite
         run: python -m pytest -m "not browser"
@@ -168,5 +173,10 @@ jobs:
           # Fail rather than skip if the shell just installed cannot be found.
           CNOTEBOOK_REQUIRE_HEADLESS_SHELL: "1"
         run: |
+          # Ubuntu 24.04+ runners block the unprivileged user namespaces Chrome's sandbox needs,
+          # and the shell dies with SIGTRAP before loading a page.
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
           npx --yes playwright install --with-deps chromium-headless-shell
           python -m pytest -m browser tests/test_browser_smoke.py

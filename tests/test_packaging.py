@@ -28,7 +28,7 @@ _PYTHON_CLASSIFIERS = {
 }
 
 _OPENEYE = {"openeye-toolkits": ">=2025.2.1"}
-_RDKIT = {"rdkit": ">=2024.09.1"}
+_RDKIT = {"rdkit": ">=2025.09.2"}
 _PANDAS = {"pandas": ">=2.2.2"}
 _POLARS = {"polars": ">=1.44.1"}
 _NOTEBOOK = {"anywidget": ">=0.9.0", "ipython": ">=8.0.0", "marimo": ">=0.13.0"}

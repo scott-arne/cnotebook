@@ -2,7 +2,7 @@
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![OpenEye Toolkits](https://img.shields.io/badge/OpenEye-2025.2.1+-green.svg)](https://www.eyesopen.com/toolkits)
-[![RDKit](https://img.shields.io/badge/RDKit-2024.09.1+-green.svg)](https://www.rdkit.org)
+[![RDKit](https://img.shields.io/badge/RDKit-2025.09.2+-green.svg)](https://www.rdkit.org)
 
 **Author:** Scott Arne Johnson ([scott.arne.johnson@gmail.com](mailto:scott.arne.johnson@gmail.com))
 

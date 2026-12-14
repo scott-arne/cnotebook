@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `add_callback(func, engine=...)` and the `cnotebook_engine` callback attribute
 - DataFrame support for rdpandas and rdpolars through the shared `.chem` registry; `get_env().frame_providers`
 - Extras `openeye`, `rdkit`, `oepandas`, `oepolars`, `rdpandas`, `rdpolars` and `all`
+- The RDKit engine requires RDKit 2025.09.2 or later, for the drawing options its highlights use
 - Docs: engine selection, styles and presets, capability matrix, parity gallery, 5.0 migration guide
 - CI jobs for OpenEye only, RDKit only and both toolkits; import-isolation tests
 

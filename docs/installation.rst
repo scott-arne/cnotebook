@@ -10,7 +10,7 @@ CNotebook requires:
 - One of:
 
   - OpenEye Toolkits 2025.2.1 or later, with a valid licence
-  - RDKit 2024.09.1 or later
+  - RDKit 2025.09.2 or later
 
 CNotebook itself installs neither toolkit. Choose one, or both, through the extras below;
 see :doc:`engines` for how CNotebook picks between them.
@@ -54,15 +54,15 @@ so it needs no ``openeye`` beside it. Combine extras with a comma, for example
    * - ``cnotebook[openeye]``
      - ``openeye-toolkits>=2025.2.1``
    * - ``cnotebook[rdkit]``
-     - ``rdkit>=2024.09.1``
+     - ``rdkit>=2025.09.2``
    * - ``cnotebook[oepandas]``
      - OpenEye with pandas columns: ``openeye-toolkits>=2025.2.1``, ``pandas>=2.2.2``, ``oepandas>=3.4.0``
    * - ``cnotebook[oepolars]``
      - OpenEye with polars columns: ``openeye-toolkits>=2025.2.1``, ``polars>=1.44.1``, ``oepolars>=0.6.0``
    * - ``cnotebook[rdpandas]``
-     - RDKit with pandas columns: ``rdkit>=2024.09.1``, ``pandas>=2.2.2``, ``rdpandas>=1.0.0``
+     - RDKit with pandas columns: ``rdkit>=2025.09.2``, ``pandas>=2.2.2``, ``rdpandas>=1.0.0``
    * - ``cnotebook[rdpolars]``
-     - RDKit with polars columns: ``rdkit>=2024.09.1``, ``polars>=1.44.1``, ``rdpolars>=1.0.0``
+     - RDKit with polars columns: ``rdkit>=2025.09.2``, ``polars>=1.44.1``, ``rdpolars>=1.0.0``
    * - ``cnotebook[notebook]``
      - The interactive widgets (C3D and MolGrid in a notebook): ``anywidget>=0.9.0``,
        ``ipython>=8.0.0``, ``marimo>=0.13.0``
