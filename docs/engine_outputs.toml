@@ -9,3 +9,51 @@ id = "parity-gallery"
 kind = "shared"
 openeye = "_static/parity/*.png"
 used_by = ["docs/parity_gallery.rst"]
+
+[[output]]
+id = "quickstart-benzene"
+kind = "depiction"
+openeye = "_static/benzene.png"
+rdkit = "_static/rdkit/benzene.png"
+used_by = ["docs/quickstart.rst", "README.md"]
+source = "scripts/doc_examples/quickstart.py:benzene"
+
+[[output]]
+id = "quickstart-benzene-scaled"
+kind = "depiction"
+openeye = "_static/benzene_scaled.png"
+rdkit = "_static/rdkit/benzene_scaled.png"
+used_by = ["docs/quickstart.rst"]
+source = "scripts/doc_examples/quickstart.py:benzene_scaled"
+
+[[output]]
+id = "quickstart-table"
+kind = "table"
+rdkit = "_static/rdkit/tables/quickstart-table.html"
+used_by = ["docs/quickstart.rst"]
+source = "scripts/doc_examples/quickstart.py:quickstart_table"
+
+[[output]]
+id = "quickstart-marimo-ui"
+kind = "screenshot"
+openeye = "_static/marimo_ui_dataframe.png"
+rdkit = "_static/rdkit/marimo_ui_dataframe.png"
+used_by = ["docs/quickstart.rst"]
+source = "scripts/doc_examples/marimo/quickstart_ui.py"
+viewport = [1238, 900]
+scale = 1
+wait_for = "table img"
+actions = [["wait", 2000]]
+capture = ".output-area:has(marimo-table)"
+
+[[output]]
+id = "quickstart-small-molgrid"
+kind = "screenshot"
+openeye = "_static/small_molgrid.png"
+rdkit = "_static/rdkit/small_molgrid.png"
+used_by = ["docs/quickstart.rst"]
+source = "scripts/doc_examples/quickstart.py:small_molgrid"
+viewport = [1092, 472]
+scale = 1
+wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
+actions = [["wait", 500]]
