@@ -49,13 +49,12 @@ class FrameProvider:
     owns_dtype: Callable[[Any], bool]
 
 
-# (library, toolkit, first release with protocol v1) per package. The rd packages carry
-# 0.1.0 until their 1.0.0 release (spec I4), so 0.1.0 is the floor during development.
+# (library, toolkit, first release with protocol v1) per package.
 _PACKAGES: dict[str, tuple[Literal["pandas", "polars"], Literal["openeye", "rdkit"], str]] = {
     "oepandas": ("pandas", "openeye", "3.4.0"),
     "oepolars": ("polars", "openeye", "0.6.0"),
-    "rdpandas": ("pandas", "rdkit", "0.1.0"),
-    "rdpolars": ("polars", "rdkit", "0.1.0"),
+    "rdpandas": ("pandas", "rdkit", "1.0.0"),
+    "rdpolars": ("polars", "rdkit", "1.0.0"),
 }
 
 _PROVIDERS: dict[str, dict[str, FrameProvider]] = {"pandas": {}, "polars": {}}

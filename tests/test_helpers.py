@@ -281,6 +281,20 @@ class TestHighlightSmarts:
         with pytest.raises(ValueError, match="Length of style sequence"):
             highlight_smarts(_mol("CCO"), ["C", "O"], style=[oedepict.OEHighlightStyle_Stick])
 
+    def test_uses_the_configured_style(self):
+        """Without opts the display is drawn with the global context's style, not always ``openeye``."""
+        from cnotebook.core.context import cnotebook_context
+        from cnotebook.styles import OPENEYE
+
+        global_ctx = cnotebook_context.get()
+        previous = global_ctx.style
+        try:
+            global_ctx.style = OPENEYE.derive("configured", bond_width=4.0)
+            display = highlight_smarts(_mol("c1ccccc1O"), "O")
+        finally:
+            global_ctx.style = previous
+        assert get_engine("openeye").display_style(display).name == "configured"
+
 
 class TestIntegration:
     """Integration tests for helper functions"""

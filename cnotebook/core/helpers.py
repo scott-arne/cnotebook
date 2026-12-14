@@ -3,7 +3,7 @@ import re
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any, TypeAlias
 
-from cnotebook.core.context import CNotebookContext, cnotebook_context
+from cnotebook.core.context import DEFERRED, CNotebookContext, cnotebook_context
 from cnotebook.core.errors import MixedToolkitError, warn
 from cnotebook.core.render import Depiction, make_depiction
 from cnotebook.core.types import (
@@ -213,12 +213,13 @@ def _default_highlight_context() -> CNotebookContext:
     """Context equal to OpenEye's ``OE2DMolDisplayOptions()`` defaults.
 
     4.x built ``highlight_smarts`` displays from those defaults when no options were given;
-    as a context, either engine can build them.
+    as a context, either engine can build them. The style is deferred, so the configured
+    style applies.
     """
     return CNotebookContext(
         width=0, height=0, min_width=None, min_height=None, max_width=None, max_height=None,
         auto_scale=True, atom_label_font_scale=1.0, title_font_scale=1.0,
-        bond_width_scaling=False, title=True, scope="local",
+        bond_width_scaling=False, title=True, style=DEFERRED, scope="local",
     )
 
 
