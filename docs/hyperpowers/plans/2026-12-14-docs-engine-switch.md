@@ -946,7 +946,7 @@ git commit -m "docs: give the MolGrid guide an RDKit version"
 
 **Risk tier:** standard — new example module, three generated viewer pages and a page conversion
 
-**Depends on:** Task 7
+**Depends on:** Task 6, Task 7
 
 **Files:**
 - Modify: `docs/c3d.rst`, `docs/engine_outputs.toml`, `tests/test_docs_engine_switch.py`, `tests/test_docs.py:137-150` (the C3D document glob)
@@ -973,7 +973,7 @@ git commit -m "docs: give the C3D guide an RDKit version"
 
 **Risk tier:** standard — four new screenshots and the README restructure into per-engine blocks
 
-**Depends on:** Task 6, Task 8, Task 15
+**Depends on:** Task 6, Task 7, Task 8, Task 15
 
 **Files:**
 - Modify: `README.md`, `docs/engine_outputs.toml`, `tests/test_docs_engine_switch.py`
