@@ -537,12 +537,14 @@ Assumption: Playwright's Node API can drive the MolGrid widget and a `marimo exp
 Write a throwaway probe under `$TMPDIR/docs-probe/` (not committed). It covers three cases:
 
 1. **MolGrid selection.** An RDKit `MolGrid` of 6 molecules from `Chem.MolFromSmiles`, saved with `MolGrid.save()`. One job clicks the first card's selection control and captures the grid.
-2. **marimo export.** A marimo app holding an rdpandas frame of 3 molecules shown with `mo.ui.table`, exported with `venv/bin/python -m marimo export html app.py -o app.html`, captured after the table renders.
-3. **1JFF in C3D.** Download `https://files.rcsb.org/download/1JFF.pdb` to `~/.cache/cnotebook-docs/1JFF.pdb`. Load the protein with `Chem.MolFromPDBFile(path, removeHs=False)`, and the TA1 ligand split from it by residue name (`Chem.SplitMolByPDBResidues`, or the residue-selection helper RDKit offers). Build `C3D().add_molecule(protein, name="1JFF").add_molecule(ligand, name="TA1")`, save it with `C3D.save()`, and capture it after a 3000 ms wait.
+2. **marimo export.** A marimo app holding an rdpandas frame of 3 molecules shown as the cell's last expression (as the docs show frames), exported with `venv/bin/python -m marimo export html app.py -o app.html`, captured after the table renders.
+3. **1JFF in C3D.** Download `https://files.rcsb.org/download/1JFF.pdb` to `~/.cache/cnotebook-docs/1JFF.pdb`. Load the protein with `Chem.MolFromPDBFile(path, removeHs=False)`, and the TA1 ligand split from it by residue name (`Chem.SplitMolByPDBResidues`, or the residue-selection helper RDKit offers). Build `C3D().add_molecule(protein, name="1JFF").add_molecule(ligand, name="TA1").set_preset("sites")` (the preset every C3D example in the docs uses), save it with `C3D.save()`, and capture it after a 3000 ms wait.
 
 Run `node scripts/capture_doc_screens.mjs $TMPDIR/docs-probe/jobs.json`. Read the three PNGs.
 
 Pass means all three exist and show, respectively: a grid with one visibly selected card; a rendered marimo table with molecule images; and the tubulin cartoon with the ligand.
+
+Correction (2026-12-14): the first probe run wrapped the frame in `mo.ui.table(df)`, which bypasses cnotebook's marimo formatter for both engines and showed Mol repr text, and drew C3D with no preset, which gives all-atom lines. The user approved changing cases 2 and 3 to the forms the docs use, shown above.
 
 If any probe fails (an error, a blank canvas, an unselectable card or an empty export), stop and report BLOCKED with the failing case and its output. This is a plan conflict for the user, per the spec.
 
