@@ -92,7 +92,7 @@ def molecule_frame() -> pd.DataFrame:
     df.chem.as_molecule("Molecule", inplace=True)
 
     # Molecular weight from RDKit
-    df["MolWt"] = [Descriptors.MolWt(mol) for mol in df["Molecule"]]
+    df["MolWt"] = [round(Descriptors.MolWt(mol), 3) for mol in df["Molecule"]]
     return df
 
 
