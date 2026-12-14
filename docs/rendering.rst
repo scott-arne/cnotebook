@@ -86,7 +86,7 @@ Query Molecules
 .. engine:: rdkit
 
     Query molecules, such as the RDKit ``Chem.Mol`` objects ``Chem.MolFromSmarts`` returns,
-    can also be displayed. This SMARTS is the query in ``examples/assets/egfr_template.mol``:
+    can also be displayed. This SMARTS draws the query in ``examples/assets/egfr_template.mol``:
     a pyrimidine with two heavy-atom substituents joined by ring bonds of any order.
 
     .. code-block:: python
