@@ -164,3 +164,31 @@ viewport = [1092, 892]
 scale = 1
 wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
 actions = [["wait", 500]]
+
+[[output]]
+id = "dataframes-pandas-molecules"
+kind = "table"
+rdkit = "_static/rdkit/tables/dataframes-pandas-molecules.html"
+used_by = ["docs/dataframes.rst"]
+source = "scripts/doc_examples/dataframes.py:pandas_molecules"
+
+[[output]]
+id = "dataframes-pandas-highlight-a"
+kind = "table"
+rdkit = "_static/rdkit/tables/dataframes-pandas-highlight-a.html"
+used_by = ["docs/dataframes.rst"]
+source = "scripts/doc_examples/dataframes.py:pandas_highlight_a"
+
+[[output]]
+id = "dataframes-pandas-highlight-b"
+kind = "table"
+rdkit = "_static/rdkit/tables/dataframes-pandas-highlight-b.html"
+used_by = ["docs/dataframes.rst"]
+source = "scripts/doc_examples/dataframes.py:pandas_highlight_b"
+
+[[output]]
+id = "dataframes-pandas-highlight-c"
+kind = "table"
+rdkit = "_static/rdkit/tables/dataframes-pandas-highlight-c.html"
+used_by = ["docs/dataframes.rst"]
+source = "scripts/doc_examples/dataframes.py:pandas_highlight_c"

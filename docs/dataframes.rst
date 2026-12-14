@@ -13,132 +13,171 @@ Pandas Integration
 Prerequisites
 ^^^^^^^^^^^^^
 
-.. code-block:: bash
+.. engine:: openeye
 
-    pip install "cnotebook[oepandas]"    # OpenEye molecules
-    pip install "cnotebook[rdpandas]"    # RDKit molecules
+    .. code-block:: bash
 
-The examples in this section use OpenEye molecules; see `RDKit columns (rdpandas and rdpolars)`_
-for RDKit.
+        pip install "cnotebook[oepandas]"    # OpenEye molecules
+
+.. engine:: rdkit
+
+    .. code-block:: bash
+
+        pip install "cnotebook[rdpandas]"    # RDKit molecules
+
+.. engine:: openeye
+
+    The examples in this section use OpenEye molecules; see `RDKit columns (rdpandas and rdpolars)`_
+    for RDKit.
+
+.. engine:: rdkit
+
+    The examples in this section use RDKit molecules held in rdpandas ``rdmolecule`` columns.
 
 Creating Molecule Columns
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Convert SMILES strings to molecule objects:
 
-.. code-block:: python
+.. engine:: openeye
 
-    import cnotebook
-    import oepandas as oepd
-    import pandas as pd
+    .. code-block:: python
 
-    df = pd.DataFrame({
-        "Name": ["Benzene", "Pyridine", "Pyrimidine"],
-        "Molecule": ["c1ccccc1", "c1cnccc1", "n1cnccc1"]
-    })
+        import cnotebook
+        import oepandas as oepd
+        import pandas as pd
 
-    # Convert SMILES column to molecules (in place)
-    df.chem.as_molecule("Molecule", inplace=True)
+        df = pd.DataFrame({
+            "Name": ["Benzene", "Pyridine", "Pyrimidine"],
+            "Molecule": ["c1ccccc1", "c1cnccc1", "n1cnccc1"]
+        })
 
-    # Display the DataFrame
-    df
+        # Convert SMILES column to molecules (in place)
+        df.chem.as_molecule("Molecule", inplace=True)
 
-You should see:
+        # Display the DataFrame
+        df
 
-.. raw:: html
+    You should see:
 
-    <div class="lm-Widget jp-RenderedHTMLCommon jp-RenderedHTML jp-mod-trusted jp-OutputArea-output" data-mime-type="text/html"><table border="1" class="dataframe">
-      <thead>
-        <tr style="text-align: right;">
-          <th></th>
-          <th>Name</th>
-          <th style="min-width: 0.0;">Molecule</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <th>0</th>
-          <td>Benzene</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+    .. raw:: html
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 12:59:39 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.93" y1="100.95" x2="99.20" y2="93.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="114.92" y1="117.80" x2="114.92" y2="102.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    </svg>
+        <div class="lm-Widget jp-RenderedHTMLCommon jp-RenderedHTML jp-mod-trusted jp-OutputArea-output" data-mime-type="text/html"><table border="1" class="dataframe">
+          <thead>
+            <tr style="text-align: right;">
+              <th></th>
+              <th>Name</th>
+              <th style="min-width: 0.0;">Molecule</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>0</th>
+              <td>Benzene</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-        </tr>
-        <tr>
-          <th>1</th>
-          <td>Pyridine</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 12:59:39 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.93" y1="100.95" x2="99.20" y2="93.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="114.92" y1="117.80" x2="114.92" y2="102.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        </svg>
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 12:59:39 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="92.56" y1="97.06" x2="85.93" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="92.56" y1="97.06" x2="99.20" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.80" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="114.92" y1="102.42" x2="114.92" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <text x="100.00" y="90.36" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    </svg>
+        </div></td>
+            </tr>
+            <tr>
+              <th>1</th>
+              <td>Pyridine</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-        </tr>
-        <tr>
-          <th>2</th>
-          <td>Pyrimidine</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 12:59:39 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="92.56" y1="97.06" x2="85.93" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="92.56" y1="97.06" x2="99.20" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.80" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="114.92" y1="102.42" x2="114.92" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <text x="100.00" y="90.36" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        </svg>
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 12:59:39 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <line x1="109.76" y1="127.02" x2="114.23" y2="124.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="127.02" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.47" y1="123.03" x2="114.11" y2="119.22" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.47" y1="123.03" x2="100.83" y2="126.84" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="110.11" x2="119.52" y2="115.33" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="110.11" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.44" y1="97.06" x2="114.07" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.44" y1="97.06" x2="100.80" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="80.48" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.81" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.08" y1="102.42" x2="85.08" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <text x="119.52" y="124.39" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    <text x="100.00" y="90.35" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    </svg>
+        </div></td>
+            </tr>
+            <tr>
+              <th>2</th>
+              <td>Pyrimidine</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-        </tr>
-      </tbody>
-    </table></div>
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 12:59:39 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <line x1="109.76" y1="127.02" x2="114.23" y2="124.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="127.02" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.47" y1="123.03" x2="114.11" y2="119.22" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.47" y1="123.03" x2="100.83" y2="126.84" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="110.11" x2="119.52" y2="115.33" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="110.11" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.44" y1="97.06" x2="114.07" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.44" y1="97.06" x2="100.80" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="80.48" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.81" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.08" y1="102.42" x2="85.08" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <text x="119.52" y="124.39" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        <text x="100.00" y="90.35" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        </svg>
+
+        </div></td>
+            </tr>
+          </tbody>
+        </table></div>
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        import cnotebook
+        import pandas as pd
+        import rdpandas
+
+        df = pd.DataFrame({
+            "Name": ["Benzene", "Pyridine", "Pyrimidine"],
+            "Molecule": ["c1ccccc1", "c1cnccc1", "n1cnccc1"]
+        })
+
+        # Convert SMILES column to molecules (in place)
+        df.chem.as_molecule("Molecule", inplace=True)
+
+        # Display the DataFrame
+        df
+
+    You should see:
+
+    .. raw:: html
+        :file: _static/rdkit/tables/dataframes-pandas-molecules.html
 
 .. note::
     Molecule columns automatically render as chemical structures when displaying
@@ -148,29 +187,59 @@ You should see:
 Creating Query Columns
 ^^^^^^^^^^^^^^^^^^^^^^
 
-OEPandas query columns use ``QueryDtype`` and render through the same CNotebook
-depiction path as molecule columns:
+.. engine:: openeye
 
-.. code-block:: python
+    OEPandas query columns use ``QueryDtype`` and render through the same CNotebook
+    depiction path as molecule columns:
 
-    import cnotebook
-    import oepandas as oepd
-    import pandas as pd
+    .. code-block:: python
 
-    queries = pd.DataFrame({
-        "Name": ["Alcohol query", "Nitrogen query"],
-        "Query": ["[#6]-[#8]", "[#7]"],
-    })
+        import cnotebook
+        import oepandas as oepd
+        import pandas as pd
 
-    queries.chem.as_query("Query", inplace=True)
-    queries["Query"].chem.set_render_options(image_format="svg", title=False)
-    queries
+        queries = pd.DataFrame({
+            "Name": ["Alcohol query", "Nitrogen query"],
+            "Query": ["[#6]-[#8]", "[#7]"],
+        })
+
+        queries.chem.as_query("Query", inplace=True)
+        queries["Query"].chem.set_render_options(image_format="svg", title=False)
+        queries
+
+.. engine:: rdkit
+
+    rdpandas query columns use ``QueryDtype`` and render through the same CNotebook
+    depiction path as molecule columns:
+
+    .. code-block:: python
+
+        import cnotebook
+        import pandas as pd
+        import rdpandas
+
+        queries = pd.DataFrame({
+            "Name": ["Alcohol query", "Nitrogen query"],
+            "Query": ["[#6]-[#8]", "[#7]"],
+        })
+
+        queries.chem.as_query("Query", inplace=True)
+        queries["Query"].chem.set_render_options(image_format="svg", title=False)
+        queries
 
 Substructure Highlighting
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-You can highlight a substructures within a DataFrame column using SMARTS. By default this uses ball-and-stick-style
-highlighting that supports overlapping matches, using the ``oechem.OEGetLightColors()`` scheme.
+.. engine:: openeye
+
+    You can highlight a substructures within a DataFrame column using SMARTS. By default this uses ball-and-stick-style
+    highlighting that supports overlapping matches, using the ``oechem.OEGetLightColors()`` scheme.
+
+.. engine:: rdkit
+
+    You can highlight substructures within a DataFrame column using SMARTS. By default this uses ball-and-stick-style
+    highlighting that supports overlapping matches, cycling through the ``highlight_palette`` of the active style
+    (eight light colours under the default ``openeye`` style).
 
 .. code-block:: python
 
@@ -182,112 +251,119 @@ highlighting that supports overlapping matches, using the ``oechem.OEGetLightCol
 
 Outputs:
 
-.. raw:: html
+.. engine:: openeye
 
-    <div class="lm-Widget jp-RenderedHTMLCommon jp-RenderedHTML jp-mod-trusted jp-OutputArea-output" data-mime-type="text/html"><table border="1" class="dataframe">
-      <thead>
-        <tr style="text-align: right;">
-          <th></th>
-          <th>Name</th>
-          <th style="min-width: 0.0;">Molecule</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <th>0</th>
-          <td>Benzene</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+    .. raw:: html
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 14:25:15 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <circle cx="80.48" cy="98.80" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
-    <circle cx="80.48" cy="121.42" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
-    <circle cx="100.00" cy="132.61" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
-    <circle cx="119.52" cy="121.42" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
-    <circle cx="119.52" cy="98.80" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
-    <circle cx="100.00" cy="87.39" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
-    <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.93" y1="100.95" x2="99.20" y2="93.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="114.92" y1="117.80" x2="114.92" y2="102.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    </svg>
+        <div class="lm-Widget jp-RenderedHTMLCommon jp-RenderedHTML jp-mod-trusted jp-OutputArea-output" data-mime-type="text/html"><table border="1" class="dataframe">
+          <thead>
+            <tr style="text-align: right;">
+              <th></th>
+              <th>Name</th>
+              <th style="min-width: 0.0;">Molecule</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>0</th>
+              <td>Benzene</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-        </tr>
-        <tr>
-          <th>1</th>
-          <td>Pyridine</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 14:25:15 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <circle cx="80.48" cy="98.80" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
+        <circle cx="80.48" cy="121.42" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
+        <circle cx="100.00" cy="132.61" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
+        <circle cx="119.52" cy="121.42" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
+        <circle cx="119.52" cy="98.80" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
+        <circle cx="100.00" cy="87.39" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
+        <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.93" y1="100.95" x2="99.20" y2="93.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="114.92" y1="117.80" x2="114.92" y2="102.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        </svg>
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 14:25:15 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="92.56" y1="97.06" x2="85.93" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="92.56" y1="97.06" x2="99.20" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.80" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="114.92" y1="102.42" x2="114.92" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <text x="100.00" y="90.36" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    </svg>
+        </div></td>
+            </tr>
+            <tr>
+              <th>1</th>
+              <td>Pyridine</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-        </tr>
-        <tr>
-          <th>2</th>
-          <td>Pyrimidine</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 14:25:15 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="92.56" y1="97.06" x2="85.93" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="92.56" y1="97.06" x2="99.20" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.80" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="114.92" y1="102.42" x2="114.92" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <text x="100.00" y="90.36" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        </svg>
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 14:25:15 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <line x1="109.76" y1="127.02" x2="114.23" y2="124.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="127.02" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.47" y1="123.03" x2="114.11" y2="119.22" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.47" y1="123.03" x2="100.83" y2="126.84" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="110.11" x2="119.52" y2="115.33" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="110.11" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.44" y1="97.06" x2="114.07" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.44" y1="97.06" x2="100.80" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="80.48" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.81" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.08" y1="102.42" x2="85.08" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <text x="119.52" y="124.39" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    <text x="100.00" y="90.35" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    </svg>
+        </div></td>
+            </tr>
+            <tr>
+              <th>2</th>
+              <td>Pyrimidine</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-        </tr>
-      </tbody>
-    </table></div>
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 14:25:15 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <line x1="109.76" y1="127.02" x2="114.23" y2="124.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="127.02" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.47" y1="123.03" x2="114.11" y2="119.22" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.47" y1="123.03" x2="100.83" y2="126.84" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="110.11" x2="119.52" y2="115.33" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="110.11" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.44" y1="97.06" x2="114.07" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.44" y1="97.06" x2="100.80" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="80.48" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.81" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.08" y1="102.42" x2="85.08" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <text x="119.52" y="124.39" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        <text x="100.00" y="90.35" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        </svg>
+
+        </div></td>
+            </tr>
+          </tbody>
+        </table></div>
+
+.. engine:: rdkit
+
+    .. raw:: html
+        :file: _static/rdkit/tables/dataframes-pandas-highlight-a.html
 
 .. note::
     Highlighting persists until you remove it with ``df.chem.clear_formatting_rules()`` for a DataFrame or
@@ -295,114 +371,129 @@ Outputs:
 
 You can also use any of the normal highlighting capabilities:
 
-.. code-block:: python
+.. engine:: openeye
 
-    # Highlight using normal stick highlighting
-    df.Molecule.chem.highlight("c1ccccc1", style=oedepict.OEHighlightStyle_Stick, color=oechem.OELightBlue)
+    .. code-block:: python
 
-    # Display the DataFrame
-    df
+        # Highlight using normal stick highlighting
+        df.Molecule.chem.highlight("c1ccccc1", style=oedepict.OEHighlightStyle_Stick, color=oechem.OELightBlue)
 
-.. raw:: html
+        # Display the DataFrame
+        df
 
-    <div class="lm-Widget jp-RenderedHTMLCommon jp-RenderedHTML jp-mod-trusted jp-OutputArea-output" data-mime-type="text/html"><table border="1" class="dataframe">
-      <thead>
-        <tr style="text-align: right;">
-          <th></th>
-          <th>Name</th>
-          <th style="min-width: 0.0;">Molecule</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <th>0</th>
-          <td>Benzene</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+    .. raw:: html
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 14:41:28 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="#a0a0ff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="#a0a0ff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="#a0a0ff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="#a0a0ff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="#a0a0ff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="#a0a0ff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.93" y1="100.95" x2="99.20" y2="93.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="114.92" y1="117.80" x2="114.92" y2="102.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    </svg>
+        <div class="lm-Widget jp-RenderedHTMLCommon jp-RenderedHTML jp-mod-trusted jp-OutputArea-output" data-mime-type="text/html"><table border="1" class="dataframe">
+          <thead>
+            <tr style="text-align: right;">
+              <th></th>
+              <th>Name</th>
+              <th style="min-width: 0.0;">Molecule</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>0</th>
+              <td>Benzene</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-        </tr>
-        <tr>
-          <th>1</th>
-          <td>Pyridine</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 14:41:28 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="#a0a0ff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="#a0a0ff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="#a0a0ff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="#a0a0ff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="#a0a0ff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="#a0a0ff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.93" y1="100.95" x2="99.20" y2="93.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="114.92" y1="117.80" x2="114.92" y2="102.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        </svg>
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 14:41:28 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="92.56" y1="97.06" x2="85.93" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="92.56" y1="97.06" x2="99.20" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.80" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="114.92" y1="102.42" x2="114.92" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <text x="100.00" y="90.36" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    </svg>
+        </div></td>
+            </tr>
+            <tr>
+              <th>1</th>
+              <td>Pyridine</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-        </tr>
-        <tr>
-          <th>2</th>
-          <td>Pyrimidine</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 14:41:28 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="92.56" y1="97.06" x2="85.93" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="92.56" y1="97.06" x2="99.20" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.80" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="114.92" y1="102.42" x2="114.92" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <text x="100.00" y="90.36" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        </svg>
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 14:41:28 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <line x1="109.76" y1="127.02" x2="114.23" y2="124.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="127.02" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.47" y1="123.03" x2="114.11" y2="119.22" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.47" y1="123.03" x2="100.83" y2="126.84" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="110.11" x2="119.52" y2="115.33" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="110.11" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.44" y1="97.06" x2="114.07" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.44" y1="97.06" x2="100.80" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="80.48" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.81" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.08" y1="102.42" x2="85.08" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <text x="119.52" y="124.39" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    <text x="100.00" y="90.35" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    </svg>
+        </div></td>
+            </tr>
+            <tr>
+              <th>2</th>
+              <td>Pyrimidine</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-        </tr>
-      </tbody>
-    </table></div>
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 14:41:28 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <line x1="109.76" y1="127.02" x2="114.23" y2="124.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="127.02" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.47" y1="123.03" x2="114.11" y2="119.22" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.47" y1="123.03" x2="100.83" y2="126.84" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="110.11" x2="119.52" y2="115.33" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="110.11" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.44" y1="97.06" x2="114.07" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.44" y1="97.06" x2="100.80" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="80.48" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.81" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.08" y1="102.42" x2="85.08" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <text x="119.52" y="124.39" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        <text x="100.00" y="90.35" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        </svg>
+
+        </div></td>
+            </tr>
+          </tbody>
+        </table></div>
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        # Highlight using normal stick highlighting
+        df.Molecule.chem.highlight("c1ccccc1", style="stick", color="#a0a0ff")  # Light blue
+
+        # Display the DataFrame
+        df
+
+    .. raw:: html
+        :file: _static/rdkit/tables/dataframes-pandas-highlight-b.html
 
 Finally, you can highlight a substructure based on the value in another column, rather than a fixed pattern:
 
@@ -417,227 +508,243 @@ Finally, you can highlight a substructure based on the value in another column, 
     # Display the DataFrame
     df
 
-.. raw:: html
+.. engine:: openeye
 
-    <div class="lm-Widget jp-RenderedHTMLCommon jp-RenderedHTML jp-mod-trusted jp-OutputArea-output" data-mime-type="text/html"><table border="1" class="dataframe">
-      <thead>
-        <tr style="text-align: right;">
-          <th></th>
-          <th>Name</th>
-          <th style="min-width: 0.0;">Molecule</th>
-          <th>Pattern</th>
-          <th style="min-width: 200.0;">highlighted_substructures</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <th>0</th>
-          <td>Benzene</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+    .. raw:: html
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 14:47:29 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.93" y1="100.95" x2="99.20" y2="93.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="114.92" y1="117.80" x2="114.92" y2="102.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    </svg>
+        <div class="lm-Widget jp-RenderedHTMLCommon jp-RenderedHTML jp-mod-trusted jp-OutputArea-output" data-mime-type="text/html"><table border="1" class="dataframe">
+          <thead>
+            <tr style="text-align: right;">
+              <th></th>
+              <th>Name</th>
+              <th style="min-width: 0.0;">Molecule</th>
+              <th>Pattern</th>
+              <th style="min-width: 200.0;">highlighted_substructures</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>0</th>
+              <td>Benzene</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-          <td>cc</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 14:47:29 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.93" y1="100.95" x2="99.20" y2="93.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="114.92" y1="117.80" x2="114.92" y2="102.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        </svg>
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 14:47:29 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="#e5c49b" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="#f2ef9b" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="#dae387" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="#b6d9ab" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="#a1d2b6" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <path d="M 80.48 98.80 L 80.48 92.80 A 6.00 6.00 0 0 1 85.68 95.80 z" &nbsp;&nbsp;fill="#db9ca9"></path>
-    <path d="M 80.48 98.80 L 85.68 95.80 A 6.00 6.00 0 0 1 85.68 101.80 z" &nbsp;&nbsp;fill="#e5c49b"></path>
-    <path d="M 80.48 98.80 L 85.68 101.80 A 6.00 6.00 0 0 1 80.48 104.80 z" &nbsp;&nbsp;fill="#db9ca9"></path>
-    <path d="M 80.48 98.80 L 80.48 104.80 A 6.00 6.00 0 0 1 75.29 101.80 z" &nbsp;&nbsp;fill="#e5c49b"></path>
-    <path d="M 80.48 98.80 L 75.29 101.80 A 6.00 6.00 0 0 1 75.29 95.80 z" &nbsp;&nbsp;fill="#db9ca9"></path>
-    <path d="M 80.48 98.80 L 75.29 95.80 A 6.00 6.00 0 0 1 80.48 92.80 z" &nbsp;&nbsp;fill="#e5c49b"></path>
-    <path d="M 80.48 121.42 L 80.48 115.42 A 6.00 6.00 0 0 1 85.68 118.42 z" &nbsp;&nbsp;fill="#e5c49b"></path>
-    <path d="M 80.48 121.42 L 85.68 118.42 A 6.00 6.00 0 0 1 85.68 124.42 z" &nbsp;&nbsp;fill="#f2ef9b"></path>
-    <path d="M 80.48 121.42 L 85.68 124.42 A 6.00 6.00 0 0 1 80.48 127.42 z" &nbsp;&nbsp;fill="#e5c49b"></path>
-    <path d="M 80.48 121.42 L 80.48 127.42 A 6.00 6.00 0 0 1 75.29 124.42 z" &nbsp;&nbsp;fill="#f2ef9b"></path>
-    <path d="M 80.48 121.42 L 75.29 124.42 A 6.00 6.00 0 0 1 75.29 118.42 z" &nbsp;&nbsp;fill="#e5c49b"></path>
-    <path d="M 80.48 121.42 L 75.29 118.42 A 6.00 6.00 0 0 1 80.48 115.42 z" &nbsp;&nbsp;fill="#f2ef9b"></path>
-    <path d="M 100.00 132.61 L 100.00 126.61 A 6.00 6.00 0 0 1 105.20 129.61 z" &nbsp;&nbsp;fill="#f2ef9b"></path>
-    <path d="M 100.00 132.61 L 105.20 129.61 A 6.00 6.00 0 0 1 105.20 135.61 z" &nbsp;&nbsp;fill="#dae387"></path>
-    <path d="M 100.00 132.61 L 105.20 135.61 A 6.00 6.00 0 0 1 100.00 138.61 z" &nbsp;&nbsp;fill="#f2ef9b"></path>
-    <path d="M 100.00 132.61 L 100.00 138.61 A 6.00 6.00 0 0 1 94.80 135.61 z" &nbsp;&nbsp;fill="#dae387"></path>
-    <path d="M 100.00 132.61 L 94.80 135.61 A 6.00 6.00 0 0 1 94.80 129.61 z" &nbsp;&nbsp;fill="#f2ef9b"></path>
-    <path d="M 100.00 132.61 L 94.80 129.61 A 6.00 6.00 0 0 1 100.00 126.61 z" &nbsp;&nbsp;fill="#dae387"></path>
-    <path d="M 119.52 121.42 L 119.52 115.42 A 6.00 6.00 0 0 1 124.71 118.42 z" &nbsp;&nbsp;fill="#dae387"></path>
-    <path d="M 119.52 121.42 L 124.71 118.42 A 6.00 6.00 0 0 1 124.71 124.42 z" &nbsp;&nbsp;fill="#b6d9ab"></path>
-    <path d="M 119.52 121.42 L 124.71 124.42 A 6.00 6.00 0 0 1 119.52 127.42 z" &nbsp;&nbsp;fill="#dae387"></path>
-    <path d="M 119.52 121.42 L 119.52 127.42 A 6.00 6.00 0 0 1 114.32 124.42 z" &nbsp;&nbsp;fill="#b6d9ab"></path>
-    <path d="M 119.52 121.42 L 114.32 124.42 A 6.00 6.00 0 0 1 114.32 118.42 z" &nbsp;&nbsp;fill="#dae387"></path>
-    <path d="M 119.52 121.42 L 114.32 118.42 A 6.00 6.00 0 0 1 119.52 115.42 z" &nbsp;&nbsp;fill="#b6d9ab"></path>
-    <path d="M 119.52 98.80 L 119.52 92.80 A 6.00 6.00 0 0 1 124.71 95.80 z" &nbsp;&nbsp;fill="#b6d9ab"></path>
-    <path d="M 119.52 98.80 L 124.71 95.80 A 6.00 6.00 0 0 1 124.71 101.80 z" &nbsp;&nbsp;fill="#a1d2b6"></path>
-    <path d="M 119.52 98.80 L 124.71 101.80 A 6.00 6.00 0 0 1 119.52 104.80 z" &nbsp;&nbsp;fill="#b6d9ab"></path>
-    <path d="M 119.52 98.80 L 119.52 104.80 A 6.00 6.00 0 0 1 114.32 101.80 z" &nbsp;&nbsp;fill="#a1d2b6"></path>
-    <path d="M 119.52 98.80 L 114.32 101.80 A 6.00 6.00 0 0 1 114.32 95.80 z" &nbsp;&nbsp;fill="#b6d9ab"></path>
-    <path d="M 119.52 98.80 L 114.32 95.80 A 6.00 6.00 0 0 1 119.52 92.80 z" &nbsp;&nbsp;fill="#a1d2b6"></path>
-    <path d="M 100.00 87.39 L 100.00 81.39 A 6.00 6.00 0 0 1 105.20 84.39 z" &nbsp;&nbsp;fill="#db9ca9"></path>
-    <path d="M 100.00 87.39 L 105.20 84.39 A 6.00 6.00 0 0 1 105.20 90.39 z" &nbsp;&nbsp;fill="#a1d2b6"></path>
-    <path d="M 100.00 87.39 L 105.20 90.39 A 6.00 6.00 0 0 1 100.00 93.39 z" &nbsp;&nbsp;fill="#db9ca9"></path>
-    <path d="M 100.00 87.39 L 100.00 93.39 A 6.00 6.00 0 0 1 94.80 90.39 z" &nbsp;&nbsp;fill="#a1d2b6"></path>
-    <path d="M 100.00 87.39 L 94.80 90.39 A 6.00 6.00 0 0 1 94.80 84.39 z" &nbsp;&nbsp;fill="#db9ca9"></path>
-    <path d="M 100.00 87.39 L 94.80 84.39 A 6.00 6.00 0 0 1 100.00 81.39 z" &nbsp;&nbsp;fill="#a1d2b6"></path>
-    <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.93" y1="100.95" x2="99.20" y2="93.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="114.92" y1="117.80" x2="114.92" y2="102.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    </svg>
+        </div></td>
+              <td>cc</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-        </tr>
-        <tr>
-          <th>1</th>
-          <td>Pyridine</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 14:47:29 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="#e5c49b" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="#f2ef9b" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="#dae387" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="#b6d9ab" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="#a1d2b6" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <path d="M 80.48 98.80 L 80.48 92.80 A 6.00 6.00 0 0 1 85.68 95.80 z" &nbsp;&nbsp;fill="#db9ca9"></path>
+        <path d="M 80.48 98.80 L 85.68 95.80 A 6.00 6.00 0 0 1 85.68 101.80 z" &nbsp;&nbsp;fill="#e5c49b"></path>
+        <path d="M 80.48 98.80 L 85.68 101.80 A 6.00 6.00 0 0 1 80.48 104.80 z" &nbsp;&nbsp;fill="#db9ca9"></path>
+        <path d="M 80.48 98.80 L 80.48 104.80 A 6.00 6.00 0 0 1 75.29 101.80 z" &nbsp;&nbsp;fill="#e5c49b"></path>
+        <path d="M 80.48 98.80 L 75.29 101.80 A 6.00 6.00 0 0 1 75.29 95.80 z" &nbsp;&nbsp;fill="#db9ca9"></path>
+        <path d="M 80.48 98.80 L 75.29 95.80 A 6.00 6.00 0 0 1 80.48 92.80 z" &nbsp;&nbsp;fill="#e5c49b"></path>
+        <path d="M 80.48 121.42 L 80.48 115.42 A 6.00 6.00 0 0 1 85.68 118.42 z" &nbsp;&nbsp;fill="#e5c49b"></path>
+        <path d="M 80.48 121.42 L 85.68 118.42 A 6.00 6.00 0 0 1 85.68 124.42 z" &nbsp;&nbsp;fill="#f2ef9b"></path>
+        <path d="M 80.48 121.42 L 85.68 124.42 A 6.00 6.00 0 0 1 80.48 127.42 z" &nbsp;&nbsp;fill="#e5c49b"></path>
+        <path d="M 80.48 121.42 L 80.48 127.42 A 6.00 6.00 0 0 1 75.29 124.42 z" &nbsp;&nbsp;fill="#f2ef9b"></path>
+        <path d="M 80.48 121.42 L 75.29 124.42 A 6.00 6.00 0 0 1 75.29 118.42 z" &nbsp;&nbsp;fill="#e5c49b"></path>
+        <path d="M 80.48 121.42 L 75.29 118.42 A 6.00 6.00 0 0 1 80.48 115.42 z" &nbsp;&nbsp;fill="#f2ef9b"></path>
+        <path d="M 100.00 132.61 L 100.00 126.61 A 6.00 6.00 0 0 1 105.20 129.61 z" &nbsp;&nbsp;fill="#f2ef9b"></path>
+        <path d="M 100.00 132.61 L 105.20 129.61 A 6.00 6.00 0 0 1 105.20 135.61 z" &nbsp;&nbsp;fill="#dae387"></path>
+        <path d="M 100.00 132.61 L 105.20 135.61 A 6.00 6.00 0 0 1 100.00 138.61 z" &nbsp;&nbsp;fill="#f2ef9b"></path>
+        <path d="M 100.00 132.61 L 100.00 138.61 A 6.00 6.00 0 0 1 94.80 135.61 z" &nbsp;&nbsp;fill="#dae387"></path>
+        <path d="M 100.00 132.61 L 94.80 135.61 A 6.00 6.00 0 0 1 94.80 129.61 z" &nbsp;&nbsp;fill="#f2ef9b"></path>
+        <path d="M 100.00 132.61 L 94.80 129.61 A 6.00 6.00 0 0 1 100.00 126.61 z" &nbsp;&nbsp;fill="#dae387"></path>
+        <path d="M 119.52 121.42 L 119.52 115.42 A 6.00 6.00 0 0 1 124.71 118.42 z" &nbsp;&nbsp;fill="#dae387"></path>
+        <path d="M 119.52 121.42 L 124.71 118.42 A 6.00 6.00 0 0 1 124.71 124.42 z" &nbsp;&nbsp;fill="#b6d9ab"></path>
+        <path d="M 119.52 121.42 L 124.71 124.42 A 6.00 6.00 0 0 1 119.52 127.42 z" &nbsp;&nbsp;fill="#dae387"></path>
+        <path d="M 119.52 121.42 L 119.52 127.42 A 6.00 6.00 0 0 1 114.32 124.42 z" &nbsp;&nbsp;fill="#b6d9ab"></path>
+        <path d="M 119.52 121.42 L 114.32 124.42 A 6.00 6.00 0 0 1 114.32 118.42 z" &nbsp;&nbsp;fill="#dae387"></path>
+        <path d="M 119.52 121.42 L 114.32 118.42 A 6.00 6.00 0 0 1 119.52 115.42 z" &nbsp;&nbsp;fill="#b6d9ab"></path>
+        <path d="M 119.52 98.80 L 119.52 92.80 A 6.00 6.00 0 0 1 124.71 95.80 z" &nbsp;&nbsp;fill="#b6d9ab"></path>
+        <path d="M 119.52 98.80 L 124.71 95.80 A 6.00 6.00 0 0 1 124.71 101.80 z" &nbsp;&nbsp;fill="#a1d2b6"></path>
+        <path d="M 119.52 98.80 L 124.71 101.80 A 6.00 6.00 0 0 1 119.52 104.80 z" &nbsp;&nbsp;fill="#b6d9ab"></path>
+        <path d="M 119.52 98.80 L 119.52 104.80 A 6.00 6.00 0 0 1 114.32 101.80 z" &nbsp;&nbsp;fill="#a1d2b6"></path>
+        <path d="M 119.52 98.80 L 114.32 101.80 A 6.00 6.00 0 0 1 114.32 95.80 z" &nbsp;&nbsp;fill="#b6d9ab"></path>
+        <path d="M 119.52 98.80 L 114.32 95.80 A 6.00 6.00 0 0 1 119.52 92.80 z" &nbsp;&nbsp;fill="#a1d2b6"></path>
+        <path d="M 100.00 87.39 L 100.00 81.39 A 6.00 6.00 0 0 1 105.20 84.39 z" &nbsp;&nbsp;fill="#db9ca9"></path>
+        <path d="M 100.00 87.39 L 105.20 84.39 A 6.00 6.00 0 0 1 105.20 90.39 z" &nbsp;&nbsp;fill="#a1d2b6"></path>
+        <path d="M 100.00 87.39 L 105.20 90.39 A 6.00 6.00 0 0 1 100.00 93.39 z" &nbsp;&nbsp;fill="#db9ca9"></path>
+        <path d="M 100.00 87.39 L 100.00 93.39 A 6.00 6.00 0 0 1 94.80 90.39 z" &nbsp;&nbsp;fill="#a1d2b6"></path>
+        <path d="M 100.00 87.39 L 94.80 90.39 A 6.00 6.00 0 0 1 94.80 84.39 z" &nbsp;&nbsp;fill="#db9ca9"></path>
+        <path d="M 100.00 87.39 L 94.80 84.39 A 6.00 6.00 0 0 1 100.00 81.39 z" &nbsp;&nbsp;fill="#a1d2b6"></path>
+        <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.93" y1="100.95" x2="99.20" y2="93.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.80" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="100.00" y1="132.61" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="121.42" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="114.92" y1="117.80" x2="114.92" y2="102.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.80" x2="100.00" y2="87.39" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        </svg>
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 14:47:29 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="92.56" y1="97.06" x2="85.93" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="92.56" y1="97.06" x2="99.20" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.80" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="114.92" y1="102.42" x2="114.92" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <text x="100.00" y="90.36" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    </svg>
+        </div></td>
+            </tr>
+            <tr>
+              <th>1</th>
+              <td>Pyridine</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-          <td>cnc</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 14:47:29 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="92.56" y1="97.06" x2="85.93" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="92.56" y1="97.06" x2="99.20" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.80" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="114.92" y1="102.42" x2="114.92" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <text x="100.00" y="90.36" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        </svg>
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 14:47:29 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <circle cx="80.48" cy="98.80" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
-    <circle cx="100.00" cy="87.39" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
-    <circle cx="119.52" cy="98.80" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
-    <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="100.00" y1="87.39" x2="119.52" y2="98.80" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.80" x2="94.74" y2="90.46" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.93" y1="100.95" x2="99.20" y2="93.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="105.26" y1="90.46" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.80" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="114.92" y1="102.42" x2="114.92" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <text x="100.00" y="90.36" fill="black" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    </svg>
+        </div></td>
+              <td>cnc</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-        </tr>
-        <tr>
-          <th>2</th>
-          <td>Pyrimidine</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 14:47:29 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <circle cx="80.48" cy="98.80" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
+        <circle cx="100.00" cy="87.39" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
+        <circle cx="119.52" cy="98.80" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
+        <line x1="80.48" y1="98.80" x2="100.00" y2="87.39" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="100.00" y1="87.39" x2="119.52" y2="98.80" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.90" y1="119.22" x2="99.17" y2="126.83" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="80.48" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.80" x2="94.74" y2="90.46" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.93" y1="100.95" x2="99.20" y2="93.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="105.26" y1="90.46" x2="119.52" y2="98.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.80" x2="119.52" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="114.92" y1="102.42" x2="114.92" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="121.42" x2="100.00" y2="132.61" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <text x="100.00" y="90.36" fill="black" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        </svg>
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 14:47:29 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <line x1="109.76" y1="127.02" x2="114.23" y2="124.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="127.02" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.47" y1="123.03" x2="114.11" y2="119.22" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.47" y1="123.03" x2="100.83" y2="126.84" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="110.11" x2="119.52" y2="115.33" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="110.11" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.44" y1="97.06" x2="114.07" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.44" y1="97.06" x2="100.80" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="80.48" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.81" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.08" y1="102.42" x2="85.08" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <text x="119.52" y="124.39" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    <text x="100.00" y="90.35" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    </svg>
+        </div></td>
+            </tr>
+            <tr>
+              <th>2</th>
+              <td>Pyrimidine</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-          <td>ncn</td>
-          <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 14:47:29 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <line x1="109.76" y1="127.02" x2="114.23" y2="124.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="127.02" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.47" y1="123.03" x2="114.11" y2="119.22" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.47" y1="123.03" x2="100.83" y2="126.84" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="110.11" x2="119.52" y2="115.33" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="110.11" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="93.09" x2="105.26" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.44" y1="97.06" x2="114.07" y2="100.95" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.44" y1="97.06" x2="100.80" y2="93.18" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="80.48" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.81" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.08" y1="102.42" x2="85.08" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <text x="119.52" y="124.39" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        <text x="100.00" y="90.35" fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        </svg>
 
-    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
-    <!-- Created by OpenEye Scientific Software -->
-    <!-- Creation Date Thu Jan 29 14:47:29 2026 -->
-    <rect width="200.00" height="200.00" fill="white"></rect>
-    <circle cx="119.52" cy="121.42" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
-    <circle cx="119.52" cy="98.81" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
-    <circle cx="100.00" cy="87.38" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
-    <line x1="119.52" y1="121.42" x2="119.52" y2="98.81" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.81" x2="100.00" y2="87.38" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="127.02" x2="114.23" y2="124.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="109.76" y1="127.02" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.47" y1="123.03" x2="114.11" y2="119.22" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="107.47" y1="123.03" x2="100.83" y2="126.84" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="115.33" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="119.52" y1="98.81" x2="105.26" y2="90.46" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="114.07" y1="100.95" x2="100.80" y2="93.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="90.24" y1="93.09" x2="80.48" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="98.81" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="85.08" y1="102.42" x2="85.08" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <line x1="80.48" y1="121.42" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
-    <text x="119.52" y="124.39" fill="black" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    <text x="100.00" y="90.35" fill="black" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
-    </svg>
+        </div></td>
+              <td>ncn</td>
+              <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
+            <!--?xml version="1.0" encoding="UTF-8"?-->
 
-    </div></td>
-        </tr>
-      </tbody>
-    </table></div>
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00">
+        <!-- Created by OpenEye Scientific Software -->
+        <!-- Creation Date Thu Jan 29 14:47:29 2026 -->
+        <rect width="200.00" height="200.00" fill="white"></rect>
+        <circle cx="119.52" cy="121.42" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
+        <circle cx="119.52" cy="98.81" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
+        <circle cx="100.00" cy="87.38" r="6.00" fill="#db9ca9" stroke="#db9ca9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></circle>
+        <line x1="119.52" y1="121.42" x2="119.52" y2="98.81" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.81" x2="100.00" y2="87.38" stroke="#db9ca9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="127.02" x2="114.23" y2="124.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="109.76" y1="127.02" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.47" y1="123.03" x2="114.11" y2="119.22" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="107.47" y1="123.03" x2="100.83" y2="126.84" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="115.33" x2="119.52" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="119.52" y1="98.81" x2="105.26" y2="90.46" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="114.07" y1="100.95" x2="100.80" y2="93.18" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="94.74" y2="90.46" stroke="blue" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="90.24" y1="93.09" x2="80.48" y2="98.81" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="98.81" x2="80.48" y2="121.42" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="85.08" y1="102.42" x2="85.08" y2="117.80" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <line x1="80.48" y1="121.42" x2="100.00" y2="132.62" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></line>
+        <text x="119.52" y="124.39" fill="black" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        <text x="100.00" y="90.35" fill="black" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle">&nbsp;&nbsp;N </text>
+        </svg>
+
+        </div></td>
+            </tr>
+          </tbody>
+        </table></div>
+
+.. engine:: rdkit
+
+    .. raw:: html
+        :file: _static/rdkit/tables/dataframes-pandas-highlight-c.html
 
 Note that this creates a new column with display objects instead of molecules.
 
-``color`` gives every row the same highlight colour. To vary the colour per row, put the
-colours in a column of their own and name it with ``color_column``, which overrides
-``color``. Colours are ``#RRGGBB`` strings or ``OEColor`` objects; names such as
-``"red"`` are rejected:
+.. engine:: openeye
+
+    ``color`` gives every row the same highlight colour. To vary the colour per row, put the
+    colours in a column of their own and name it with ``color_column``, which overrides
+    ``color``. Colours are ``#RRGGBB`` strings or ``OEColor`` objects; names such as
+    ``"red"`` are rejected:
+
+.. engine:: rdkit
+
+    ``color`` gives every row the same highlight colour. To vary the colour per row, put the
+    colours in a column of their own and name it with ``color_column``, which overrides
+    ``color``. Colours are ``#RRGGBB`` strings, CSS colour names such as ``"red"``, or
+    ``(r, g, b)`` tuples of integers:
 
 .. code-block:: python
 
