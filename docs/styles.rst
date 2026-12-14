@@ -35,7 +35,8 @@ Defining a style in the configuration file
 ------------------------------------------
 
 A ``[styles.<name>]`` table defines a preset from a base preset and the fields it changes. The
-table name is the style's name; a ``name`` key inside the table is rejected.
+table name is the style's name; a ``name`` key inside the table is rejected. :doc:`configuration`
+lists the rules for these tables and for ``[render] style``.
 
 .. code-block:: toml
 

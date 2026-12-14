@@ -167,7 +167,7 @@ def test_font_scale_range_is_documented_as_a_recommendation():
                 assert "recommend" in line.lower(), f"{path}:{number}: {line.strip()!r}"
 
 
-_MIGRATION_5 = range(1, 13)
+_MIGRATION_5 = range(1, 18)
 
 
 def test_migration_5_guide_covers_every_breaking_change():

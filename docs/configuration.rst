@@ -43,8 +43,14 @@ File format
     mode = "widget"        # or "static"
 
     [render]
+    engine = "auto"        # or "openeye", "rdkit"
+    style = "bold"         # a built-in style or a [styles.<name>] table
     image_format = "svg"
     structure_scale = 0.8
+
+    [styles.bold]
+    base = "openeye"
+    bond_width = 3.0
 
     [c3d]
     width = 800
@@ -113,6 +119,42 @@ own, so a value the context rejects is reported as a ``CNotebookWarning`` and sk
 ``render.callbacks`` key in the file is rejected with a warning whatever its value. Set
 callbacks on the context in Python, or pass them to :func:`cnotebook.configure`.
 
+Two keys in ``[render]`` choose the engine and the look:
+
+``engine``
+    ``"auto"``, ``"openeye"`` or ``"rdkit"``; default ``"auto"``. The engine CNotebook uses
+    when it creates molecules itself, from SMILES or SMARTS text; molecules you pass in are
+    always drawn by their own toolkit. This key is not a context option: it has the lowest
+    precedence, below ``cnotebook.configure(engine=...)`` and the ``CNOTEBOOK_ENGINE``
+    environment variable. Any other value produces a ``CNotebookWarning`` and ``"auto"`` is
+    used. :doc:`engines` explains the choice and the resolution order.
+
+``style``
+    The name of a style preset; default ``"openeye"``. It is the context's ``style`` option,
+    so it applies to both engines, and a name that is not registered is reported as a
+    ``CNotebookWarning`` and skipped. It may name a ``[styles.<name>]`` table from the same
+    file, because those tables are registered before ``[render]`` is applied. :doc:`styles`
+    describes the presets and their fields.
+
+``[styles.<name>]``
+^^^^^^^^^^^^^^^^^^^
+
+Each ``[styles.<name>]`` table registers a style preset called ``<name>``, derived from an
+existing preset, so ``[render] style``, :func:`cnotebook.configure` and ``render_options``
+can select it by name.
+
+- ``base`` is required and names the preset to start from: a built-in style such as
+  ``openeye``, or a table that appears earlier in the file (tables are applied in file order).
+- Every other key is a field of ``cnotebook.styles.Style`` to change, with the field's
+  name, for example ``bond_width``, ``title_location`` or ``highlight_color``. Colours are
+  strings such as ``"#3355ff"``; palettes are arrays of them. ``name`` is not allowed, as the
+  table name is the style's name.
+- A table with no ``base``, an unknown base, an unknown field or an invalid value produces one
+  ``CNotebookWarning`` naming the table, and that style is skipped. A table may not redefine a
+  style that was registered in Python or is built in.
+
+:doc:`styles` shows the same table next to the Python equivalent, ``Style.derive``.
+
 Changing settings at runtime
 ----------------------------
 
@@ -130,7 +172,14 @@ unaffected.
         c3d={"width": 640},
         molgrid={"n_items_per_page": 12},
         image_format="svg",
+        style="openeye",
+        engine="rdkit",
     )
+
+``engine`` sets the default engine (see :doc:`engines`) and takes precedence over
+``CNOTEBOOK_ENGINE`` and ``[render] engine``. ``style`` is a render option like
+``image_format``: any registered style name, or a ``cnotebook.styles.Style`` object
+(see :doc:`styles`).
 
 ``configure`` validates everything before it applies anything: an unknown key raises
 ``KeyError`` and an unacceptable value raises ``ValueError``, and in both cases no
@@ -138,7 +187,9 @@ setting has changed. This is the difference from the configuration file, which w
 and carries on.
 
 :func:`cnotebook.get_config` returns the effective configuration as a ``Config``
-dataclass with the ``render``, ``display_mode``, ``c3d`` and ``molgrid`` fields.
+dataclass with the ``render``, ``display_mode``, ``c3d`` and ``molgrid`` fields, and
+``engine``, the ``[render] engine`` value read from the file (``None`` when the file sets
+none).
 
 .. code-block:: python
 

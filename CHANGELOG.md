@@ -41,6 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - N10 DataFrame calls spanning both toolkits raise `MixedToolkitError`
 - N11 polars query columns render as depictions
 - N12 `pandas_available` / `polars_available` count rdpandas / rdpolars
+- N13 Build a `Depiction` with `make_depiction` or `Depiction(engine, mol, ctx)`; `Depiction.display` is read-only
+- N14 `highlight_alerts` and `summary_image` return `RenderedImage`
+- N15 `core.columnops.parse_color` returns `Color` / `Palette` instead of `OEColor` / `OEColorIter`
+- N16 `core.columnops.ColorBondByOverlapScore` is removed
+- N17 `OEFingerprintAligner.fptype` is a `FingerprintSpec`, not an `OEFPTypeBase`
 
 ## [4.0.0] - 2026-09-13
 
