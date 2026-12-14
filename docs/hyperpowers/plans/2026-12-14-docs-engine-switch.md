@@ -587,6 +587,7 @@ git commit -m "docs: add the Playwright screenshot script for the RDKit doc outp
   - `table`: a pandas frame (`cnotebook.render_dataframe`) or a polars frame (`cnotebook.render_polars_dataframe`). The HTML is wrapped in `<div class="lm-Widget jp-RenderedHTMLCommon jp-RenderedHTML jp-mod-trusted jp-OutputArea-output" data-mime-type="text/html">` and `</div>`, with a trailing newline.
   - `c3d-page`: a `C3D`, written with `.save(path)`.
   - `screenshot`: a `MolGrid` or `C3D`, saved to a temporary page; a pandas or polars frame, written into a minimal HTML page that links `docs/_static/css/custom.css` around the same wrapper div; or a marimo app path, exported with `sys.executable -m marimo export html <app> -o <tmp>.html`.
+  - Correction (2026-12-14), spec Decision 12: a marimo app is served with `sys.executable -m marimo run <app> --headless --port <free port>` and captured from `http://localhost:<port>` once the page answers; the server is stopped after the capture, on success or failure. The static export dropped the live table controls.
 - Invariant: before calling each source function, `render_entry` calls `cnotebook.cnotebook_context.get().reset()`, and it resets again afterwards, so an example that changes the global context cannot leak into the next.
 
 **Mirror:** `scripts/parity_gallery.py:1-31` and `:185-246` for the layout and argv; `tests/test_headless_check.py:22-40` for loading the script in tests.
