@@ -57,3 +57,63 @@ viewport = [1092, 472]
 scale = 1
 wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
 actions = [["wait", 500]]
+
+[[output]]
+id = "rendering-caffeine"
+kind = "depiction"
+openeye = "_static/caffeine.png"
+rdkit = "_static/rdkit/caffeine.png"
+used_by = ["docs/rendering.rst"]
+source = "scripts/doc_examples/rendering.py:caffeine"
+
+[[output]]
+id = "rendering-qmol"
+kind = "depiction"
+openeye = "_static/qmol.png"
+rdkit = "_static/rdkit/qmol.png"
+used_by = ["docs/rendering.rst"]
+source = "scripts/doc_examples/rendering.py:qmol"
+
+[[output]]
+id = "rendering-caffeine-disp"
+kind = "depiction"
+openeye = "_static/caffeine_disp.png"
+rdkit = "_static/rdkit/caffeine_disp.png"
+used_by = ["docs/rendering.rst"]
+source = "scripts/doc_examples/rendering.py:caffeine_disp"
+
+[[output]]
+id = "rendering-highlight-ocf3"
+kind = "depiction"
+openeye = "_static/highlight_OCF3.png"
+rdkit = "_static/rdkit/highlight_OCF3.png"
+used_by = ["docs/rendering.rst"]
+source = "scripts/doc_examples/rendering.py:highlight_ocf3"
+
+[[output]]
+id = "rendering-global-context"
+kind = "depiction"
+openeye = "_static/global_context_example.png"
+rdkit = "_static/rdkit/global_context_example.png"
+used_by = ["docs/rendering.rst"]
+source = "scripts/doc_examples/rendering.py:global_context"
+
+[[output]]
+id = "rendering-local-context"
+kind = "depiction"
+openeye = "_static/local_context_example.png"
+rdkit = "_static/rdkit/local_context_example.png"
+used_by = ["docs/rendering.rst"]
+source = "scripts/doc_examples/rendering.py:local_context"
+
+[[output]]
+id = "rendering-design-unit"
+kind = "unavailable"
+openeye = "_static/design_unit_image.png"
+used_by = ["docs/rendering.rst"]
+
+[[output]]
+id = "rendering-c3d-design-unit"
+kind = "unavailable"
+openeye = "_static/c3d-design-unit.html"
+used_by = ["docs/rendering.rst", "docs/c3d.rst"]

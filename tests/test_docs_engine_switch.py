@@ -16,7 +16,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Pages whose page-level checks (leakage, outputs, pair counts) are enforced.
 # Each conversion task appends its repo-relative path here.
-CONVERTED_PAGES: tuple[str, ...] = ("docs/quickstart.rst",)
+CONVERTED_PAGES: tuple[str, ...] = ("docs/quickstart.rst", "docs/rendering.rst")
 
 ENGINES = {"openeye", "rdkit"}
 
