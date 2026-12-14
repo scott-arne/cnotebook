@@ -18,32 +18,118 @@ see :doc:`engines` for how CNotebook picks between them.
 Installing CNotebook
 --------------------
 
-Install from PyPI with the toolkit you use:
+.. engine:: openeye
 
-.. code-block:: bash
+    Install from PyPI with the toolkit you use:
 
-    pip install "cnotebook[rdkit]"
+.. engine:: rdkit
 
-or:
+    Install from PyPI with the toolkit you use:
 
-.. code-block:: bash
+    .. code-block:: bash
 
-    pip install "cnotebook[openeye]"
+        pip install "cnotebook[rdkit]"
 
-Or install from source:
+    or:
 
-.. code-block:: bash
+    .. code-block:: bash
 
-    git clone https://github.com/your-repo/cnotebook.git
-    cd cnotebook
-    pip install -e ".[rdkit]"
+        # with pandas and polars DataFrame columns
+        pip install "cnotebook[rdpandas,rdpolars]"
+
+.. engine:: openeye
+
+    .. code-block:: bash
+
+        pip install "cnotebook[openeye]"
+
+    or:
+
+    .. code-block:: bash
+
+        # with pandas and polars DataFrame columns
+        pip install "cnotebook[oepandas,oepolars]"
+
+    Or install from source:
+
+    .. code-block:: bash
+
+        git clone https://github.com/your-repo/cnotebook.git
+        cd cnotebook
+        pip install -e ".[openeye]"
+
+.. engine:: rdkit
+
+    Or install from source:
+
+    .. code-block:: bash
+
+        git clone https://github.com/your-repo/cnotebook.git
+        cd cnotebook
+        pip install -e ".[rdkit]"
 
 Optional Extras
 ---------------
 
-Each extra lists its requirements in full: ``oepandas`` installs the OpenEye Toolkits as well,
-so it needs no ``openeye`` beside it. Combine extras with a comma, for example
-``pip install "cnotebook[rdpandas,notebook]"``.
+.. engine:: openeye
+
+    Each extra lists its requirements in full: ``oepandas`` installs the OpenEye Toolkits as well,
+    so it needs no ``openeye`` beside it. Combine extras with a comma, for example
+    ``pip install "cnotebook[rdpandas,notebook]"``.
+
+.. engine:: rdkit
+
+    Each extra lists its requirements in full: ``rdpandas`` installs RDKit as well, so it
+    needs no ``rdkit`` beside it. Combine extras with a comma, for example
+    ``pip install "cnotebook[rdpandas,notebook]"``.
+
+.. engine:: openeye
+
+    .. list-table::
+       :header-rows: 1
+       :widths: 25 75
+
+       * - Extra
+         - Installs
+       * - ``cnotebook[openeye]``
+         - ``openeye-toolkits>=2025.2.1``
+
+.. engine:: rdkit
+
+    .. list-table::
+       :header-rows: 1
+       :widths: 25 75
+
+       * - Extra
+         - Installs
+       * - ``cnotebook[rdkit]``
+         - ``rdkit>=2025.09.2``
+
+.. engine:: openeye
+
+    .. list-table::
+       :header-rows: 1
+       :widths: 25 75
+
+       * - Extra
+         - Installs
+       * - ``cnotebook[oepandas]``
+         - OpenEye with pandas columns: ``openeye-toolkits>=2025.2.1``, ``pandas>=2.2.2``, ``oepandas>=3.4.0``
+       * - ``cnotebook[oepolars]``
+         - OpenEye with polars columns: ``openeye-toolkits>=2025.2.1``, ``polars>=1.44.1``, ``oepolars>=0.6.0``
+
+.. engine:: rdkit
+
+    .. list-table::
+       :header-rows: 1
+       :widths: 25 75
+
+       * - Extra
+         - Installs
+       * - ``cnotebook[rdpandas]``
+         - RDKit with pandas columns: ``rdkit>=2025.09.2``, ``pandas>=2.2.2``, ``rdpandas>=1.0.0``
+       * - ``cnotebook[rdpolars]``
+         - RDKit with polars columns: ``rdkit>=2025.09.2``, ``polars>=1.44.1``, ``rdpolars>=1.0.0``
 
 .. list-table::
    :header-rows: 1
@@ -51,18 +137,6 @@ so it needs no ``openeye`` beside it. Combine extras with a comma, for example
 
    * - Extra
      - Installs
-   * - ``cnotebook[openeye]``
-     - ``openeye-toolkits>=2025.2.1``
-   * - ``cnotebook[rdkit]``
-     - ``rdkit>=2025.09.2``
-   * - ``cnotebook[oepandas]``
-     - OpenEye with pandas columns: ``openeye-toolkits>=2025.2.1``, ``pandas>=2.2.2``, ``oepandas>=3.4.0``
-   * - ``cnotebook[oepolars]``
-     - OpenEye with polars columns: ``openeye-toolkits>=2025.2.1``, ``polars>=1.44.1``, ``oepolars>=0.6.0``
-   * - ``cnotebook[rdpandas]``
-     - RDKit with pandas columns: ``rdkit>=2025.09.2``, ``pandas>=2.2.2``, ``rdpandas>=1.0.0``
-   * - ``cnotebook[rdpolars]``
-     - RDKit with polars columns: ``rdkit>=2025.09.2``, ``polars>=1.44.1``, ``rdpolars>=1.0.0``
    * - ``cnotebook[notebook]``
      - The interactive widgets (C3D and MolGrid in a notebook): ``anywidget>=0.9.0``,
        ``ipython>=8.0.0``, ``marimo>=0.13.0``
@@ -70,9 +144,17 @@ so it needs no ``openeye`` beside it. Combine extras with a comma, for example
      - Everything above: both toolkits, pandas, polars, the four DataFrame packages and the
        widget dependencies
 
-The pandas floor is ``2.2.2`` rather than ``2.2.0``: pandas 2.2.0 and 2.2.1 declare
-``numpy<2`` while ``oepandas`` declares ``numpy>=2.0.0``, so no environment can
-hold both halves of the extra with an older pandas.
+.. engine:: openeye
+
+    The pandas floor is ``2.2.2`` rather than ``2.2.0``: pandas 2.2.0 and 2.2.1 declare
+    ``numpy<2`` while ``oepandas`` declares ``numpy>=2.0.0``, so no environment can
+    hold both halves of the extra with an older pandas.
+
+.. engine:: rdkit
+
+    The pandas floor is ``2.2.2`` rather than ``2.2.0``: pandas 2.2.0 and 2.2.1 declare
+    ``numpy<2`` while ``rdpandas`` declares ``numpy>=2.0.0``, so no environment can
+    hold both halves of the extra with an older pandas.
 
 CNotebook will automatically detect which backends are available and use them
 accordingly.

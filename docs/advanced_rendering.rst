@@ -67,12 +67,23 @@ Headless rendering
 Import hooks
 ------------
 
-Importing ``cnotebook`` imports none of pandas, polars or marimo. Accessor methods attach the moment
-``oepandas``, ``oepolars`` or ``marimo`` is imported, in any order. Set ``CNOTEBOOK_NO_IMPORT_HOOKS=1`` to
-disable the import hook; integrations then attach only for libraries already imported when cnotebook loads.
+.. engine:: openeye
 
-The accessors come from ``oepandas`` and ``oepolars``, not from ``pandas`` and ``polars``:
-``import pandas`` alone leaves ``df.chem`` unattached, and ``import oepandas`` attaches it.
+    Importing ``cnotebook`` imports none of pandas, polars or marimo. Accessor methods attach the moment
+    ``oepandas``, ``oepolars`` or ``marimo`` is imported, in any order. Set ``CNOTEBOOK_NO_IMPORT_HOOKS=1`` to
+    disable the import hook; integrations then attach only for libraries already imported when cnotebook loads.
+
+    The accessors come from ``oepandas`` and ``oepolars``, not from ``pandas`` and ``polars``:
+    ``import pandas`` alone leaves ``df.chem`` unattached, and ``import oepandas`` attaches it.
+
+.. engine:: rdkit
+
+    Importing ``cnotebook`` imports none of pandas, polars or marimo. Accessor methods attach the moment
+    ``rdpandas``, ``rdpolars`` or ``marimo`` is imported, in any order. Set ``CNOTEBOOK_NO_IMPORT_HOOKS=1`` to
+    disable the import hook; integrations then attach only for libraries already imported when cnotebook loads.
+
+    The accessors come from ``rdpandas`` and ``rdpolars``, not from ``pandas`` and ``polars``:
+    ``import pandas`` alone leaves ``df.chem`` unattached, and ``import rdpandas`` attaches it.
 
 Display modes
 -------------
