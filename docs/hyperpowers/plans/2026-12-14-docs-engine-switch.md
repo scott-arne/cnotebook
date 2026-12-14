@@ -484,7 +484,7 @@ git commit -m "test: check engine block pairing, shared-text leakage and the out
 
 **Risk tier:** standard — new Node script, new pinned devDependency, and the probe the spec requires before any screenshot output
 
-**Depends on:** Task 1 (the venv versions from its Step 1)
+**Depends on:** Task 1
 
 **Files:**
 - Create: `scripts/capture_doc_screens.mjs`
