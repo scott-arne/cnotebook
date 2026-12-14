@@ -192,3 +192,17 @@ kind = "table"
 rdkit = "_static/rdkit/tables/dataframes-pandas-highlight-c.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:pandas_highlight_c"
+
+[[output]]
+id = "dataframes-pandas-align"
+kind = "table"
+rdkit = "_static/rdkit/tables/dataframes-pandas-align.html"
+used_by = ["docs/dataframes.rst"]
+source = "scripts/doc_examples/dataframes.py:pandas_align"
+
+[[output]]
+id = "dataframes-pandas-fingerprint"
+kind = "table"
+rdkit = "_static/rdkit/tables/dataframes-pandas-fingerprint.html"
+used_by = ["docs/dataframes.rst"]
+source = "scripts/doc_examples/dataframes.py:pandas_fingerprint"
