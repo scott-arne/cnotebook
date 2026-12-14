@@ -239,7 +239,7 @@ Substructure Highlighting
 
     You can highlight substructures within a DataFrame column using SMARTS. By default this uses ball-and-stick-style
     highlighting that supports overlapping matches, cycling through the ``highlight_palette`` of the active style
-    (eight light colours under the default ``openeye`` style).
+    (eight light colours under the default ``openeye`` style preset; see :doc:`styles`).
 
 .. code-block:: python
 
