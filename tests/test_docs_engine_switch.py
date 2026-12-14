@@ -376,6 +376,12 @@ def _entry_problems(entry: dict) -> list[str]:
             problems.append("table entries have no openeye key")
     elif not isinstance(entry.get("openeye"), str):
         problems.append("openeye is required")
+    problems.extend(
+        f"{key} must be a relative path without '..'"
+        for key in ("openeye", "rdkit")
+        if isinstance(entry.get(key), str)
+        and (posixpath.isabs(entry[key]) or ".." in entry[key].split("/"))
+    )
     if kind in _GENERATED_KINDS:
         rdkit = entry.get("rdkit")
         if not isinstance(rdkit, str) or not rdkit.startswith("_static/rdkit/"):

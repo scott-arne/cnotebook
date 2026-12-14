@@ -96,6 +96,41 @@ def test_duplicate_ids_are_rejected(tmp_path):
         gen.load_manifest(path)
 
 
+def test_rdkit_path_with_parent_components_is_rejected(tmp_path):
+    path = _write_manifest(
+        tmp_path,
+        '[[output]]\nid = "escape"\nkind = "depiction"\nopeneye = "_static/benzene.png"\n'
+        'rdkit = "_static/rdkit/../../../README.md"\nused_by = ["docs/quickstart.rst"]\n'
+        'source = "scripts/doc_examples/quickstart.py:benzene"\n',
+    )
+    with pytest.raises(gen.ManifestError, match=r"escape: rdkit must be a relative path without '\.\.'"):
+        gen.load_manifest(path)
+
+
+def test_absolute_paths_are_rejected(tmp_path):
+    path = _write_manifest(
+        tmp_path,
+        '[[output]]\nid = "abs"\nkind = "depiction"\nopeneye = "/tmp/benzene.png"\n'
+        'rdkit = "/tmp/benzene.png"\nused_by = ["docs/quickstart.rst"]\n'
+        'source = "scripts/doc_examples/quickstart.py:benzene"\n',
+    )
+    with pytest.raises(gen.ManifestError) as excinfo:
+        gen.load_manifest(path)
+    assert "abs: openeye must be a relative path without '..'" in str(excinfo.value)
+    assert "abs: rdkit must be a relative path without '..'" in str(excinfo.value)
+
+
+def test_render_entry_refuses_a_path_outside_docs_root(tmp_path):
+    docs_root = tmp_path / "docs"
+    docs_root.mkdir()
+    entry = _entry(
+        "escape", "depiction", rdkit="_static/rdkit/../../../outside.png", source="scripts/doc_examples/quickstart.py:x"
+    )
+    with pytest.raises(gen.RenderError, match="escape: rdkit path .* is outside"):
+        gen.render_entry(entry, docs_root)
+    assert sorted(p.name for p in tmp_path.rglob("*")) == ["docs"]
+
+
 def test_select_skips_unavailable_and_shared():
     entries = [
         _entry(kind, kind)

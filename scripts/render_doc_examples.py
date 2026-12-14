@@ -27,7 +27,7 @@ import tempfile
 import tomllib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -124,6 +124,12 @@ def _entry_problems(entry: dict[str, Any]) -> list[str]:
             problems.append("table entries have no openeye key")
     elif not isinstance(entry.get("openeye"), str):
         problems.append("openeye is required")
+    problems.extend(
+        f"{key} must be a relative path without '..'"
+        for key in ("openeye", "rdkit")
+        if isinstance(entry.get(key), str)
+        and (PurePosixPath(entry[key]).is_absolute() or ".." in PurePosixPath(entry[key]).parts)
+    )
     if kind in GENERATED_KINDS:
         rdkit = entry.get("rdkit")
         if not isinstance(rdkit, str) or not rdkit.startswith("_static/rdkit/"):
@@ -352,6 +358,10 @@ def render_entry(entry: OutputEntry, docs_root: Path = DOCS) -> Path:
     import cnotebook
 
     target = docs_root / entry.rdkit
+    # The manifest check rejects '..' and absolute paths; this guards the write itself,
+    # including entries built by hand and paths that escape through a symlink.
+    if not target.resolve().is_relative_to(docs_root.resolve()):
+        raise RenderError(f"{entry.id}: rdkit path {entry.rdkit} is outside {docs_root}")
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         source = load_source(entry.source)
