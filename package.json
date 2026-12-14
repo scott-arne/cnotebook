@@ -10,6 +10,7 @@
   },
   "devDependencies": {
     "happy-dom": "20.6.1",
+    "playwright": "1.66.0",
     "vitest": "3.2.4"
   }
 }
