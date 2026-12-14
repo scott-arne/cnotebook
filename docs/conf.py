@@ -8,6 +8,8 @@ from sphinx.ext.autodoc.mock import _MockObject
 
 # Add project root to path for autodoc
 sys.path.insert(0, os.path.abspath(".."))
+# Local extensions (the engine directive)
+sys.path.insert(0, os.path.abspath("_ext"))
 
 
 def _package_version() -> str:
@@ -45,6 +47,7 @@ extensions = [
     "sphinx.ext.intersphinx",
     "sphinx.ext.autosummary",
     "sphinx_rtd_theme",
+    "engine_switch",
 ]
 
 templates_path = ["_templates"]

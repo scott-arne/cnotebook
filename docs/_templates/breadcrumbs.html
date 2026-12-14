@@ -1,0 +1,4 @@
+{# The RTD theme includes breadcrumbs.html inside its content block, so the
+   engine bar is rendered here, directly above the breadcrumbs. #}
+<div class="engine-bar"><label for="engine-select">Engine:</label> <select id="engine-select"><option value="openeye">OpenEye Toolkits</option><option value="rdkit">RDKit</option></select> <span class="engine-bar-note">Examples and outputs on every page follow this choice.</span></div>
+{% include "!breadcrumbs.html" %}

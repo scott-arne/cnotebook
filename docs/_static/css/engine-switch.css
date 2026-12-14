@@ -1,0 +1,43 @@
+.engine-bar {
+  /* Hidden without JavaScript: both engines stay visible, each introduced
+     by its label. The script adds the engine-js class to <html>. */
+  display: none;
+}
+
+html.engine-js .engine-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: #f3f6f6;
+  border: 1px solid #e1e4e5;
+  border-radius: 3px;
+}
+
+.engine-bar select {
+  padding: 3px 6px;
+  font-size: 100%;
+}
+
+.engine-bar-note {
+  color: #6b6b6b;
+  font-size: 90%;
+}
+
+html.engine-js[data-engine="openeye"] .engine-rdkit {
+  display: none;
+}
+
+html.engine-js[data-engine="rdkit"] .engine-openeye {
+  display: none;
+}
+
+html.engine-js .engine-label {
+  display: none;
+}
+
+.engine-label {
+  font-weight: bold;
+}
