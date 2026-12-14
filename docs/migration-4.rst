@@ -2,7 +2,7 @@ Migrating to CNotebook 4.0
 ==========================
 
 .. engine:: rdkit
-   :unpaired:
+    :unpaired:
 
     This guide covers upgrading OpenEye code to CNotebook 4.0. CNotebook supported only the
     OpenEye Toolkits before 5.0, so nothing here applies to RDKit code. For using CNotebook
