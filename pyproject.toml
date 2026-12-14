@@ -96,7 +96,7 @@ classifiers = [
 # something against a fixed one; the lint tools are pinned to the release series the
 # branch's clean baseline was measured with, which is what CI installs.
 dev = ["invoke", "build", "twine", "pytest", "ruff~=0.16.6", "mypy~=2.3.1"]
-test = ["pytest", "pytest-cov"]
+test = ["pytest", "pytest-cov", "invoke"]
 openeye = ["openeye-toolkits>=2025.2.1"]
 rdkit = ["rdkit>=2024.09.1"]
 oepandas = ["openeye-toolkits>=2025.2.1", "pandas>=2.2.2", "oepandas>=3.4.0"]
@@ -184,6 +184,10 @@ ignore_missing_imports = true
 line-length = 120
 target-version = "py311"
 exclude = ["build", "dist", "venv", "vendor", "docs/_build", "examples"]
+
+# Frozen dataclasses used as protocol defaults; a shared instance cannot be mutated.
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["cnotebook.engines.base.MCSOptions", "cnotebook.engines.base.PrepareOptions"]
 
 [tool.ruff.lint.per-file-ignores]
 "examples/**/*.ipynb" = ["F401"]
