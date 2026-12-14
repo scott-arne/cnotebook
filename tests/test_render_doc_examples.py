@@ -74,7 +74,7 @@ def test_table_path_follows_the_id(tmp_path):
         '[[output]]\nid = "t"\nkind = "table"\nrdkit = "_static/rdkit/tables/other.html"\n'
         'used_by = ["docs/quickstart.rst"]\nsource = "scripts/doc_examples/quickstart.py:table"\n',
     )
-    with pytest.raises(gen.ManifestError, match="t"):
+    with pytest.raises(gen.ManifestError, match="t: table rdkit must be"):
         gen.load_manifest(path)
 
 
