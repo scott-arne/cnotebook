@@ -633,3 +633,9 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 OpenEye 2026.1 PNG output at the default device_pixel_ratio 2.0 draws the molecule at 1x in the top-left quarter of the image (reviewer probe: canvas 156x126, drawing bbox 2,10,73,61). Pre-existing in 4.x and on master; not fixed on this branch so that OpenEye output stays byte-identical.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
+
+# 2026-12-13: Engine.display_style required of third-party engines
+
+`StructureHighlighter.__call__` calls `engine.display_style(display)` when the highlighter has no colour of its own, so an Engine implementation from outside cnotebook that predates the protocol method fails there. Either give the protocol a default (return None and fall back to the configured style) or document the method as required.
+
+Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), final review fix wave re-review
