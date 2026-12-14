@@ -182,7 +182,15 @@ async function runJob(browser, job) {
   }
 }
 
-async function main(argv) {
+/**
+ * Run the jobs in a job file.
+ *
+ * @param {string[]} argv The command-line arguments after the script path.
+ * @param {{loadPlaywright?: () => Promise<{chromium: object}>}} [options] ``loadPlaywright``
+ *   replaces the dynamic ``playwright`` import, so tests can force a startup failure.
+ * @returns {Promise<number>} The process exit code.
+ */
+export async function main(argv, { loadPlaywright = () => import("playwright") } = {}) {
   if (argv.length !== 1) {
     console.error("usage: node scripts/capture_doc_screens.mjs <job.json>");
     return 2;
@@ -194,12 +202,20 @@ async function main(argv) {
     console.error(`capture failed: ${argv[0]}: ${error.message}`);
     return 1;
   }
-  const { chromium } = await import("playwright");
-  // SwiftShader gives the headless shell a software WebGL context, which C3D needs.
-  const browser = await chromium.launch({
-    headless: true,
-    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
-  });
+  let browser;
+  try {
+    const { chromium } = await loadPlaywright();
+    // SwiftShader gives the headless shell a software WebGL context, which C3D needs.
+    browser = await chromium.launch({
+      headless: true,
+      args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+    });
+  } catch (error) {
+    // A startup failure stops every job; it is reported against the first one so that the
+    // caller still gets the job-attributed "capture failed" line it parses.
+    console.error(`capture failed: ${jobs[0]?.id ?? argv[0]}: ${error.message}`);
+    return 1;
+  }
   try {
     for (const job of jobs) {
       try {
