@@ -13,7 +13,7 @@ import os
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Any, Literal
 
 from cnotebook.core.context import (
     CNotebookContext,
@@ -24,10 +24,9 @@ from cnotebook.core.errors import EngineCapabilityError
 from cnotebook.core.types import DisplayRule, ObjectKind, RenderedImage
 from cnotebook.core.vocabulary import IMAGE_FORMATS
 from cnotebook.engines import default_engine, engine_for, get_engine, molecule_engine
-from cnotebook.engines.base import Capability, PrepareOptions
 
-if TYPE_CHECKING:
-    from cnotebook.engines.base import Canvas, Engine
+# A runtime import (not TYPE_CHECKING) so Sphinx autodoc can resolve the annotations that name these.
+from cnotebook.engines.base import Canvas, Capability, Engine, PrepareOptions
 
 log = logging.getLogger("cnotebook")
 
