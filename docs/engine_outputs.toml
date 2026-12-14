@@ -117,3 +117,50 @@ id = "rendering-c3d-design-unit"
 kind = "unavailable"
 openeye = "_static/c3d-design-unit.html"
 used_by = ["docs/rendering.rst", "docs/c3d.rst"]
+
+[[output]]
+id = "index-molecule-with-style"
+kind = "depiction"
+openeye = "_static/molecule_with_style.png"
+rdkit = "_static/rdkit/molecule_with_style.png"
+used_by = ["docs/index.rst", "README.md"]
+source = "scripts/doc_examples/index.py:molecule_with_style"
+
+[[output]]
+id = "index-marimo-pandas-polars"
+kind = "screenshot"
+openeye = "_static/marimo_pandas_polars.png"
+rdkit = "_static/rdkit/marimo_pandas_polars.png"
+used_by = ["docs/index.rst", "README.md"]
+source = "scripts/doc_examples/marimo/index_pandas_polars.py"
+viewport = [1252, 1600]
+scale = 1
+wait_for = "table img"
+# Five rows per page, as in the OpenEye screenshot; marimo's page-size menu defaults to ten.
+actions = [
+    ["wait", 2000],
+    ["click", "button:has-text('/ page')"],
+    ["click", "[role=menuitem]:text-is('5')"],
+    ["click", ":text('rows, 3 columns')"],
+    ["wait", 1500],
+]
+capture = ".output-area:has(marimo-table)"
+
+[[output]]
+id = "index-table"
+kind = "table"
+rdkit = "_static/rdkit/tables/index-table.html"
+used_by = ["docs/index.rst"]
+source = "scripts/doc_examples/index.py:index_table"
+
+[[output]]
+id = "index-molgrid-example"
+kind = "screenshot"
+openeye = "_static/molgrid_example.png"
+rdkit = "_static/rdkit/molgrid_example.png"
+used_by = ["docs/index.rst"]
+source = "scripts/doc_examples/index.py:molgrid_example"
+viewport = [1092, 892]
+scale = 1
+wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
+actions = [["wait", 500]]
