@@ -19,6 +19,10 @@ except ImportError:
     oechem = oedepict = None
 
 requires_openeye = pytest.mark.skipif(oechem is None, reason="OpenEye Toolkits not installed")
+requires_oe_frames = pytest.mark.skipif(
+    importlib.util.find_spec("oepandas") is None or importlib.util.find_spec("oepolars") is None,
+    reason="oepandas and oepolars not installed",
+)
 
 import cnotebook
 from cnotebook import (
@@ -1144,6 +1148,7 @@ def test_star_import_without_the_frame_backends_leaves_the_renderers_out():
     assert out.stdout.strip().splitlines()[-3:] == ["[]", "[]", "True"]
 
 
+@requires_openeye
 def test_bare_formatters_registered_without_oepandas():
     """OpenEye objects get their IPython formatters even where the frame libraries cannot load."""
     code = textwrap.dedent("""
@@ -1187,6 +1192,7 @@ def test_dataframes_render_through_cnotebook_without_being_imported_first():
     assert out.stdout.strip().splitlines() == ["True True", "True"]
 
 
+@requires_oe_frames
 @pytest.mark.parametrize("order", list(itertools.permutations(["import marimo", "import oepandas",
                                                                "import oepolars"])))
 def test_marimo_attach_import_orders(order):
@@ -1203,6 +1209,7 @@ def test_marimo_attach_import_orders(order):
     assert out.stdout.strip().splitlines()[-1] == "marimo_pandas_formatter marimo_polars_formatter"
 
 
+@requires_openeye
 def test_marimo_alone_still_gets_the_adapter_and_its_openeye_hooks():
     """A marimo session with no frame library still has the marimo adapter and its hooks.
 

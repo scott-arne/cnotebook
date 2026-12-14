@@ -9,6 +9,7 @@ import glob
 import tomllib
 from pathlib import Path
 
+import pytest
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
@@ -44,7 +45,7 @@ _EXTRAS = {
     # refer to another; a floor that drifts from its single-purpose extra is the failure to catch.
     "all": _OPENEYE | _RDKIT | _PANDAS | _POLARS | _NOTEBOOK
     | {"oepandas": ">=3.4.0", "oepolars": ">=0.6.0", "rdpandas": ">=1.0.0", "rdpolars": ">=1.0.0"},
-    "test": {"pytest": "", "pytest-cov": ""},
+    "test": {"pytest": "", "pytest-cov": "", "invoke": ""},
     "dev": {"invoke": "", "build": "", "twine": "", "pytest": "", "ruff": "~=0.16.6", "mypy": "~=2.3.1"},
 }
 
@@ -117,6 +118,8 @@ def test_built_metadata_carries_the_extras(tmp_path):
     import subprocess
     import sys
 
+    # Python 3.12+ environments do not ship setuptools unless something installs it.
+    pytest.importorskip("setuptools")
     code = ("import sys; from setuptools import build_meta; "
             "print(build_meta.prepare_metadata_for_build_wheel(sys.argv[1]))")
     result = subprocess.run([sys.executable, "-c", code, str(tmp_path)], cwd=_REPO_ROOT,
