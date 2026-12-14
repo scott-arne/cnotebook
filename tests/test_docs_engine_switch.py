@@ -400,8 +400,12 @@ def _entry_problems(entry: dict) -> list[str]:
             if key in entry and not isinstance(entry[key], str):
                 problems.append(f"{key} must be a CSS selector string")
         actions = entry.get("actions", [])
-        if not isinstance(actions, list) or not all(_is_string_list(a) and a for a in actions):
-            problems.append("actions must be a list of non-empty string lists")
+        # A wait takes its milliseconds as a number: the capture script rejects a string.
+        if not isinstance(actions, list) or not all(
+            isinstance(a, list) and a and isinstance(a[0], str) and all(isinstance(x, str) or _is_number(x) for x in a[1:])
+            for a in actions
+        ):
+            problems.append("actions must be a list of [verb, args...] lists of strings and numbers")
     else:
         problems.extend(f"{key} is only allowed for screenshots" for key in sorted(_SCREENSHOT_KEYS & set(entry)))
     return problems

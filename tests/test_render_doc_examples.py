@@ -1,0 +1,170 @@
+"""Unit tests for ``scripts/render_doc_examples.py``, the RDKit doc output generator.
+
+All but the last test need no toolkit: they check the manifest rules, the entry
+selection, the screenshot job contract and the ``--check`` comparison with synthetic
+entries. The last one renders a real RDKit table twice to show ``--check`` is usable.
+"""
+
+import importlib.util
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load(name: str, path: Path) -> ModuleType:
+    """Load a module that lives outside the package, by path.
+
+    :param name: Name to give the module.
+    :param path: File to load.
+    :returns: The loaded module.
+    """
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    # Registered before execution: @dataclass resolves the defining module through
+    # sys.modules while the class body is being processed.
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+gen = _load("render_doc_examples", _ROOT / "scripts" / "render_doc_examples.py")
+
+
+def _write_manifest(tmp_path: Path, body: str) -> Path:
+    path = tmp_path / "engine_outputs.toml"
+    path.write_text(body, encoding="utf-8")
+    return path
+
+
+def _entry(entry_id: str, kind: str, **fields) -> object:
+    return gen.OutputEntry(id=entry_id, kind=kind, used_by=("docs/quickstart.rst",), **fields)
+
+
+def test_committed_manifest_loads():
+    entries = gen.load_manifest()
+    assert len({e.id for e in entries}) == len(entries) >= 1
+
+
+def test_unknown_kind_is_rejected(tmp_path):
+    path = _write_manifest(
+        tmp_path, '[[output]]\nid = "p"\nkind = "picture"\nopeneye = "_static/x.png"\nused_by = ["docs/quickstart.rst"]\n'
+    )
+    with pytest.raises(gen.ManifestError, match="picture"):
+        gen.load_manifest(path)
+
+
+def test_generated_kind_needs_an_rdkit_path(tmp_path):
+    path = _write_manifest(
+        tmp_path,
+        '[[output]]\nid = "no-rdkit"\nkind = "depiction"\nopeneye = "_static/benzene.png"\n'
+        'used_by = ["docs/quickstart.rst"]\nsource = "scripts/doc_examples/quickstart.py:benzene"\n',
+    )
+    with pytest.raises(gen.ManifestError, match="no-rdkit"):
+        gen.load_manifest(path)
+
+
+def test_table_path_follows_the_id(tmp_path):
+    path = _write_manifest(
+        tmp_path,
+        '[[output]]\nid = "t"\nkind = "table"\nrdkit = "_static/rdkit/tables/other.html"\n'
+        'used_by = ["docs/quickstart.rst"]\nsource = "scripts/doc_examples/quickstart.py:table"\n',
+    )
+    with pytest.raises(gen.ManifestError, match="t"):
+        gen.load_manifest(path)
+
+
+def test_screenshot_needs_viewport_and_scale(tmp_path):
+    path = _write_manifest(
+        tmp_path,
+        '[[output]]\nid = "shot"\nkind = "screenshot"\nopeneye = "_static/small_molgrid.png"\n'
+        'rdkit = "_static/rdkit/small_molgrid.png"\nused_by = ["docs/quickstart.rst"]\n'
+        'source = "scripts/doc_examples/quickstart.py:grid"\nviewport = [900, 400]\n',
+    )
+    with pytest.raises(gen.ManifestError, match="scale"):
+        gen.load_manifest(path)
+
+
+def test_duplicate_ids_are_rejected(tmp_path):
+    entry = '[[output]]\nid = "twice"\nkind = "unavailable"\nopeneye = "_static/x.png"\nused_by = ["docs/quickstart.rst"]\n'
+    path = _write_manifest(tmp_path, entry + "\n" + entry)
+    with pytest.raises(gen.ManifestError, match="twice"):
+        gen.load_manifest(path)
+
+
+def test_select_skips_unavailable_and_shared():
+    entries = [
+        _entry(kind, kind)
+        for kind in ("depiction", "table", "c3d-page", "screenshot", "unavailable", "shared")
+    ]
+    assert [e.kind for e in gen.select_entries(entries, None)] == list(gen.GENERATED_KINDS)
+
+
+def test_only_with_an_unknown_id_fails():
+    entries = [_entry("a", "depiction"), _entry("b", "shared")]
+    with pytest.raises(gen.ManifestError, match="nope"):
+        gen.select_entries(entries, ["nope"])
+
+
+def test_screenshot_job_matches_the_capture_contract(tmp_path):
+    entry = gen.OutputEntry(id="s", kind="screenshot", used_by=("docs/molgrid.rst",), rdkit="_static/rdkit/s.png",
+                            source="scripts/doc_examples/molgrid.py:f", viewport=(900, 400), scale=1.0,
+                            capture=".molgrid", actions=(("click", ".card"),), wait_for=".card")
+    job = gen.build_screenshot_job(entry, "/tmp/page.html", tmp_path / "s.png")
+    assert set(job) == {"id", "page", "viewport", "scale", "actions", "wait_for", "capture", "output"}
+    assert job["actions"] == [["click", ".card"]] and job["viewport"] == [900, 400]
+    assert job["output"] == str(tmp_path / "s.png")
+
+
+def test_screenshot_job_keeps_numeric_action_arguments(tmp_path):
+    # The capture script rejects a wait given as a string, so a TOML integer must reach
+    # the job file as a JSON number.
+    entry = _entry("w", "screenshot", rdkit="_static/rdkit/w.png", source="scripts/doc_examples/molgrid.py:f",
+                   viewport=(900, 400), scale=1.0, actions=(("wait", 3000),))
+    job = gen.build_screenshot_job(entry, "/tmp/page.html", tmp_path / "w.png")
+    assert job["actions"] == [["wait", 3000]]
+    assert type(job["actions"][0][1]) is int
+
+
+def test_check_lists_changed_text_outputs(monkeypatch, tmp_path):
+    docs = tmp_path / "docs"
+    tables = docs / "_static" / "rdkit" / "tables"
+    tables.mkdir(parents=True)
+    for name in ("a", "b"):
+        (tables / f"{name}.html").write_text("old", encoding="utf-8")
+    monkeypatch.setattr(gen, "DOCS", docs)
+
+    def fake_render(entry, docs_root=docs):
+        target = docs_root / entry.rdkit
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("new" if entry.id == "a" else "old", encoding="utf-8")
+        return target
+
+    monkeypatch.setattr(gen, "render_entry", fake_render)
+    table_a = _entry("a", "table", rdkit="_static/rdkit/tables/a.html", source="x.py:a")
+    table_b = _entry("b", "table", rdkit="_static/rdkit/tables/b.html", source="x.py:b")
+    assert gen.check_text_outputs([table_a, table_b]) == ["a"]
+
+
+def test_table_render_is_repeatable(tmp_path):
+    pytest.importorskip("rdkit")
+    pytest.importorskip("rdpandas")
+    module = tmp_path / "tables.py"
+    module.write_text(
+        '"""Example table."""\n\n\ndef frame():\n'
+        '    """Return benzene and pyridine in an rdpandas frame."""\n'
+        "    import pandas as pd\n    import rdpandas\n    from rdkit import Chem\n\n"
+        "    mols = [Chem.MolFromSmiles('c1ccccc1'), Chem.MolFromSmiles('c1ccncc1')]\n"
+        "    return pd.DataFrame({'Name': ['benzene', 'pyridine'],\n"
+        "                         'Molecule': pd.Series(mols, dtype=rdpandas.MoleculeDtype())})\n",
+        encoding="utf-8",
+    )
+    entry = _entry("rep", "table", rdkit="_static/rdkit/tables/rep.html", source=f"{module}:frame")
+    first = gen.render_entry(entry, tmp_path / "one")
+    second = gen.render_entry(entry, tmp_path / "two")
+    assert first.read_text() == second.read_text()
+    assert first.read_text().startswith('<div class="lm-Widget jp-RenderedHTMLCommon')

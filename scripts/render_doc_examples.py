@@ -1,0 +1,434 @@
+"""Generate the RDKit outputs the docs pages and README.md show (spec Part 3).
+
+Usage, from the repository root, with the venv holding the rdkit, rdpandas, rdpolars
+and notebook extras:
+
+    venv/bin/python -c "import runpy; runpy.run_path('scripts/render_doc_examples.py', run_name='__main__')" -- [--only ID ...] [--check]
+
+Reads docs/engine_outputs.toml and writes the ``rdkit`` file of every generated entry
+(kinds depiction, table, c3d-page and screenshot) under docs/. Each entry's ``source``
+names a function in scripts/doc_examples/ that returns the object to render, or a marimo
+app in scripts/doc_examples/marimo/ that is exported and captured. Screenshots are
+taken by scripts/capture_doc_screens.mjs.
+
+--only limits the run to the given ids. --check renders the text outputs (table and
+c3d-page) into a temporary directory instead and exits 1 listing the ids whose text
+differs from the committed files; PNGs are not compared.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import subprocess
+import sys
+import tempfile
+import tomllib
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+# Running a script by path does not put the repository on sys.path, so `import cnotebook`
+# would resolve through whatever editable install is active (the main checkout, inside a
+# worktree). Prepending the root makes the outputs come from the code they document.
+sys.path.insert(0, str(ROOT))
+
+DOCS = ROOT / "docs"
+MANIFEST = DOCS / "engine_outputs.toml"
+CAPTURE_SCRIPT = ROOT / "scripts" / "capture_doc_screens.mjs"
+
+GENERATED_KINDS = ("depiction", "table", "c3d-page", "screenshot")
+TEXT_KINDS = ("table", "c3d-page")
+
+# The manifest rules below mirror _entry_problems in tests/test_docs_engine_switch.py;
+# change both together.
+_KINDS = {*GENERATED_KINDS, "unavailable", "shared"}
+_SCREENSHOT_KEYS = {"viewport", "scale", "capture", "actions", "wait_for"}
+_ENTRY_KEYS = {"id", "kind", "used_by", "openeye", "rdkit", "source"} | _SCREENSHOT_KEYS
+
+# The wrapper the inline OpenEye tables in the docs carry (docs/dataframes.rst), so the
+# RDKit tables pick up the same notebook output styling from custom.css.
+TABLE_OPEN = (
+    '<div class="lm-Widget jp-RenderedHTMLCommon jp-RenderedHTML jp-mod-trusted jp-OutputArea-output"'
+    ' data-mime-type="text/html">'
+)
+TABLE_CLOSE = "</div>"
+
+
+class ManifestError(Exception):
+    """The manifest, an ``--only`` id or a ``source`` reference is invalid."""
+
+
+class RenderError(Exception):
+    """Rendering or capturing one entry failed; the message starts with the entry id."""
+
+
+@dataclass(frozen=True)
+class OutputEntry:
+    """One ``[[output]]`` table of the manifest."""
+
+    id: str
+    kind: str
+    used_by: tuple[str, ...]
+    openeye: str | None = None
+    rdkit: str | None = None
+    source: str | None = None
+    viewport: tuple[int, int] | None = None
+    scale: float | None = None
+    capture: str | None = None
+    # Arguments stay as TOML loaded them: the capture script needs a wait time as a number.
+    actions: tuple[tuple[str | int | float, ...], ...] = ()
+    wait_for: str | None = None
+
+
+def _is_string_list(value: object) -> bool:
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def _is_number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _is_action(value: object) -> bool:
+    """Whether *value* is ``[verb, *args]`` with a string verb and string or number args."""
+    return (
+        isinstance(value, list)
+        and len(value) > 0
+        and isinstance(value[0], str)
+        and all(isinstance(arg, str) or _is_number(arg) for arg in value[1:])
+    )
+
+
+def _entry_problems(entry: dict[str, Any]) -> list[str]:
+    """Return the schema problems of one manifest entry.
+
+    :param entry: The entry as TOML loaded it.
+    :returns: One message per problem; empty when the entry is valid.
+    """
+    problems = [f"unknown key {key!r}" for key in sorted(set(entry) - _ENTRY_KEYS)]
+    kind = entry.get("kind")
+    if not isinstance(entry.get("id"), str) or not entry["id"]:
+        problems.append("id must be a non-empty string")
+    if kind not in _KINDS:
+        return [*problems, f"kind {kind!r} is not one of {sorted(_KINDS)}"]
+    used_by = entry.get("used_by")
+    if not _is_string_list(used_by) or not used_by:
+        problems.append("used_by must be a non-empty list of paths")
+    else:
+        problems.extend(f"used_by path {path} does not exist" for path in used_by if not (ROOT / path).is_file())
+    if kind == "table":
+        if "openeye" in entry:
+            problems.append("table entries have no openeye key")
+    elif not isinstance(entry.get("openeye"), str):
+        problems.append("openeye is required")
+    if kind in GENERATED_KINDS:
+        rdkit = entry.get("rdkit")
+        if not isinstance(rdkit, str) or not rdkit.startswith("_static/rdkit/"):
+            problems.append("rdkit must be a path starting _static/rdkit/")
+        if kind == "table" and rdkit != f"_static/rdkit/tables/{entry.get('id')}.html":
+            problems.append(f"table rdkit must be _static/rdkit/tables/{entry.get('id')}.html")
+        if not isinstance(entry.get("source"), str):
+            problems.append("source is required")
+    else:
+        problems.extend(f"{key} is not allowed for kind {kind}" for key in ("rdkit", "source") if key in entry)
+    if kind == "screenshot":
+        viewport = entry.get("viewport")
+        if not (
+            isinstance(viewport, list)
+            and len(viewport) == 2
+            and all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in viewport)
+        ):
+            problems.append("viewport must be [width, height] of positive integers")
+        if not (_is_number(entry.get("scale")) and entry["scale"] > 0):
+            problems.append("scale must be a positive number")
+        for key in ("capture", "wait_for"):
+            if key in entry and not isinstance(entry[key], str):
+                problems.append(f"{key} must be a CSS selector string")
+        actions = entry.get("actions", [])
+        if not isinstance(actions, list) or not all(_is_action(a) for a in actions):
+            problems.append("actions must be a list of [verb, args...] lists of strings and numbers")
+    else:
+        problems.extend(f"{key} is only allowed for screenshots" for key in sorted(_SCREENSHOT_KEYS & set(entry)))
+    return problems
+
+
+def load_manifest(path: Path = MANIFEST) -> list[OutputEntry]:
+    """Read and validate the output manifest.
+
+    :param path: The manifest file.
+    :returns: The entries in file order.
+    :raises ManifestError: Listing every problem, each prefixed with its entry's id.
+    """
+    with path.open("rb") as handle:
+        raw = tomllib.load(handle).get("output", [])
+    errors: list[str] = []
+    seen: set[object] = set()
+    for number, entry in enumerate(raw, start=1):
+        label = entry.get("id") if isinstance(entry.get("id"), str) and entry["id"] else f"output #{number}"
+        errors.extend(f"{label}: {problem}" for problem in _entry_problems(entry))
+        if entry.get("id") in seen:
+            errors.append(f"{label}: duplicate id")
+        seen.add(entry.get("id"))
+    if errors:
+        raise ManifestError(f"{path}:\n  " + "\n  ".join(errors))
+    return [
+        OutputEntry(
+            id=entry["id"],
+            kind=entry["kind"],
+            used_by=tuple(entry["used_by"]),
+            openeye=entry.get("openeye"),
+            rdkit=entry.get("rdkit"),
+            source=entry.get("source"),
+            viewport=(entry["viewport"][0], entry["viewport"][1]) if "viewport" in entry else None,
+            scale=entry.get("scale"),
+            capture=entry.get("capture"),
+            actions=tuple(tuple(action) for action in entry.get("actions", [])),
+            wait_for=entry.get("wait_for"),
+        )
+        for entry in raw
+    ]
+
+
+def select_entries(entries: Sequence[OutputEntry], only: Sequence[str] | None) -> list[OutputEntry]:
+    """Keep the generated entries, limited to *only* when given.
+
+    :param entries: The manifest entries.
+    :param only: Ids to keep, or ``None`` for every generated entry.
+    :returns: The selected entries in manifest order.
+    :raises ManifestError: If an id in *only* is unknown or names an entry that is not generated.
+    """
+    generated = [entry for entry in entries if entry.kind in GENERATED_KINDS]
+    if only is None:
+        return generated
+    kinds = {entry.id: entry.kind for entry in entries}
+    unknown = [entry_id for entry_id in only if entry_id not in kinds]
+    if unknown:
+        raise ManifestError(f"unknown id(s): {', '.join(unknown)}")
+    skipped = [f"{entry_id} ({kinds[entry_id]})" for entry_id in only if kinds[entry_id] not in GENERATED_KINDS]
+    if skipped:
+        raise ManifestError(f"not generated: {', '.join(skipped)}")
+    wanted = set(only)
+    return [entry for entry in generated if entry.id in wanted]
+
+
+def load_source(source: str) -> Callable[[], Any] | Path:
+    """Resolve an entry's ``source``.
+
+    :param source: ``"scripts/doc_examples/<m>.py:<func>"`` for an example function, or
+        ``"scripts/doc_examples/marimo/<app>.py"`` for a marimo app; relative to the
+        repository root.
+    :returns: The function, or the absolute app path.
+    :raises ManifestError: If the file or the function does not exist.
+    """
+    file_part, _, func_name = source.partition(":")
+    path = ROOT / file_part
+    if not path.is_file():
+        raise ManifestError(f"source file {file_part} does not exist")
+    if not func_name:
+        return path
+    spec = importlib.util.spec_from_file_location(f"doc_examples_{path.stem}", path)
+    if spec is None or spec.loader is None:
+        raise ManifestError(f"cannot load {file_part}")
+    module = importlib.util.module_from_spec(spec)
+    # Registered before execution, as importlib documents, so @dataclass and pickling
+    # in an example module can find it.
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    func = getattr(module, func_name, None)
+    if not callable(func):
+        raise ManifestError(f"{file_part} has no function {func_name}")
+    return func
+
+
+def build_screenshot_job(entry: OutputEntry, page: str, output: Path) -> dict[str, Any]:
+    """Build one job for scripts/capture_doc_screens.mjs.
+
+    :param entry: A screenshot entry.
+    :param page: Absolute path or URL of the page to capture.
+    :param output: Absolute path of the PNG to write.
+    :returns: The job, with exactly the keys of the capture script's job contract.
+    :raises ManifestError: If the entry has no viewport or scale.
+    """
+    if entry.viewport is None or entry.scale is None:
+        raise ManifestError(f"{entry.id}: a screenshot needs viewport and scale")
+    return {
+        "id": entry.id,
+        "page": page,
+        "viewport": list(entry.viewport),
+        "scale": entry.scale,
+        "actions": [list(action) for action in entry.actions],
+        "wait_for": entry.wait_for,
+        "capture": entry.capture,
+        "output": str(output),
+    }
+
+
+def _frame_html(obj: Any) -> str | None:
+    """Render a pandas or polars frame through cnotebook; ``None`` for anything else."""
+    import cnotebook
+
+    # The frame's own library is already imported when such a frame exists, so the
+    # check needs no import of a library the example did not use.
+    pd = sys.modules.get("pandas")
+    if pd is not None and isinstance(obj, pd.DataFrame):
+        return cnotebook.render_dataframe(obj)
+    pl = sys.modules.get("polars")
+    if pl is not None and isinstance(obj, pl.DataFrame):
+        return cnotebook.render_polars_dataframe(obj)
+    return None
+
+
+def _table_text(obj: Any) -> str:
+    html = _frame_html(obj)
+    if html is None:
+        raise TypeError(f"a table source must return a pandas or polars frame, not {type(obj).__name__}")
+    return f"{TABLE_OPEN}{html.strip()}{TABLE_CLOSE}\n"
+
+
+def _screenshot_page(obj: Any, directory: Path) -> Path:
+    """Write the page a screenshot is captured from.
+
+    :param obj: A marimo app path, a pandas or polars frame, a ``MolGrid`` or a ``C3D``.
+    :param directory: Temporary directory for the page.
+    :returns: The page path.
+    """
+    page = directory / "page.html"
+    if isinstance(obj, Path):
+        result = subprocess.run(
+            [sys.executable, "-m", "marimo", "export", "html", str(obj), "-o", str(page)],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        if result.returncode != 0 or not page.is_file():
+            raise RuntimeError(f"marimo export failed ({result.returncode}): {(result.stderr or result.stdout).strip()}")
+        return page
+    html = _frame_html(obj)
+    if html is not None:
+        css = (DOCS / "_static" / "css" / "custom.css").as_uri()
+        page.write_text(
+            f'<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<link rel="stylesheet" href="{css}">\n'
+            f"</head>\n<body>\n{TABLE_OPEN}{html.strip()}{TABLE_CLOSE}\n</body>\n</html>\n",
+            encoding="utf-8",
+        )
+        return page
+    from cnotebook import C3D, MolGrid
+
+    if isinstance(obj, MolGrid | C3D):
+        obj.save(page)
+        return page
+    raise TypeError(f"a screenshot source must return a MolGrid, C3D or frame, not {type(obj).__name__}")
+
+
+def _capture(entry: OutputEntry, obj: Any, target: Path) -> None:
+    with tempfile.TemporaryDirectory(prefix="cnotebook-doc-capture-") as tmp:
+        directory = Path(tmp)
+        page = _screenshot_page(obj, directory)
+        job_file = directory / "job.json"
+        job = build_screenshot_job(entry, str(page), target.resolve())
+        job_file.write_text(json.dumps({"jobs": [job]}, indent=2), encoding="utf-8")
+        result = subprocess.run(
+            ["node", str(CAPTURE_SCRIPT), str(job_file)], cwd=ROOT, capture_output=True, text=True, check=False
+        )
+        if result.returncode != 0:
+            raise RuntimeError((result.stderr or result.stdout).strip() or f"capture exited {result.returncode}")
+
+
+def render_entry(entry: OutputEntry, docs_root: Path = DOCS) -> Path:
+    """Render one generated entry to ``docs_root / entry.rdkit``.
+
+    The global render context is reset before the example runs and again afterwards, so
+    an example that changes it cannot leak into the next one. The output is written while
+    the example's changes are still in place, since showing them is the example's point.
+
+    :param entry: An entry of one of the ``GENERATED_KINDS``.
+    :param docs_root: Directory the ``rdkit`` path is relative to.
+    :returns: The written file.
+    :raises RenderError: If the source, rendering or capture fails; the message names the id.
+    """
+    if entry.kind not in GENERATED_KINDS or entry.rdkit is None or entry.source is None:
+        raise RenderError(f"{entry.id}: not a generated entry with rdkit and source")
+    import cnotebook
+
+    target = docs_root / entry.rdkit
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        source = load_source(entry.source)
+        cnotebook.cnotebook_context.get().reset()
+        try:
+            obj = source if isinstance(source, Path) else source()
+            if entry.kind == "depiction":
+                cnotebook.save_image(obj, target)
+            elif entry.kind == "table":
+                target.write_text(_table_text(obj), encoding="utf-8")
+            elif entry.kind == "c3d-page":
+                if not isinstance(obj, cnotebook.C3D):
+                    raise TypeError(f"a c3d-page source must return a C3D, not {type(obj).__name__}")
+                obj.save(target)
+            else:
+                _capture(entry, obj, target)
+        finally:
+            cnotebook.cnotebook_context.get().reset()
+    except Exception as exc:
+        raise RenderError(f"{entry.id}: {type(exc).__name__}: {exc}") from exc
+    return target
+
+
+def check_text_outputs(entries: Sequence[OutputEntry]) -> list[str]:
+    """Render the text entries afresh and compare them with the committed files.
+
+    :param entries: Entries to consider; only ``TEXT_KINDS`` are rendered.
+    :returns: Ids whose fresh output differs from, or is missing under, ``DOCS``.
+    :raises RenderError: If an entry fails to render.
+    """
+    changed = []
+    with tempfile.TemporaryDirectory(prefix="cnotebook-doc-check-") as tmp:
+        for entry in entries:
+            if entry.kind not in TEXT_KINDS or entry.rdkit is None:
+                continue
+            fresh = render_entry(entry, Path(tmp))
+            committed = DOCS / entry.rdkit
+            if not committed.is_file() or committed.read_bytes() != fresh.read_bytes():
+                changed.append(entry.id)
+    return changed
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the generator.
+
+    :param argv: Command-line arguments; ``None`` for ``sys.argv[1:]``.
+    :returns: 0 on success; 1 on a manifest error, a render or capture failure (naming the
+        id) or a ``--check`` difference (listing the ids).
+    """
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--only", nargs="+", metavar="ID", help="render only these manifest ids")
+    parser.add_argument("--check", action="store_true", help="compare the text outputs with the committed files")
+    args = parser.parse_args(argv)
+    try:
+        entries = select_entries(load_manifest(), args.only)
+    except ManifestError as exc:
+        print(f"manifest error: {exc}", file=sys.stderr)
+        return 1
+    try:
+        if args.check:
+            changed = check_text_outputs(entries)
+            if changed:
+                print("text outputs differ from the committed files:", file=sys.stderr)
+                for entry_id in changed:
+                    print(f"  {entry_id}", file=sys.stderr)
+                return 1
+            print(f"text outputs match the committed files "
+                  f"({sum(1 for e in entries if e.kind in TEXT_KINDS)} checked)")
+            return 0
+        for entry in entries:
+            path = render_entry(entry)
+            print(f"wrote {entry.id}: {path.relative_to(ROOT) if path.is_relative_to(ROOT) else path}")
+    except RenderError as exc:
+        print(f"render failed: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:] if len(sys.argv) > 1 and sys.argv[1] != "--" else sys.argv[2:]))
