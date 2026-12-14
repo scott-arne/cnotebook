@@ -1,8 +1,10 @@
 """Unit tests for ``scripts/render_doc_examples.py``, the RDKit doc output generator.
 
-All but the last test need no toolkit: they check the manifest rules, the entry
-selection, the screenshot job contract and the ``--check`` comparison with synthetic
-entries. The last one renders a real RDKit table twice to show ``--check`` is usable.
+All but ``test_table_render_is_repeatable`` need no toolkit: they check the manifest
+rules, the entry selection, the screenshot job contract, the ``--check`` comparison with
+synthetic entries, and the lifecycle of the server a marimo app is captured from, using
+stub server commands. ``test_table_render_is_repeatable`` renders a real RDKit table twice
+to show ``--check`` is usable.
 """
 
 import importlib.util
@@ -203,3 +205,55 @@ def test_table_render_is_repeatable(tmp_path):
     second = gen.render_entry(entry, tmp_path / "two")
     assert first.read_text() == second.read_text()
     assert first.read_text().startswith('<div class="lm-Widget jp-RenderedHTMLCommon')
+
+
+def _recording_popen(monkeypatch) -> list:
+    """Record every process the generator starts, so a test can check it was stopped."""
+    started = []
+    real_popen = gen.subprocess.Popen
+
+    def popen(*args, **kwargs):
+        process = real_popen(*args, **kwargs)
+        started.append(process)
+        return process
+
+    monkeypatch.setattr(gen.subprocess, "Popen", popen)
+    return started
+
+
+def test_server_is_stopped_when_capture_raises(monkeypatch, tmp_path):
+    started = _recording_popen(monkeypatch)
+    port = gen._free_port()
+    command = [sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory", str(tmp_path)]
+    url = f"http://127.0.0.1:{port}/"
+    with (
+        pytest.raises(RuntimeError, match="capture broke"),
+        gen._serve(command, url, tmp_path / "server.log", timeout=30) as page,
+    ):
+        assert page == url
+        raise RuntimeError("capture broke")
+    assert len(started) == 1
+    assert started[0].poll() is not None
+
+
+def test_server_that_never_answers_is_reported_and_stopped(monkeypatch, tmp_path):
+    started = _recording_popen(monkeypatch)
+    command = [sys.executable, "-c", "import time; time.sleep(60)"]
+    url = f"http://127.0.0.1:{gen._free_port()}/"
+    with (
+        pytest.raises(RuntimeError, match="did not answer"),
+        gen._serve(command, url, tmp_path / "server.log", timeout=0.5),
+    ):
+        pytest.fail("the page never answered, so the body must not run")
+    assert started[0].poll() is not None
+
+
+def test_marimo_app_that_never_answers_names_the_id(monkeypatch, tmp_path):
+    started = _recording_popen(monkeypatch)
+    monkeypatch.setattr(gen, "_marimo_run_command", lambda app, port: [sys.executable, "-c", "import time; time.sleep(60)"])
+    monkeypatch.setattr(gen, "MARIMO_START_TIMEOUT", 0.5)
+    entry = _entry("live", "screenshot", rdkit="_static/rdkit/live.png",
+                   source="scripts/doc_examples/marimo/quickstart_ui.py", viewport=(900, 400), scale=1.0)
+    with pytest.raises(gen.RenderError, match="^live: .*did not answer"):
+        gen.render_entry(entry, tmp_path / "docs")
+    assert started[0].poll() is not None

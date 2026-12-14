@@ -8,8 +8,8 @@ and notebook extras:
 Reads docs/engine_outputs.toml and writes the ``rdkit`` file of every generated entry
 (kinds depiction, table, c3d-page and screenshot) under docs/. Each entry's ``source``
 names a function in scripts/doc_examples/ that returns the object to render, or a marimo
-app in scripts/doc_examples/marimo/ that is exported and captured. Screenshots are
-taken by scripts/capture_doc_screens.mjs.
+app in scripts/doc_examples/marimo/ that is served with ``marimo run`` and captured live.
+Screenshots are taken by scripts/capture_doc_screens.mjs.
 
 --only limits the run to the given ids. --check renders the text outputs (table and
 c3d-page) into a temporary directory instead and exits 1 listing the ids whose text
@@ -21,11 +21,16 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
-from collections.abc import Callable, Sequence
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -56,6 +61,11 @@ TABLE_OPEN = (
     ' data-mime-type="text/html">'
 )
 TABLE_CLOSE = "</div>"
+
+# Seconds a marimo app server gets to answer, and a stopped server gets to exit before it
+# is killed. Starting includes importing the toolkits, which is slow on a cold cache.
+MARIMO_START_TIMEOUT = 120.0
+SERVER_STOP_TIMEOUT = 5.0
 
 
 class ManifestError(Exception):
@@ -294,22 +304,97 @@ def _table_text(obj: Any) -> str:
     return f"{TABLE_OPEN}{html.strip()}{TABLE_CLOSE}\n"
 
 
-def _screenshot_page(obj: Any, directory: Path) -> Path:
-    """Write the page a screenshot is captured from.
+def _free_port() -> int:
+    """Return a TCP port on 127.0.0.1 that is free at the time of the call."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        port: int = sock.getsockname()[1]
+        return port
+
+
+def _marimo_run_command(app: Path, port: int) -> list[str]:
+    """Return the command that serves *app* on *port* (spec Decision 12).
+
+    :param app: The marimo app file.
+    :param port: A free local port.
+    :returns: The argument list for :class:`subprocess.Popen`.
+    """
+    return [sys.executable, "-m", "marimo", "run", str(app), "--headless", "--port", str(port), "--no-token"]
+
+
+def _wait_until_answering(url: str, process: subprocess.Popen[bytes], log: Path, timeout: float) -> None:
+    """Poll *url* until it answers, the server exits or *timeout* seconds pass.
+
+    :raises RuntimeError: If the server exits or does not answer in time; the message
+        ends with the tail of the server's log.
+    """
+    # A local server must not be reached through the proxy the environment may name.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            with opener.open(url, timeout=2):
+                return
+        except (urllib.error.URLError, OSError):
+            pass
+        if process.poll() is not None:
+            reason = f"server exited with {process.returncode} before {url} answered"
+            break
+        if time.monotonic() >= deadline:
+            reason = f"server did not answer at {url} within {timeout:g} s"
+            break
+        time.sleep(0.25)
+    tail = log.read_text(encoding="utf-8", errors="replace").strip()[-2000:]
+    raise RuntimeError(f"{reason}: {tail}" if tail else reason)
+
+
+@contextmanager
+def _serve(command: Sequence[str], url: str, log: Path, timeout: float) -> Iterator[str]:
+    """Run a server for the duration of the block and yield *url* once it answers.
+
+    The server is stopped when the block exits, on success or failure: terminated, then
+    killed if it has not exited after ``SERVER_STOP_TIMEOUT`` seconds.
+
+    :param command: The server command.
+    :param url: The page the server answers at.
+    :param log: File that receives the server's stdout and stderr.
+    :param timeout: Seconds to wait for the page to answer.
+    :raises RuntimeError: If the server exits or does not answer within *timeout*.
+    """
+    with log.open("wb") as log_handle:
+        process = subprocess.Popen(command, cwd=ROOT, stdout=log_handle, stderr=subprocess.STDOUT)
+        try:
+            _wait_until_answering(url, process, log, timeout)
+            yield url
+        finally:
+            process.terminate()
+            try:
+                process.wait(timeout=SERVER_STOP_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+
+@contextmanager
+def _screenshot_page(obj: Any, directory: Path) -> Iterator[str]:
+    """Provide the page a screenshot is captured from, for the duration of the block.
+
+    A marimo app is served live with ``marimo run`` (spec Decision 12): a static export
+    drops the table's pagination and download controls. Anything else is written to a
+    page file.
 
     :param obj: A marimo app path, a pandas or polars frame, a ``MolGrid`` or a ``C3D``.
-    :param directory: Temporary directory for the page.
-    :returns: The page path.
+    :param directory: Temporary directory for the page and the server log.
+    :returns: The page's URL or path.
     """
-    page = directory / "page.html"
     if isinstance(obj, Path):
-        result = subprocess.run(
-            [sys.executable, "-m", "marimo", "export", "html", str(obj), "-o", str(page)],
-            cwd=ROOT, capture_output=True, text=True, check=False,
-        )
-        if result.returncode != 0 or not page.is_file():
-            raise RuntimeError(f"marimo export failed ({result.returncode}): {(result.stderr or result.stdout).strip()}")
-        return page
+        port = _free_port()
+        with _serve(
+            _marimo_run_command(obj, port), f"http://localhost:{port}", directory / "marimo.log", MARIMO_START_TIMEOUT
+        ) as url:
+            yield url
+        return
+    page = directory / "page.html"
     html = _frame_html(obj)
     if html is not None:
         css = (DOCS / "_static" / "css" / "custom.css").as_uri()
@@ -318,25 +403,27 @@ def _screenshot_page(obj: Any, directory: Path) -> Path:
             f"</head>\n<body>\n{TABLE_OPEN}{html.strip()}{TABLE_CLOSE}\n</body>\n</html>\n",
             encoding="utf-8",
         )
-        return page
+        yield str(page)
+        return
     from cnotebook import C3D, MolGrid
 
     if isinstance(obj, MolGrid | C3D):
         obj.save(page)
-        return page
+        yield str(page)
+        return
     raise TypeError(f"a screenshot source must return a MolGrid, C3D or frame, not {type(obj).__name__}")
 
 
 def _capture(entry: OutputEntry, obj: Any, target: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="cnotebook-doc-capture-") as tmp:
         directory = Path(tmp)
-        page = _screenshot_page(obj, directory)
         job_file = directory / "job.json"
-        job = build_screenshot_job(entry, str(page), target.resolve())
-        job_file.write_text(json.dumps({"jobs": [job]}, indent=2), encoding="utf-8")
-        result = subprocess.run(
-            ["node", str(CAPTURE_SCRIPT), str(job_file)], cwd=ROOT, capture_output=True, text=True, check=False
-        )
+        with _screenshot_page(obj, directory) as page:
+            job = build_screenshot_job(entry, page, target.resolve())
+            job_file.write_text(json.dumps({"jobs": [job]}, indent=2), encoding="utf-8")
+            result = subprocess.run(
+                ["node", str(CAPTURE_SCRIPT), str(job_file)], cwd=ROOT, capture_output=True, text=True, check=False
+            )
         if result.returncode != 0:
             raise RuntimeError((result.stderr or result.stdout).strip() or f"capture exited {result.returncode}")
 
