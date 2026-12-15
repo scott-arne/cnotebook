@@ -615,7 +615,7 @@ Viewing Clusters
     only apply to the molecules that pass the cluster and search filters, on every page, while
     "Clear selection" clears the whole selection. Molecules you have selected stay selected
     when you change clusters, and "Copy CSV", "Save SMILES" and "Save CSV" export the selected
-    molecules that pass the filters, or all of them when nothing is selected.
+    molecules that pass the filters, or every molecule that passes them when nothing is selected.
 
     .. image:: _static/rdkit/molgrid_search_box.png
         :align: center
