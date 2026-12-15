@@ -639,3 +639,33 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 `StructureHighlighter.__call__` calls `engine.display_style(display)` when the highlighter has no colour of its own, so an Engine implementation from outside cnotebook that predates the protocol method fails there. Either give the protocol a default (return None and fall back to the configured style) or document the method as required.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), final review fix wave re-review
+
+# 2026-12-14: Refresh the OpenEye MolGrid docs against the current MolGrid UI
+
+docs/molgrid.rst and README.md describe an older MolGrid: a "..." Actions menu, a searchable cluster dropdown, a SMARTS "toggle", and cluster labels read from SD or OpenEye generic data. The current grid has toolbar buttons, a row of cluster label buttons, and reads cluster labels only from a DataFrame (cnotebook/grid/grid.py:425-427). The OpenEye screenshots (molgrid_search_box.png and others) predate the current UI. The RDKit view already describes the current UI; the user chose to keep the OpenEye text verbatim on the engine-switch branch and refresh it later.
+
+Source: [docs/hyperpowers/specs/2026-12-14-docs-engine-switch-design.md](docs/hyperpowers/specs/2026-12-14-docs-engine-switch-design.md), docs/hyperpowers/plans/2026-12-14-docs-engine-switch.md Task 15
+
+# 2026-12-14: Fix errors in OpenEye docs text kept verbatim by the engine switch
+
+The engine-switch plan kept every OpenEye passage word for word, so these known errors remain: dataframes.rst says colour names such as "red" are rejected (Color.parse accepts CSS names); "Styling a Frame" uses subset=["MW"] but no earlier example creates MW; the OpenEye fingerprint example's align_depictions(gefitinib) fails for 4 of 5 rows and mentions an OEPrepareDepiction call it never makes; "Reading Molecule Files" reassigns df, so running the page in order breaks the later examples; the polars MolGrid sentence says "swap out oepolars for oepandas" (reversed) and its commented line reads "# df = ..."; the shared mixed-toolkit paragraph lists only pandas catch routes and omits cnotebook.core.errors.MixedToolkitError for cross-toolkit references; c3d.rst and the C3D.zoom_to docstring select the ligand with resn 502 (it is resi 502, residue A1C), plus a stray quote in the OEOmega warning and "it's principal components"; README Basic Usage parses "c1cnccc1 Benzene", which is pyridine; the shared Concatenating Frames sentence links the OpenEye 4.x migration guide.
+
+Source: [docs/hyperpowers/specs/2026-12-14-docs-engine-switch-design.md](docs/hyperpowers/specs/2026-12-14-docs-engine-switch-design.md), docs/hyperpowers/plans/2026-12-14-docs-engine-switch.md Tasks 10-17
+
+# 2026-12-14: OpenEye C3D docs pages crop in the docs frame
+
+The committed OpenEye docs/_static/c3d-*.html pages pin #app to a fixed pixel size (800x300 to 800x800), so they crop on the right inside the ~652 px sphinx_iframes frame. The RDKit pages are post-processed by scripts/render_doc_examples.py (_fill_frame) to fill the frame; the OpenEye pages need the same treatment or a re-render, which the engine-switch plan did not allow.
+
+Source: [docs/hyperpowers/specs/2026-12-14-docs-engine-switch-design.md](docs/hyperpowers/specs/2026-12-14-docs-engine-switch-design.md), docs/hyperpowers/plans/2026-12-14-docs-engine-switch.md Task 16
+
+# 2026-12-14: Docs engine switch: page and output polish
+
+Without JavaScript (and in text builders), installation.rst shows the OpenEye lead-in, then the RDKit block, then the OpenEye commands; move the lead-in into the second OpenEye block. Moved bullets in index.rst (Design Unit) and molgrid.rst (Generic and SD Data) render as a second one-item list with a gap. The RDKit c3d-1jff screenshot shows extra sticks the OpenEye scene hid with "hide sticks, not resn TA1". The c3d-full-ui RDKit scene is built by code the page does not show (as on OpenEye). The rendering options table is duplicated in both blocks with no test that the two copies agree. The cnotebook RDKit engine logs "unrecognized bond type" twice when drawing a SMARTS with ~ bonds.
+
+Source: [docs/hyperpowers/specs/2026-12-14-docs-engine-switch-design.md](docs/hyperpowers/specs/2026-12-14-docs-engine-switch-design.md), docs/hyperpowers/plans/2026-12-14-docs-engine-switch.md Tasks 7, 8, 9, 15, 16, 17
+
+# 2026-12-14: Docs engine switch: test and tooling gaps
+
+Tests: the index count check could pass on repeated class strings; vitest leaves hashchange listeners attached across tests and prints a Node ExperimentalWarning; leakage_errors rebuilds the heading map per line; README details with a non-standard summary skip the pairing test, and the source checks skip .md files; the RDKit query-column example, numeric manifest actions, capture-script validation cases, the marimo early-exit branch, 1JFF cache reuse and concurrent cache misses have no tests; page snippets are not compared with the generator function bodies. Tooling: the manifest validator is duplicated between scripts/render_doc_examples.py and the tests and is looser than the capture script's per-verb contract; marimo and node subprocesses have no timeout; capture_doc_screens.mjs mishandles a symlinked argv path, a non-string verb, a failing browser.close() and an empty job list; generated table HTML embeds the RDKit version in PNG metadata, so --check reports stale under another RDKit release; a fragment-driven switch leaves a stale ?engine= in the URL; the CI docs job tests only the newest Sphinx.
+
+Source: [docs/hyperpowers/specs/2026-12-14-docs-engine-switch-design.md](docs/hyperpowers/specs/2026-12-14-docs-engine-switch-design.md), docs/hyperpowers/plans/2026-12-14-docs-engine-switch.md Tasks 1-7, 10, 12, 17
