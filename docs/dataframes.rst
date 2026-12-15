@@ -4290,7 +4290,7 @@ Create interactive molecule grids from DataFrames:
 
 .. engine:: rdkit
 
-    The exact same code works above, just swap out ``rdpolars`` for ``rdpandas``:
+    The exact same code works above, just swap out ``rdpandas`` for ``rdpolars``:
 
     .. code-block:: python
 
