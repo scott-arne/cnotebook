@@ -592,23 +592,33 @@ Viewing Clusters
         # Display the grid
         grid.display()
 
-You'll now see a dropdown at the top that allows you to search and select cluster labels to view. Selecting a cluster
-will only show members of that cluster, and selecting multiple clusters will show the union of those clusters. Search will
-only search within the clusters that you have selected. Similarly, selections from the "..." menu (e.g., "Select All")
-will only apply to the selected clusters.
-
 .. engine:: openeye
+
+    You'll now see a dropdown at the top that allows you to search and select cluster labels to view. Selecting a cluster
+    will only show members of that cluster, and selecting multiple clusters will show the union of those clusters. Search will
+    only search within the clusters that you have selected. Similarly, selections from the "..." menu (e.g., "Select All")
+    will only apply to the selected clusters.
 
     .. image:: _static/molgrid_search_box.png
         :align: center
 
 .. engine:: rdkit
 
+    You'll now see a row of buttons under the toolbar, one for each cluster label, sorted by
+    label. Each button shows the label and, in parentheses, how many molecules in the grid
+    carry it. That count covers the whole grid and does not change as you search or pick
+    clusters; ``cluster_counts=False`` hides it. Clicking a label shows only the members of
+    that cluster and highlights its button, and clicking it again deselects it. Selecting
+    several labels shows the union of those clusters, and with no label selected the grid
+    shows every molecule. The search box, in both Properties and SMARTS mode, only searches
+    within the clusters that you have selected. Similarly, "Select all" and "Invert selection"
+    only apply to the molecules that pass the cluster and search filters, on every page, while
+    "Clear selection" clears the whole selection. Molecules you have selected stay selected
+    when you change clusters, and "Copy CSV", "Save SMILES" and "Save CSV" export the selected
+    molecules that pass the filters, or all of them when nothing is selected.
+
     .. image:: _static/rdkit/molgrid_search_box.png
         :align: center
-
-    In this screenshot the cluster labels sit in a row of buttons under the toolbar, each
-    with its molecule count; clicking a label selects that cluster.
 
 Selecting cluster label "B":
 
