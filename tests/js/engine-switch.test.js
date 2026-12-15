@@ -140,6 +140,27 @@ describe("engine-switch", () => {
     expect(location.hash).toBe("#sec");
   });
 
+  it("keeps the fragment target's engine over storage on a cache restore", () => {
+    run("/page.html#rd-target");
+    expect(engine()).toBe("rdkit");
+    // Another page switched to openeye while this one sat in the cache.
+    localStorage.setItem(KEY, "openeye");
+    pageshow(true);
+    expect(engine()).toBe("rdkit");
+    expect(document.getElementById("engine-select").value).toBe("rdkit");
+  });
+
+  it("rewrites the query parameter to the fragment target's engine on a cache restore", () => {
+    run("/page.html?engine=openeye#rd-target");
+    expect(engine()).toBe("rdkit");
+    localStorage.setItem(KEY, "openeye");
+    pageshow(true);
+    expect(engine()).toBe("rdkit");
+    expect(location.search).toContain("engine=rdkit");
+    expect(location.search).not.toContain("engine=openeye");
+    expect(location.hash).toBe("#rd-target");
+  });
+
   it("ignores a pageshow that is not a cache restore", () => {
     run();
     localStorage.setItem(KEY, "rdkit");

@@ -162,10 +162,17 @@ accordingly.
 OpenEye Toolkits License
 ------------------------
 
-The OpenEye engine requires a valid OpenEye Toolkits license (http://eyesopen.com/). Ensure your
-license file is properly configured before using CNotebook. Refer to the OpenEye
-documentation for license configuration details. Note that OpenEye offers free toolit
-licenses to academic institutions.
+.. engine:: openeye
+
+    The OpenEye engine requires a valid OpenEye Toolkits license (http://eyesopen.com/). Ensure your
+    license file is properly configured before using CNotebook. Refer to the OpenEye
+    documentation for license configuration details. Note that OpenEye offers free toolit
+    licenses to academic institutions.
+
+.. engine:: rdkit
+
+    The RDKit engine needs no license file or key: RDKit is open source under the BSD
+    license.
 
 Verifying Installation
 ----------------------

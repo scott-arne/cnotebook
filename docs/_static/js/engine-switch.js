@@ -110,18 +110,22 @@
   // A page restored from the back-forward cache does not re-run this script,
   // so it would still show the engine it was left with. Storage holds the
   // latest choice made on any page, and it wins over this page's query
-  // parameter, which was already applied when the page first loaded.
+  // parameter, which was already applied when the page first loaded. The
+  // fragment target then wins over storage, as it does on a first load, so the
+  // anchored section stays visible; this runs even when storage matches the
+  // current engine, because the target may sit in the other engine's block. A
+  // query parameter, if present, is last rewritten to the engine that won.
   function onPageShow(event) {
     if (!event.persisted) {
       return;
     }
     var stored = readStored();
-    if (!isEngine(stored) || stored === currentEngine()) {
-      return;
+    if (isEngine(stored) && stored !== currentEngine()) {
+      setEngine(stored);
     }
-    setEngine(stored);
+    revealFragmentTarget();
     if (new URLSearchParams(window.location.search).has("engine")) {
-      writeQuery(stored);
+      writeQuery(currentEngine());
     }
   }
 
