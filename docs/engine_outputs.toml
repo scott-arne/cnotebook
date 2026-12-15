@@ -253,3 +253,163 @@ viewport = [917, 735]
 scale = 1
 wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
 actions = [["wait", 500]]
+
+[[output]]
+id = "molgrid-simple"
+kind = "screenshot"
+openeye = "_static/simple_molgrid.png"
+rdkit = "_static/rdkit/simple_molgrid.png"
+used_by = ["docs/molgrid.rst", "README.md"]
+source = "scripts/doc_examples/molgrid.py:simple_molgrid"
+viewport = [917, 460]
+scale = 1
+wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
+actions = [["wait", 500]]
+
+[[output]]
+id = "molgrid-selection"
+kind = "screenshot"
+openeye = "_static/molgrid_selection.png"
+rdkit = "_static/rdkit/molgrid_selection.png"
+used_by = ["docs/molgrid.rst"]
+source = "scripts/doc_examples/molgrid.py:molgrid_selection"
+viewport = [917, 460]
+scale = 1
+wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
+# Tick benzene, the second card, as in the OpenEye screenshot.
+actions = [
+    ["click", ".cn-molgrid-card[data-index=\"1\"] .cn-molgrid-check"],
+    # Clicking the toolbar's count moves the pointer off the cards, so no card shows its hover border.
+    ["click", ".cn-molgrid-info"],
+    ["wait", 500],
+]
+
+[[output]]
+id = "molgrid-smarts-filter"
+kind = "screenshot"
+openeye = "_static/molgrid_smarts_filter.png"
+rdkit = "_static/rdkit/molgrid_smarts_filter.png"
+used_by = ["docs/molgrid.rst"]
+# A SMARTS search runs in the kernel, so this grid is served live from a marimo app.
+source = "scripts/doc_examples/marimo/molgrid_smarts.py"
+# Wider than the grid: marimo's page padding takes the rest, leaving the grid about 917 wide.
+viewport = [1089, 700]
+scale = 1
+wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
+actions = [
+    ["click", ".cn-molgrid-mode"],
+    ["type", ".cn-molgrid-search", "C[OH]"],
+    ["wait", 2000],
+]
+capture = ".cn-molgrid"
+
+[[output]]
+id = "molgrid-pin-data"
+kind = "screenshot"
+openeye = "_static/molgrid_pin_data.png"
+rdkit = "_static/rdkit/molgrid_pin_data.png"
+used_by = ["docs/molgrid.rst"]
+source = "scripts/doc_examples/molgrid.py:molgrid_pin_data"
+viewport = [917, 460]
+scale = 1
+wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
+# Pin the tooltips of the first and last molecules, as in the OpenEye screenshot.
+actions = [
+    ["click", ".cn-molgrid-card[data-index=\"0\"] .cn-molgrid-infobtn"],
+    ["click", ".cn-molgrid-card[data-index=\"2\"] .cn-molgrid-infobtn"],
+    # Clicking the toolbar's count moves the pointer off the cards, so no card shows its hover border.
+    ["click", ".cn-molgrid-info"],
+    ["wait", 500],
+]
+
+[[output]]
+id = "molgrid-pin-data-subset"
+kind = "screenshot"
+openeye = "_static/molgrid_pin_data_subset.png"
+rdkit = "_static/rdkit/molgrid_pin_data_subset.png"
+used_by = ["docs/molgrid.rst"]
+source = "scripts/doc_examples/molgrid.py:molgrid_pin_data_subset"
+viewport = [917, 460]
+scale = 1
+wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
+actions = [
+    ["click", ".cn-molgrid-card[data-index=\"0\"] .cn-molgrid-infobtn"],
+    ["click", ".cn-molgrid-card[data-index=\"2\"] .cn-molgrid-infobtn"],
+    # Clicking the toolbar's count moves the pointer off the cards, so no card shows its hover border.
+    ["click", ".cn-molgrid-info"],
+    ["wait", 500],
+]
+
+[[output]]
+id = "molgrid-no-info"
+kind = "screenshot"
+openeye = "_static/molgrid_no_info.png"
+rdkit = "_static/rdkit/molgrid_no_info.png"
+used_by = ["docs/molgrid.rst"]
+source = "scripts/doc_examples/molgrid.py:molgrid_no_info"
+viewport = [917, 460]
+scale = 1
+wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
+actions = [["wait", 500]]
+
+[[output]]
+id = "molgrid-dataframe-accessor"
+kind = "screenshot"
+openeye = "_static/molgrid_dataframe_accessor.png"
+rdkit = "_static/rdkit/molgrid_dataframe_accessor.png"
+used_by = ["docs/molgrid.rst"]
+source = "scripts/doc_examples/molgrid.py:molgrid_dataframe_accessor"
+viewport = [917, 460]
+scale = 1
+wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
+# Pin the last molecule's tooltip, as in the OpenEye screenshot.
+actions = [
+    ["click", ".cn-molgrid-card[data-index=\"2\"] .cn-molgrid-infobtn"],
+    # Clicking the toolbar's count moves the pointer off the cards, so no card shows its hover border.
+    ["click", ".cn-molgrid-info"],
+    ["wait", 500],
+]
+
+[[output]]
+id = "molgrid-series-accessor"
+kind = "screenshot"
+openeye = "_static/molgrid_series_accessor.png"
+rdkit = "_static/rdkit/molgrid_series_accessor.png"
+used_by = ["docs/molgrid.rst"]
+source = "scripts/doc_examples/molgrid.py:molgrid_series_accessor"
+viewport = [917, 460]
+scale = 1
+wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
+actions = [
+    ["click", ".cn-molgrid-card[data-index=\"2\"] .cn-molgrid-infobtn"],
+    # Clicking the toolbar's count moves the pointer off the cards, so no card shows its hover border.
+    ["click", ".cn-molgrid-info"],
+    ["wait", 500],
+]
+
+[[output]]
+id = "molgrid-search-box"
+kind = "screenshot"
+openeye = "_static/molgrid_search_box.png"
+rdkit = "_static/rdkit/molgrid_search_box.png"
+used_by = ["docs/molgrid.rst"]
+source = "scripts/doc_examples/molgrid.py:molgrid_search_box"
+viewport = [952, 790]
+scale = 2
+wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
+actions = [["wait", 500]]
+
+[[output]]
+id = "molgrid-cluster-b"
+kind = "screenshot"
+openeye = "_static/molgrid_cluster_B.png"
+rdkit = "_static/rdkit/molgrid_cluster_B.png"
+used_by = ["docs/molgrid.rst"]
+source = "scripts/doc_examples/molgrid.py:molgrid_cluster_b"
+viewport = [951, 520]
+scale = 2
+wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
+actions = [
+    ["click", ".cn-molgrid-cluster-item[data-cluster=\"B\"]"],
+    ["wait", 500],
+]

@@ -25,6 +25,7 @@ CONVERTED_PAGES: tuple[str, ...] = (
     "docs/advanced_rendering.rst",
     "docs/migration-5.rst",
     "docs/dataframes.rst",
+    "docs/molgrid.rst",
 )
 
 ENGINES = {"openeye", "rdkit"}

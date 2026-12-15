@@ -28,24 +28,46 @@ Creating a Simple Grid
 
 You can create a molecule grid from any iterable.
 
-.. code-block:: python
+.. engine:: openeye
 
-    from cnotebook import MolGrid
-    from openeye import oechem
+    .. code-block:: python
 
-    # Create molecules
-    molecules = []
-    for smi in ["CCO", "c1ccccc1", "CC(=O)O"]:
-        mol = oechem.OEGraphMol()
-        oechem.OESmilesToMol(mol, smi)
-        molecules.append(mol)
+        from cnotebook import MolGrid
+        from openeye import oechem
 
-    # Create and display grid
-    grid = MolGrid(molecules)
-    grid.display()
+        # Create molecules
+        molecules = []
+        for smi in ["CCO", "c1ccccc1", "CC(=O)O"]:
+            mol = oechem.OEGraphMol()
+            oechem.OESmilesToMol(mol, smi)
+            molecules.append(mol)
 
-.. image:: _static/simple_molgrid.png
-    :align: center
+        # Create and display grid
+        grid = MolGrid(molecules)
+        grid.display()
+
+    .. image:: _static/simple_molgrid.png
+        :align: center
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        from cnotebook import MolGrid
+        from rdkit import Chem
+
+        # Create molecules
+        molecules = [Chem.MolFromSmiles(smi) for smi in ["CCO", "c1ccccc1", "CC(=O)O"]]
+
+        # Create and display grid
+        grid = MolGrid(molecules)
+        grid.display()
+
+    .. image:: _static/rdkit/simple_molgrid.png
+        :align: center
+
+    RDKit computes its own 2D coordinates, so a structure can be laid out differently from
+    the OpenEye depiction of the same molecule. See :doc:`capabilities`.
 
 See :ref:`molgrid-class` for the complete list of options.
 
@@ -82,20 +104,41 @@ Retrieving Selections
 
 Let's make a selection in the simple molecule grid that we created above.
 
-.. image:: _static/molgrid_selection.png
-    :align: center
+.. engine:: openeye
+
+    .. image:: _static/molgrid_selection.png
+        :align: center
+
+.. engine:: rdkit
+
+    .. image:: _static/rdkit/molgrid_selection.png
+        :align: center
 
 You can now retrieve the selection in two different ways:
 
-.. code-block:: python
+.. engine:: openeye
 
-    # Get selected molecule objects
-    selected_mols = grid.get_selection()
-    print(f'Selected molecules: {", ".join(map(oechem.OEMolToSmiles, selected_mols))}')
+    .. code-block:: python
 
-    # Get selected indices
-    indices = grid.get_selection_indices()
-    print(f"Selected indices: {indices}")
+        # Get selected molecule objects
+        selected_mols = grid.get_selection()
+        print(f'Selected molecules: {", ".join(map(oechem.OEMolToSmiles, selected_mols))}')
+
+        # Get selected indices
+        indices = grid.get_selection_indices()
+        print(f"Selected indices: {indices}")
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        # Get selected molecule objects
+        selected_mols = grid.get_selection()
+        print(f'Selected molecules: {", ".join(map(Chem.MolToSmiles, selected_mols))}')
+
+        # Get selected indices
+        indices = grid.get_selection_indices()
+        print(f"Selected indices: {indices}")
 
 This prints:
 
@@ -186,8 +229,15 @@ SMARTS Mode (Substructure Search)
 Filter molecules by SMARTS substructure patterns. Switch to SMARTS mode using
 the toggle in the toolbar, then enter a SMARTS pattern.
 
-.. image:: _static/molgrid_smarts_filter.png
-    :align: center
+.. engine:: openeye
+
+    .. image:: _static/molgrid_smarts_filter.png
+        :align: center
+
+.. engine:: rdkit
+
+    .. image:: _static/rdkit/molgrid_smarts_filter.png
+        :align: center
 
 Info Button and Tooltips
 ------------------------
@@ -202,31 +252,67 @@ This allows comparing data across multiple molecules by pinning multiple tooltip
 
 Here is an example using a DataFrame:
 
-.. code-block:: python
+.. engine:: openeye
 
-    import pandas as pd
-    from cnotebook import MolGrid
-    from openeye import oechem, oemolprop
+    .. code-block:: python
 
-    # Create DataFrame
-    df = pd.DataFrame(
-        {"Molecule": ["CCO", "c1ccccc1", "CC(=O)O"]}
-    ).chem.as_molecule("Molecule")
+        import pandas as pd
+        from cnotebook import MolGrid
+        from openeye import oechem, oemolprop
 
-    # Calculate some properties
-    df["MW"] = df.Molecule.apply(oechem.OECalculateMolecularWeight)
-    df["PSA"] = df.Molecule.apply(oemolprop.OEGet2dPSA)
-    df["HBA"] = df.Molecule.apply(oemolprop.OEGetHBondAcceptorCount)
-    df["HBD"] = df.Molecule.apply(oemolprop.OEGetHBondDonorCount)
+        # Create DataFrame
+        df = pd.DataFrame(
+            {"Molecule": ["CCO", "c1ccccc1", "CC(=O)O"]}
+        ).chem.as_molecule("Molecule")
 
-    # Display the grid (using the 'Molecule' column for structures)
-    grid = df.chem.molgrid("Molecule")
-    grid.display()
+        # Calculate some properties
+        df["MW"] = df.Molecule.apply(oechem.OECalculateMolecularWeight)
+        df["PSA"] = df.Molecule.apply(oemolprop.OEGet2dPSA)
+        df["HBA"] = df.Molecule.apply(oemolprop.OEGetHBondAcceptorCount)
+        df["HBD"] = df.Molecule.apply(oemolprop.OEGetHBondDonorCount)
+
+        # Display the grid (using the 'Molecule' column for structures)
+        grid = df.chem.molgrid("Molecule")
+        grid.display()
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        import pandas as pd
+        import rdpandas
+        from cnotebook import MolGrid
+        from rdkit.Chem import Descriptors
+
+        # Create DataFrame
+        df = pd.DataFrame(
+            {"Molecule": ["CCO", "c1ccccc1", "CC(=O)O"]}
+        ).chem.as_molecule("Molecule")
+
+        # Calculate some properties
+        df["MW"] = df.Molecule.apply(Descriptors.MolWt)
+        df["PSA"] = df.Molecule.apply(Descriptors.TPSA)
+        df["HBA"] = df.Molecule.apply(Descriptors.NumHAcceptors)
+        df["HBD"] = df.Molecule.apply(Descriptors.NumHDonors)
+
+        # Display the grid (using the 'Molecule' column for structures)
+        grid = df.chem.molgrid("Molecule")
+        grid.display()
+
+    The descriptors are RDKit's own implementations (``TPSA`` for the polar surface area),
+    so a value can differ slightly from the one OpenEye computes for the same molecule.
 
 Clicking the "i" for the first and last molecules:
 
-.. image:: _static/molgrid_pin_data.png
-    :align: center
+.. engine:: openeye
+
+    .. image:: _static/molgrid_pin_data.png
+        :align: center
+
+.. engine:: rdkit
+
+    .. image:: _static/rdkit/molgrid_pin_data.png
+        :align: center
 
 Configuring Displayed Data
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -239,8 +325,15 @@ Control what appears in the info tooltip using the ``data`` parameter:
     grid = df.chem.molgrid("Molecule", data=["MW", "PSA"])
     grid.display()
 
-.. image:: _static/molgrid_pin_data_subset.png
-    :align: center
+.. engine:: openeye
+
+    .. image:: _static/molgrid_pin_data_subset.png
+        :align: center
+
+.. engine:: rdkit
+
+    .. image:: _static/rdkit/molgrid_pin_data_subset.png
+        :align: center
 
 The tooltip always displays:
 
@@ -257,8 +350,15 @@ You can remove the info button if you don't want to see it.
 
     grid = MolGrid(molecules, information=False)
 
-.. image:: _static/molgrid_no_info.png
-    :align: center
+.. engine:: openeye
+
+    .. image:: _static/molgrid_no_info.png
+        :align: center
+
+.. engine:: rdkit
+
+    .. image:: _static/rdkit/molgrid_no_info.png
+        :align: center
 
 DataFrame Integration
 ---------------------
@@ -271,31 +371,64 @@ Pandas has both ``DataFrame``-level and ``Series``-level accessors for displayin
 
 Here is the same example as above:
 
-.. code-block:: python
+.. engine:: openeye
 
-    import pandas as pd
-    from cnotebook import MolGrid
-    from openeye import oechem, oemolprop
+    .. code-block:: python
 
-    # Create DataFrame
-    df = pd.DataFrame(
-        {"Molecule": ["CCO", "c1ccccc1", "CC(=O)O"]}
-    ).chem.as_molecule("Molecule")
+        import pandas as pd
+        from cnotebook import MolGrid
+        from openeye import oechem, oemolprop
 
-    # Calculate some properties
-    df["MW"] = df.Molecule.apply(oechem.OECalculateMolecularWeight)
-    df["PSA"] = df.Molecule.apply(oemolprop.OEGet2dPSA)
-    df["HBA"] = df.Molecule.apply(oemolprop.OEGetHBondAcceptorCount)
-    df["HBD"] = df.Molecule.apply(oemolprop.OEGetHBondDonorCount)
+        # Create DataFrame
+        df = pd.DataFrame(
+            {"Molecule": ["CCO", "c1ccccc1", "CC(=O)O"]}
+        ).chem.as_molecule("Molecule")
 
-    # Display the grid
-    grid = df.chem.molgrid("Molecule")
-    grid.display()
+        # Calculate some properties
+        df["MW"] = df.Molecule.apply(oechem.OECalculateMolecularWeight)
+        df["PSA"] = df.Molecule.apply(oemolprop.OEGet2dPSA)
+        df["HBA"] = df.Molecule.apply(oemolprop.OEGetHBondAcceptorCount)
+        df["HBD"] = df.Molecule.apply(oemolprop.OEGetHBondDonorCount)
+
+        # Display the grid
+        grid = df.chem.molgrid("Molecule")
+        grid.display()
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        import pandas as pd
+        import rdpandas
+        from cnotebook import MolGrid
+        from rdkit.Chem import Descriptors
+
+        # Create DataFrame
+        df = pd.DataFrame(
+            {"Molecule": ["CCO", "c1ccccc1", "CC(=O)O"]}
+        ).chem.as_molecule("Molecule")
+
+        # Calculate some properties
+        df["MW"] = df.Molecule.apply(Descriptors.MolWt)
+        df["PSA"] = df.Molecule.apply(Descriptors.TPSA)
+        df["HBA"] = df.Molecule.apply(Descriptors.NumHAcceptors)
+        df["HBD"] = df.Molecule.apply(Descriptors.NumHDonors)
+
+        # Display the grid
+        grid = df.chem.molgrid("Molecule")
+        grid.display()
 
 You can see that all the data has accompanied the molecules in the grid:
 
-.. image:: _static/molgrid_dataframe_accessor.png
-    :align: center
+.. engine:: openeye
+
+    .. image:: _static/molgrid_dataframe_accessor.png
+        :align: center
+
+.. engine:: rdkit
+
+    .. image:: _static/rdkit/molgrid_dataframe_accessor.png
+        :align: center
 
 This is not the case with the ``Series-level`` accessor. It will just show the molecules:
 
@@ -305,8 +438,15 @@ This is not the case with the ``Series-level`` accessor. It will just show the m
     grid = df.Molecule.chem.molgrid()
     grid.display()
 
-.. image:: _static/molgrid_series_accessor.png
-    :align: center
+.. engine:: openeye
+
+    .. image:: _static/molgrid_series_accessor.png
+        :align: center
+
+.. engine:: rdkit
+
+    .. image:: _static/rdkit/molgrid_series_accessor.png
+        :align: center
 
 Automatic Field Detection
 ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -316,37 +456,77 @@ When using a DataFrame, MolGrid automatically detects:
 - **Search fields**: String columns for text search
 - **Info fields**: All simple type columns (string, int, float) for the info tooltip
 
-.. code-block:: python
+.. engine:: openeye
 
-    import pandas as pd
-    from cnotebook import MolGrid
-    from openeye import oechem, oemolprop, oeiupac
+    .. code-block:: python
 
-    # Create DataFrame
-    df = pd.DataFrame(
-        {"Molecule": ["CCO", "c1ccccc1", "CC(=O)O"]}
-    ).chem.as_molecule("Molecule")
+        import pandas as pd
+        from cnotebook import MolGrid
+        from openeye import oechem, oemolprop, oeiupac
 
-    # Add the IUPAC name
-    df["IUPAC"] = df.Molecule.apply(oeiupac.OECreateIUPACName)
+        # Create DataFrame
+        df = pd.DataFrame(
+            {"Molecule": ["CCO", "c1ccccc1", "CC(=O)O"]}
+        ).chem.as_molecule("Molecule")
 
-    # Calculate some numerical properties
-    df["HBA"] = df.Molecule.apply(oemolprop.OEGetHBondAcceptorCount)
-    df["HBD"] = df.Molecule.apply(oemolprop.OEGetHBondDonorCount)
+        # Add the IUPAC name
+        df["IUPAC"] = df.Molecule.apply(oeiupac.OECreateIUPACName)
 
-    # Create the grid
-    grid = df.chem.molgrid("Molecule")
+        # Calculate some numerical properties
+        df["HBA"] = df.Molecule.apply(oemolprop.OEGetHBondAcceptorCount)
+        df["HBD"] = df.Molecule.apply(oemolprop.OEGetHBondDonorCount)
 
-    # Check what was auto-detected
-    print(f"Search fields: {grid.search_fields}")
-    print(f"Info fields: {grid.information_fields}")
+        # Create the grid
+        grid = df.chem.molgrid("Molecule")
 
-You can see that only the string ``"IUPAC"`` column is searched.
+        # Check what was auto-detected
+        print(f"Search fields: {grid.search_fields}")
+        print(f"Info fields: {grid.information_fields}")
 
-.. code-block:: text
+    You can see that only the string ``"IUPAC"`` column is searched.
 
-    Search fields: ['IUPAC']
-    Info fields: ['IUPAC', 'HBA', 'HBD']
+    .. code-block:: text
+
+        Search fields: ['IUPAC']
+        Info fields: ['IUPAC', 'HBA', 'HBD']
+
+.. engine:: rdkit
+
+    RDKit has no IUPAC name generator, so this example gives the names as a plain string
+    column.
+
+    .. code-block:: python
+
+        import pandas as pd
+        import rdpandas
+        from cnotebook import MolGrid
+        from rdkit.Chem import Descriptors
+
+        # Create DataFrame
+        df = pd.DataFrame(
+            {"Molecule": ["CCO", "c1ccccc1", "CC(=O)O"]}
+        ).chem.as_molecule("Molecule")
+
+        # Add a name
+        df["Name"] = ["ethanol", "benzene", "acetic acid"]
+
+        # Calculate some numerical properties
+        df["HBA"] = df.Molecule.apply(Descriptors.NumHAcceptors)
+        df["HBD"] = df.Molecule.apply(Descriptors.NumHDonors)
+
+        # Create the grid
+        grid = df.chem.molgrid("Molecule")
+
+        # Check what was auto-detected
+        print(f"Search fields: {grid.search_fields}")
+        print(f"Info fields: {grid.information_fields}")
+
+    You can see that only the string ``"Name"`` column is searched.
+
+    .. code-block:: text
+
+        Search fields: ['Name']
+        Info fields: ['Name', 'HBA', 'HBD']
 
 Viewing Clusters
 ----------------
@@ -354,38 +534,79 @@ Viewing Clusters
 If your DataFrame has cluster labels (or if they are attached to your molecules as SD or OpenEye generic data), then
 you can configure the molecule grid for cluster browsing by providing the ``cluster`` parameter.
 
-.. code-block:: python
+.. engine:: openeye
 
-    import cnotebook
-    import pandas as pd
-    from openeye import oechem
+    .. code-block:: python
 
-    # Example data
-    df = pd.DataFrame({
-        "Molecule": ['CCO', 'CC(=O)O', 'c1ccccc1', 'CC(=O)Nc1ccc(O)cc1',
-                     'CC(C)Cc1ccc(C(C)C(=O)O)cc1'],
-        "Name": ['Ethanol', 'Acetic Acid', 'Benzene', 'Acetaminophen', 'Ibuprofen'],
-        "Cluster": ['A', 'A', 'B', 'B', 'C']  # Can be any type
-    }).chem.as_molecule("Molecule")
+        import cnotebook
+        import pandas as pd
+        from openeye import oechem
 
-    # Create the grid specifying that "Cluster" contains cluster labels
-    grid = df.chem.molgrid("Molecule", cluster="Cluster")
+        # Example data
+        df = pd.DataFrame({
+            "Molecule": ['CCO', 'CC(=O)O', 'c1ccccc1', 'CC(=O)Nc1ccc(O)cc1',
+                         'CC(C)Cc1ccc(C(C)C(=O)O)cc1'],
+            "Name": ['Ethanol', 'Acetic Acid', 'Benzene', 'Acetaminophen', 'Ibuprofen'],
+            "Cluster": ['A', 'A', 'B', 'B', 'C']  # Can be any type
+        }).chem.as_molecule("Molecule")
 
-    # Display the grid
-    grid.display()
+        # Create the grid specifying that "Cluster" contains cluster labels
+        grid = df.chem.molgrid("Molecule", cluster="Cluster")
+
+        # Display the grid
+        grid.display()
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        import cnotebook
+        import pandas as pd
+        import rdpandas
+
+        # Example data
+        df = pd.DataFrame({
+            "Molecule": ['CCO', 'CC(=O)O', 'c1ccccc1', 'CC(=O)Nc1ccc(O)cc1',
+                         'CC(C)Cc1ccc(C(C)C(=O)O)cc1'],
+            "Name": ['Ethanol', 'Acetic Acid', 'Benzene', 'Acetaminophen', 'Ibuprofen'],
+            "Cluster": ['A', 'A', 'B', 'B', 'C']  # Can be any type
+        }).chem.as_molecule("Molecule")
+
+        # Create the grid specifying that "Cluster" contains cluster labels
+        grid = df.chem.molgrid("Molecule", cluster="Cluster")
+
+        # Display the grid
+        grid.display()
 
 You'll now see a dropdown at the top that allows you to search and select cluster labels to view. Selecting a cluster
 will only show members of that cluster, and selecting multiple clusters will show the union of those clusters. Search will
 only search within the clusters that you have selected. Similarly, selections from the "..." menu (e.g., "Select All")
 will only apply to the selected clusters.
 
-.. image:: _static/molgrid_search_box.png
-    :align: center
+.. engine:: openeye
+
+    .. image:: _static/molgrid_search_box.png
+        :align: center
+
+.. engine:: rdkit
+
+    .. image:: _static/rdkit/molgrid_search_box.png
+        :align: center
+
+    In this screenshot the cluster labels sit in a row of buttons under the toolbar, each
+    with its molecule count; clicking a label selects that cluster.
 
 Selecting cluster label "B":
 
-.. image:: _static/molgrid_cluster_B.png
-    :align: center
+.. engine:: openeye
+
+    .. image:: _static/molgrid_cluster_B.png
+        :align: center
+
+.. engine:: rdkit
+
+    .. image:: _static/rdkit/molgrid_cluster_B.png
+        :align: center
 
 Badges and sorting
 ------------------
