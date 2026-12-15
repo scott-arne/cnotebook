@@ -241,3 +241,15 @@ kind = "table"
 rdkit = "_static/rdkit/tables/dataframes-polars-fingerprint.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:polars_fingerprint"
+
+[[output]]
+id = "dataframes-pandas-molgrid"
+kind = "screenshot"
+openeye = "_static/pandas_molgrid.png"
+rdkit = "_static/rdkit/pandas_molgrid.png"
+used_by = ["docs/dataframes.rst"]
+source = "scripts/doc_examples/dataframes.py:pandas_molgrid"
+viewport = [917, 735]
+scale = 1
+wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
+actions = [["wait", 500]]

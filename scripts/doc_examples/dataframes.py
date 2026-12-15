@@ -11,6 +11,8 @@ import rdpandas as rdpd  # also registers the .chem accessor
 import rdpolars as rdplr  # also registers the polars .chem namespace
 from rdkit import Chem
 
+from cnotebook import MolGrid
+
 
 def molecule_frame() -> pd.DataFrame:
     """The pandas section's three molecules, with the SMILES column converted to RDKit molecules.
@@ -217,3 +219,22 @@ def polars_fingerprint() -> pl.DataFrame:
 
     # Show just the fingerprint similarity
     return df[["reference_similarity", "target_similarity"]]
+
+
+def pandas_molgrid() -> MolGrid:
+    """A MolGrid of the EGFR example molecules, built from an rdpandas frame with all its data.
+
+    The asset path is relative to the repository root, as in the docs example.
+
+    :returns: The grid.
+    """
+    # Read the example EGFR molecule file
+    df = rdpd.read_smi("examples/assets/egfr.smi")
+
+    # 1. Create a molecule grid with all data
+    grid = df.chem.molgrid("Molecule")
+
+    # 2. Create a molecule grid with only the molecule series (no data)
+    # grid = df["Molecule"].chem.molgrid()
+
+    return grid

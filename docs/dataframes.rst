@@ -4149,50 +4149,55 @@ result. ``vstack`` is subject to the same rule. See :doc:`migration-4` (M23).
 RDKit columns (rdpandas and rdpolars)
 -------------------------------------
 
-rdpandas and rdpolars hold RDKit ``Chem.Mol`` objects in ``rdmolecule`` columns. The ``.chem``
-methods shown above work on these columns as they do on OpenEye columns: rendering,
-highlighting, alignment, fingerprint similarity and MolGrid. What each method does on RDKit
-is listed in :doc:`capabilities`.
+.. engine:: rdkit
+    :unpaired:
 
-**Pandas:**
+    .. _rdkit-dataframe-columns:
 
-.. code-block:: python
+    rdpandas and rdpolars hold RDKit ``Chem.Mol`` objects in ``rdmolecule`` columns. The ``.chem``
+    methods shown above work on these columns as they do on OpenEye columns: rendering,
+    highlighting, alignment, fingerprint similarity and MolGrid. What each method does on RDKit
+    is listed in :doc:`capabilities`.
 
-    import cnotebook
-    import pandas as pd
-    import rdpandas
-    from rdkit import Chem
+    **Pandas:**
 
-    smiles = ["c1ccccc1", "c1cnccc1", "n1cnccc1"]
-    df = pd.DataFrame({
-        "Name": ["Benzene", "Pyridine", "Pyrimidine"],
-        "Molecule": pd.Series([Chem.MolFromSmiles(s) for s in smiles], dtype="rdmolecule"),
-    })
+    .. code-block:: python
 
-    # Highlight aromatic nitrogens (in place)
-    df.Molecule.chem.highlight("n")
+        import cnotebook
+        import pandas as pd
+        import rdpandas
+        from rdkit import Chem
 
-    df
+        smiles = ["c1ccccc1", "c1cnccc1", "n1cnccc1"]
+        df = pd.DataFrame({
+            "Name": ["Benzene", "Pyridine", "Pyrimidine"],
+            "Molecule": pd.Series([Chem.MolFromSmiles(s) for s in smiles], dtype="rdmolecule"),
+        })
 
-**Polars:**
+        # Highlight aromatic nitrogens (in place)
+        df.Molecule.chem.highlight("n")
 
-.. code-block:: python
+        df
 
-    import cnotebook
-    import polars as pl
-    import rdpolars
-    from rdkit import Chem
+    **Polars:**
 
-    smiles = ["c1ccccc1", "c1cnccc1", "n1cnccc1"]
-    df = pl.DataFrame({
-        "Name": ["Benzene", "Pyridine", "Pyrimidine"],
-        "Molecule": pl.Series([Chem.MolFromSmiles(s) for s in smiles], dtype=rdpolars.MoleculeType()),
-    })
+    .. code-block:: python
 
-    # Highlight aromatic nitrogens (returns a new frame)
-    df = df.chem.highlight("Molecule", "n")
+        import cnotebook
+        import polars as pl
+        import rdpolars
+        from rdkit import Chem
 
-    df
+        smiles = ["c1ccccc1", "c1cnccc1", "n1cnccc1"]
+        df = pl.DataFrame({
+            "Name": ["Benzene", "Pyridine", "Pyrimidine"],
+            "Molecule": pl.Series([Chem.MolFromSmiles(s) for s in smiles], dtype=rdpolars.MoleculeType()),
+        })
+
+        # Highlight aromatic nitrogens (returns a new frame)
+        df = df.chem.highlight("Molecule", "n")
+
+        df
 
 One frame can hold OpenEye and RDKit molecule columns, and it renders as usual. A ``.chem``
 call that spans molecule columns of both toolkits raises ``MixedToolkitError`` (a
@@ -4208,48 +4213,101 @@ Create interactive molecule grids from DataFrames:
 
 **Pandas:**
 
-.. code-block:: python
+.. engine:: openeye
 
-    from cnotebook import MolGrid
-    import oepandas as oepd
+    .. code-block:: python
 
-    # Read the example EGFR molecule file
-    df = oepd.read_smi("examples/assets/egfr.smi")
+        from cnotebook import MolGrid
+        import oepandas as oepd
 
-    # 1. Create a molecule grid with all data
-    grid = df.chem.molgrid("Molecule")
+        # Read the example EGFR molecule file
+        df = oepd.read_smi("examples/assets/egfr.smi")
 
-    # 2. Create a molecule grid with only the molecule series (no data)
-    # df = df["Molecule"].chem.molgrid()
+        # 1. Create a molecule grid with all data
+        grid = df.chem.molgrid("Molecule")
 
-    # Display the grid
-    grid.display()
+        # 2. Create a molecule grid with only the molecule series (no data)
+        # df = df["Molecule"].chem.molgrid()
 
-This outputs:
+        # Display the grid
+        grid.display()
 
-.. image:: _static/pandas_molgrid.png
-    :align: center
+    This outputs:
+
+    .. image:: _static/pandas_molgrid.png
+        :align: center
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        from cnotebook import MolGrid
+        import rdpandas as rdpd
+
+        # Read the example EGFR molecule file
+        df = rdpd.read_smi("examples/assets/egfr.smi")
+
+        # 1. Create a molecule grid with all data
+        grid = df.chem.molgrid("Molecule")
+
+        # 2. Create a molecule grid with only the molecule series (no data)
+        # grid = df["Molecule"].chem.molgrid()
+
+        # Display the grid
+        grid.display()
+
+    This outputs:
+
+    .. image:: _static/rdkit/pandas_molgrid.png
+        :align: center
+
+    The grid holds the same molecules in the same order as with OpenEye, but RDKit computes
+    their 2D coordinates, so the depictions differ from the OpenEye ones; see
+    :doc:`capabilities`.
 
 **Polars:**
 
-The exact same code works above, just swap out ``oepolars`` for ``oepandas``:
+.. engine:: openeye
 
-.. code-block:: python
+    The exact same code works above, just swap out ``oepolars`` for ``oepandas``:
 
-    from cnotebook import MolGrid
-    import oepolars as oepl
+    .. code-block:: python
 
-    # Read the example EGFR molecule file
-    df = oepl.read_smi("examples/assets/egfr.smi")
+        from cnotebook import MolGrid
+        import oepolars as oepl
 
-    # 1. Create a molecule grid with all data
-    grid = df.chem.molgrid("Molecule")
+        # Read the example EGFR molecule file
+        df = oepl.read_smi("examples/assets/egfr.smi")
 
-    # 2. Create a molecule grid with only the molecule series (no data)
-    # df = df["Molecule"].chem.molgrid()
+        # 1. Create a molecule grid with all data
+        grid = df.chem.molgrid("Molecule")
 
-    # Display the grid
-    grid.display()
+        # 2. Create a molecule grid with only the molecule series (no data)
+        # df = df["Molecule"].chem.molgrid()
+
+        # Display the grid
+        grid.display()
+
+.. engine:: rdkit
+
+    The exact same code works above, just swap out ``rdpolars`` for ``rdpandas``:
+
+    .. code-block:: python
+
+        from cnotebook import MolGrid
+        import rdpolars as rdplr
+
+        # Read the example EGFR molecule file
+        df = rdplr.read_smi("examples/assets/egfr.smi")
+
+        # 1. Create a molecule grid with all data
+        grid = df.chem.molgrid("Molecule")
+
+        # 2. Create a molecule grid with only the molecule series (no data)
+        # grid = df["Molecule"].chem.molgrid()
+
+        # Display the grid
+        grid.display()
 
 You should get the exact same molecule grid as with Pandas.
 
