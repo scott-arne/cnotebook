@@ -85,16 +85,19 @@ Assumption: every non-design-unit, non-IUPAC example in the 14 OpenEye files has
 
 A new test module, `tests/test_examples_layout.py`, runs in the normal suite with no kernel and no OpenEye license:
 
-1. The sets of `.ipynb` and `.py` files under `examples/openeye/` and `examples/rdkit/`, as relative paths, are equal, and each set has the 14 paths in the layout table.
-2. No `.ipynb` or `.py` file under `examples/` lies outside `examples/openeye/`, `examples/rdkit/` and `examples/assets/`.
+The checks below consider only example files: `.ipynb` and `.py` files under `examples/`, leaving out any path with a component that starts with `.` (such as `.ipynb_checkpoints`) or is `__pycache__`. Editors and Jupyter leave such ignored files behind, and they are not examples.
+
+1. The sets of example files under `examples/openeye/` and `examples/rdkit/`, as relative paths, are equal, and each set is exactly the 14 paths in the layout table.
+2. No example file lies outside `examples/openeye/`, `examples/rdkit/` and `examples/assets/`.
 3. No file under `examples/rdkit/` contains an import of `openeye`, `oepandas` or `oepolars`.
-4. For each pair, the ordered lists of markdown headings are equal. A heading is a line starting with `#` in a Jupyter markdown cell, or in a string literal passed to `mo.md(...)` in a marimo app (read with `ast`, after `textwrap.dedent`, because marimo indents that text), excluding lines inside fenced code blocks, in source order (cells in notebook order; `mo.md` calls by line number, since `ast.walk` does not visit in source order). Today the marimo apps have between 5 and 16 such headings each once dedented; the check compares whatever each OpenEye file has.
+4. For each pair, the ordered lists of markdown headings are equal. A heading is a line starting with `#` in a Jupyter markdown cell, or in the text passed as the first argument to `mo.md(...)` in a marimo app, excluding lines inside fenced code blocks. Marimo text is read with `ast`: a plain string literal is used as is; an f-string (`ast.JoinedStr`) is rebuilt from its literal parts, with each formatted value replaced by the placeholder `{}`, so headings in f-strings (for example "### Selected Molecules" in the MolGrid app) are found; the text is then passed through `textwrap.dedent`, because marimo indents it. Order is source order: cells in notebook order, and `mo.md` calls sorted by line and column, since `ast.walk` does not visit in source order. Today the OpenEye marimo apps have between 5 and 16 headings each counting plain literals only; the check compares whatever each OpenEye file has.
 5. In every RDKit Jupyter notebook, every code cell with non-empty source has an `execution_count`, the notebook has at least one output in total, and no output has type `error`.
-6. Every relative link in `README.md` whose target starts with `examples/` points to an existing file.
+6. Every relative link in `README.md` whose target starts with `examples/` points to an existing file, and the links in the README's "Example Notebooks" section cover all 28 example paths: the 14 under `examples/openeye/` and the 14 under `examples/rdkit/`.
 
 Checks run during implementation, not in the suite:
 
-- Each RDKit Jupyter notebook is executed with nbclient in `venv`, from its own directory, and saved with its outputs.
+- Prerequisites. The execution checks run in the project venv (`venv/bin/python`), which needs `nbclient` and `ipykernel` (the venv today has nbclient 0.11.0 and ipykernel 7.4.0). The `dev` extra in `pyproject.toml` gains `nbclient` and `ipykernel`, and the `dev` entry in `tests/test_packaging.py` is updated to match, so `pip install -e ".[dev,all]"` gives a venv that can run them. Notebooks are executed by `nbclient.NotebookClient` with `kernel_name="python3"`, started from `venv/bin/python` so the kernel is that interpreter, and with the working directory set to the notebook's own directory (`resources={"metadata": {"path": <dir>}}`). The OpenEye checks also need a valid OpenEye license (`OE_LICENSE`); if it is missing, that check is reported as not run, never as passed.
+- Each RDKit Jupyter notebook is executed this way and saved with its outputs.
 - Each moved OpenEye Jupyter notebook is executed from a temporary copy placed at the same depth (so its relative paths resolve), with no errors; the committed file keeps its old outputs.
 - All 12 marimo apps, both engines, run with `marimo export html` from the project venv with no cell errors.
 - The existing docs checks still pass: `tests/test_docs_engine_switch.py` (README `<details>` pairing included) and `tests/test_docs.py`.
