@@ -1096,7 +1096,7 @@ The ``align_depictions`` method accepts the following parameters:
     +---------------+------------------------------------------------------------------+-------------------+
 
     RDKit has no search objects, so a query molecule or a SMARTS string selects substructure
-    alignment and ``method="mcss"`` selects MCS alignment (see :doc:`capabilities`).
+    alignment and ``method="mcss"`` with a molecule reference selects MCS alignment (see :doc:`capabilities`).
 
 ``align_depictions`` returns an :class:`~cnotebook.core.columnops.AlignmentReport` saying
 how many rows aligned and which did not; the Series keeps the last report as
