@@ -129,6 +129,8 @@ def test_bar_is_on_every_page_above_the_breadcrumbs(html_build):
         page = (html_build / name).read_text()
         assert 'class="engine-bar"' in page, name
         assert '<label for="engine-select">Engine:</label>' in page, name
+        # Without autocomplete="off", Firefox can restore a stale choice on reload.
+        assert '<select id="engine-select" autocomplete="off">' in page, name
         assert '<option value="openeye">OpenEye Toolkits</option>' in page, name
         assert '<option value="rdkit">RDKit</option>' in page, name
         assert page.index('class="engine-bar"') < page.index('class="wy-breadcrumbs"'), name
@@ -142,9 +144,12 @@ def test_script_and_stylesheet_load_in_the_head(html_build):
 
 
 def test_text_builder_keeps_both_engines_labelled(text_build):
-    text = (text_build / "index.txt").read_text()
-    for expected in ("OpenEye Toolkits", "Body for OpenEye.", "RDKit", "Body for RDKit.", "Unpaired note."):
-        assert expected in text
+    lines = (text_build / "index.txt").read_text().splitlines()
+    for expected in ("Body for OpenEye.", "Body for RDKit.", "Unpaired note."):
+        assert expected in lines
+    # Each label is its own line, apart from the body text that also names the engine.
+    assert lines.count("OpenEye Toolkits") == 1
+    assert lines.count("RDKit") == 2  # the paired and the unpaired block
 
 
 def test_unknown_engine_fails_the_build(tmp_path):
