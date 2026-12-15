@@ -227,3 +227,17 @@ kind = "table"
 rdkit = "_static/rdkit/tables/dataframes-polars-highlight-b.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:polars_highlight_b"
+
+[[output]]
+id = "dataframes-polars-align"
+kind = "table"
+rdkit = "_static/rdkit/tables/dataframes-polars-align.html"
+used_by = ["docs/dataframes.rst"]
+source = "scripts/doc_examples/dataframes.py:polars_align"
+
+[[output]]
+id = "dataframes-polars-fingerprint"
+kind = "table"
+rdkit = "_static/rdkit/tables/dataframes-polars-fingerprint.html"
+used_by = ["docs/dataframes.rst"]
+source = "scripts/doc_examples/dataframes.py:polars_fingerprint"
