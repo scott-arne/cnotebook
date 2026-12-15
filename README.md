@@ -14,7 +14,7 @@ configuration.
 
 Supports both Pandas and Polars DataFrames with automatic environment detection.
 
-Each example below has an OpenEye Toolkits version and an RDKit version; expand the one for the toolkit you use.
+Each toolkit-specific example below has an OpenEye Toolkits version and an RDKit version; expand the one for the toolkit you use.
 
 **Render molecules in Jupyter and Marimo with style**
 <br>
@@ -795,7 +795,7 @@ This will display the exact same table as above.
 
 The `examples/` directory contains comprehensive tutorials for learning CNotebook:
 
-These notebooks use the OpenEye Toolkits; the [documentation](https://cnotebook.readthedocs.io/en/latest/) shows each of their examples with RDKit as well.
+These notebooks use the OpenEye Toolkits; the [documentation](https://cnotebook.readthedocs.io/en/latest/) shows the same features with RDKit as well.
 
 ### Jupyter Notebooks
 
