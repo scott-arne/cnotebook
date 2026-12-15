@@ -1,6 +1,8 @@
 """RDKit examples for docs/dataframes.rst."""
 
 # The polars .chem namespace is registered at runtime, so mypy cannot see it.
+# The suppression is module-wide on purpose: the docs copy these function
+# bodies verbatim, so per-line ignore comments would appear on the page.
 # mypy: disable-error-code="attr-defined"
 
 import pandas as pd
