@@ -710,13 +710,13 @@ def test_every_static_output_has_an_entry():
     manifest = load_manifest()
     rdkit_paths = {entry["rdkit"] for entry in manifest if "rdkit" in entry}
     openeye_files = [path for path in static.iterdir() if path.is_file() and path.suffix in {".png", ".html"}]
-    openeye_files += [path for path in (static / "parity").rglob("*") if path.is_file()]
+    openeye_files += [path for path in (static / "parity").rglob("*") if path.is_file() and not path.name.startswith(".")]
     errors = []
     for path in sorted(openeye_files):
         target = path.relative_to(_REPO_ROOT / "docs").as_posix()
         if not any(_matches(entry, target) for entry in manifest):
             errors.append(f"docs/{target} has no manifest entry")
-    for path in sorted((static / "rdkit").rglob("*")):
+    for path in sorted(p for p in (static / "rdkit").rglob("*") if not p.name.startswith(".")):
         target = path.relative_to(_REPO_ROOT / "docs").as_posix()
         if path.is_file() and target not in rdkit_paths:
             errors.append(f"docs/{target} is not a manifest rdkit path")

@@ -25,7 +25,7 @@ Key features of MolGrid:
 
 .. engine:: rdkit
 
-    - **SD Data**: Recognizes SD data (non-private molecule properties) on RDKit molecules
+    - **SD Data**: Reads the RDKit molecule properties (SD data) you name in ``title``, ``data`` or ``search_fields``
 
 Basic Usage
 -----------
