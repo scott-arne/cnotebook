@@ -437,3 +437,67 @@ openeye = "_static/c3d-full-ui.html"
 rdkit = "_static/rdkit/c3d-full-ui.html"
 used_by = ["docs/c3d.rst"]
 source = "scripts/doc_examples/c3d.py:c3d_full_ui"
+
+[[output]]
+id = "readme-simple-pandas"
+kind = "screenshot"
+openeye = "_static/simple_pandas.png"
+rdkit = "_static/rdkit/simple_pandas.png"
+used_by = ["README.md"]
+source = "scripts/doc_examples/readme.py:simple_pandas"
+# RDKit table depictions are trimmed to the structure, so the table is smaller than the
+# OpenEye one; scale 2 keeps it sharp where README.md shows it at its CSS size.
+viewport = [480, 700]
+scale = 2
+wait_for = "table img"
+actions = [["wait", 500]]
+capture = "table"
+
+[[output]]
+id = "readme-molgrid-cluster-view"
+kind = "screenshot"
+openeye = "_static/molgrid_cluster_view.png"
+rdkit = "_static/rdkit/molgrid_cluster_view.png"
+used_by = ["README.md"]
+source = "scripts/doc_examples/readme.py:molgrid_cluster_view"
+viewport = [1224, 1300]
+scale = 1
+wait_for = ".cn-molgrid-card .cn-molgrid-image > *"
+# Show cluster 1, the 13 cathepsin K inhibitors the OpenEye screenshot shows.
+actions = [
+    ["click", ".cn-molgrid-cluster-item[data-cluster=\"1\"]"],
+    ["wait", 500],
+]
+capture = ".cn-molgrid"
+
+[[output]]
+id = "readme-c3d-1jff"
+kind = "screenshot"
+openeye = "_static/c3d-1jff.png"
+rdkit = "_static/rdkit/c3d-1jff.png"
+used_by = ["README.md"]
+source = "scripts/doc_examples/readme.py:c3d_1jff"
+viewport = [999, 691]
+scale = 1
+wait_for = "canvas"
+# Lines for the residues around taxol, as in the OpenEye screenshot; the sites preset
+# draws them only around ligands in the same entry, and TA1 is its own entry here.
+actions = [
+    ["wait", 3000],
+    ["type", ".terminal-input", "show lines, byres TA1 xaround 5"],
+    ["click", ".terminal-send"],
+    ["wait", 3000],
+]
+
+[[output]]
+id = "readme-pandas-highlight-align"
+kind = "screenshot"
+openeye = "_static/pandas_highlight_and_align_dataframe.png"
+rdkit = "_static/rdkit/pandas_highlight_and_align_dataframe.png"
+used_by = ["README.md"]
+source = "scripts/doc_examples/readme.py:pandas_highlight_align"
+viewport = [480, 700]
+scale = 2
+wait_for = "table img"
+actions = [["wait", 500]]
+capture = "table"

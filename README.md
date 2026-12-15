@@ -14,33 +14,116 @@ configuration.
 
 Supports both Pandas and Polars DataFrames with automatic environment detection.
 
+Each example below has an OpenEye Toolkits version and an RDKit version; expand the one for the toolkit you use.
+
 **Render molecules in Jupyter and Marimo with style**
 <br>
+
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
+
 <img src="docs/_static/molecule_with_style.png" height="200">
+
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+<img src="docs/_static/rdkit/molecule_with_style.png" height="200">
+
+</details>
 
 **Maintain Jupyter table formatting for Pandas and Polars**
 <br>
+
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
+
 <img src="docs/_static/simple_pandas.png" height="600">
+
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+<img src="docs/_static/rdkit/simple_pandas.png" height="250">
+
+</details>
 
 **Compatible with native Marimo tables**
 <br>
+
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
+
 <img src="docs/_static/marimo_pandas_polars.png" height="600">
+
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+<img src="docs/_static/rdkit/marimo_pandas_polars.png" height="320">
+
+</details>
 
 **Interactive molecule grids that support data**
 <br>
+
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
+
 <img src="docs/_static/simple_molgrid.png" height="300">
+
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+<img src="docs/_static/rdkit/simple_molgrid.png" height="370">
+
+</details>
 
 **Cluster exploration in a molecule grid**
 <br>
+
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
+
 <img src="docs/_static/molgrid_cluster_view.png" height="450">
+
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+<img src="docs/_static/rdkit/molgrid_cluster_view.png" height="675">
+
+</details>
 
 **Interactive 3D molecule viewing with C3D**
 <br>
 View proteins, ligands, and design units in an interactive 3Dmol.js-powered viewer with a built-in GUI, terminal, and sidebar.
+Design units need the OpenEye Toolkits; with RDKit, a protein and its ligand are loaded as separate molecules.
 
 **View molecules and design units in 3D**
 <br>
+
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
+
 <img src="docs/_static/c3d-1jff.png" height="400">
+
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+The 1JFF protein and its taxol ligand (residue TA1), read from the PDB file and added as two molecules.
+
+<img src="docs/_static/rdkit/c3d-1jff.png" height="400">
+
+</details>
 
 ## Table of Contents
 
@@ -83,7 +166,12 @@ The fastest way to learn CNotebook is through the example notebooks in the `exam
 | **Jupyter** | [pandas_jupyter_demo.ipynb](examples/01-demo/pandas_jupyter_demo.ipynb)       | [polars_jupyter_demo.ipynb](examples/01-demo/polars_jupyter_demo.ipynb)       | [molgrid_jupyter_demo.ipynb](examples/02-molgrid/molgrid_jupyter_demo.ipynb)        |
 | **Marimo**  | [pandas_marimo_demo.py](examples/01-demo/pandas_marimo_demo.py)               | [polars_marimo_demo.py](examples/01-demo/polars_marimo_demo.py)               | [molgrid_marimo_demo.py](examples/02-molgrid/molgrid_marimo_demo.py)                |
 
+The example notebooks use the OpenEye Toolkits. The [documentation](https://cnotebook.readthedocs.io/en/latest/) shows every example with RDKit as well.
+
 ### Basic Usage
+
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
 
 ```python
 import cnotebook
@@ -98,6 +186,26 @@ mol
 ```
 <img src="docs/_static/benzene.png" />
 
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+```python
+import cnotebook
+from rdkit import Chem
+
+# Create a molecule from SMILES; the title goes in the _Name property
+mol = Chem.MolFromSmiles("c1ccccc1")
+mol.SetProp("_Name", "Benzene")
+
+# Display it - automatically renders as a chemical structure
+mol
+```
+<img src="docs/_static/rdkit/benzene.png" />
+
+</details>
+
 CNotebook registers formatters so OpenEye and RDKit molecule objects display as chemical structures instead of text representations.
 
 ## Features
@@ -109,11 +217,17 @@ CNotebook registers formatters so OpenEye and RDKit molecule objects display as 
 
 ### Molecule Support
 - Direct rendering of `oechem.OEMolBase` objects
+- Direct rendering of RDKit `Chem.Mol` objects
 - Query molecule rendering for OEPandas `QueryDtype` columns
+- Query molecule rendering for RDKit query molecules (from SMARTS) and rdpandas `QueryDtype` columns
 - Advanced rendering with `OE2DMolDisplay` options
+- Advanced rendering with `RDKitDisplay` options
 - `OEDesignUnit` rendering (protein-ligand complexes)
+  - OpenEye only: RDKit has no design units
 - Pandas integration via OEPandas
+- Pandas integration via rdpandas
 - Polars integration via OEPolars
+- Polars integration via rdpolars
 
 ### Visualization Options
 - PNG (default) or SVG output
@@ -124,6 +238,7 @@ CNotebook registers formatters so OpenEye and RDKit molecule objects display as 
 ### C3D Interactive 3D Viewer
 - Self-contained 3Dmol.js viewer with built-in GUI
 - Builder-style API for adding molecules and design units
+  - Design units are OpenEye only; with RDKit, add the protein and ligand as separate molecules
 - View presets (`simple`, `sites`, `ball-and-stick`)
 - Custom atom styles and selections
 - String-based selection expressions (e.g., `"resn 502"`, `"chain A"`)
@@ -153,6 +268,9 @@ C3D provides an interactive 3D molecule viewer powered by [3Dmol.js](https://3dm
 
 ### Basic Example
 
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
+
 ```python
 from cnotebook.c3d import C3D
 from openeye import oechem
@@ -164,7 +282,29 @@ viewer = C3D(width=800, height=600).add_molecule(mol, name="benzene")
 viewer.display()
 ```
 
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+```python
+from cnotebook.c3d import C3D
+from rdkit import Chem
+
+mol = Chem.MolFromSmiles("c1ccccc1")
+
+viewer = C3D(width=800, height=600).add_molecule(mol, name="benzene")
+viewer.display()
+```
+
+A molecule from SMILES has no 3D coordinates, so C3D embeds one conformer with RDKit's ETKDGv3 and a fixed random seed, and warns that it did. The conformer is not the one OpenEye's Omega would generate; see [Capabilities](docs/capabilities.rst).
+
+</details>
+
 ### Design Units
+
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
 
 Load protein-ligand complexes from OpenEye design units:
 
@@ -184,6 +324,38 @@ viewer = (
 viewer.display()
 ```
 
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+Not available with RDKit: design units are OpenEye only, so `add_design_unit` cannot be used on the RDKit engine. The nearest alternative is to load the protein and the ligand as separate molecules and add each with `add_molecule`. See [Capabilities](docs/capabilities.rst).
+
+```python
+from cnotebook.c3d import C3D
+from rdkit import Chem
+
+# The 9Q03 binding site: protein residues and the ligand, residue LIG
+site = Chem.MolFromPDBFile("examples/assets/9Q03_site.pdb")
+
+# Split it into the ligand and the protein
+ligand = Chem.SplitMolByPDBResidues(site, whiteList=["LIG"])["LIG"]
+protein = Chem.DeleteSubstructs(site, ligand)
+
+viewer = (
+    C3D(width=800, height=800)
+    .add_molecule(protein, name="protein")
+    .add_molecule(ligand, name="ligand")
+    .set_preset("sites")
+    .zoom_to("ligand")
+)
+viewer.display()
+```
+
+A molecule with PDB residue information on more than one standard amino-acid residue is written for 3Dmol.js as PDB, and any other molecule as SDF, so the presets draw the protein as a cartoon and the ligand as sticks. A bare entry name such as `"ligand"` selects that whole entry. The `sites` preset adds the residues near a ligand only when the ligand is in the same entry; to see them, add the whole complex as one molecule, `C3D().add_molecule(site, name="complex")`. The RDKit examples below use `site` and `protein` from this example, and `mol` from the basic example.
+
+</details>
+
 ### View Presets
 
 C3D includes compound view presets that combine multiple representations:
@@ -195,6 +367,9 @@ C3D includes compound view presets that combine multiple representations:
 ### Builder API
 
 All methods return `self` for chaining:
+
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
 
 ```python
 viewer = (
@@ -210,9 +385,33 @@ viewer = (
 viewer.display()
 ```
 
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+```python
+viewer = (
+    C3D(width=1024, height=768)
+    .add_molecule(mol, name="ligand")
+    .add_molecule(protein, name="protein", disabled=True)
+    .add_style("cartoon", {"chain": "A"}, color="blue")
+    .set_preset("sites")
+    .set_ui(sidebar=True, menubar=True, console=False)
+    .set_background("#ffffff")
+    .zoom_to({"chain": "A"})
+)
+viewer.display()
+```
+
+</details>
+
 ### Interactive use
 
 `display()` shows a live widget by default. It *returns* a displayable object rather than publishing one, so it has to be the last expression of its cell; a statement after it discards the widget and nothing is rendered. Build and display in one cell, and interact from later ones:
+
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
 
 ```python
 # Cell 1: build the viewer, register callbacks, display it last
@@ -225,6 +424,25 @@ viewer.display()
 # Cell 2: run once the viewer above is on screen
 await viewer.execute("zoom resn 502")    # any GUI terminal command
 ```
+
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+```python
+# Cell 1: build the viewer, register callbacks, display it last
+viewer = C3D().add_molecule(site, name="complex").set_preset("sites")
+viewer.on_pick(lambda pick: print(pick.atom["resn"], pick.atom["resi"]))
+viewer.display()
+```
+
+```python
+# Cell 2: run once the viewer above is on screen
+await viewer.execute("zoom resn LIG")    # any GUI terminal command
+```
+
+</details>
 
 ```python
 # Cell 3: run once the camera shows what you want to keep
@@ -257,6 +475,9 @@ MolGrid provides an interactive grid for browsing molecular datasets with search
 
 ### Basic Example
 
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
+
 ```python
 from cnotebook import MolGrid
 from openeye import oechem
@@ -273,6 +494,28 @@ grid = MolGrid(molecules)
 grid.display()
 ```
 <img src="docs/_static/simple_molgrid.png" height="300">
+
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+```python
+from cnotebook import MolGrid
+from rdkit import Chem
+
+# Create molecules
+molecules = [Chem.MolFromSmiles(smi) for smi in ["CCO", "c1ccccc1", "CC(=O)O"]]
+
+# Display interactive grid
+grid = MolGrid(molecules)
+grid.display()
+```
+<img src="docs/_static/rdkit/simple_molgrid.png" height="370">
+
+RDKit computes its own 2D coordinates, so a structure can be laid out differently from the OpenEye depiction of the same molecule. See [Capabilities](docs/capabilities.rst).
+
+</details>
 
 ### Search and Filter
 
@@ -294,6 +537,9 @@ MolGrid provides two search modes:
 
 ### DataFrame Integration
 
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
+
 ```python
 import pandas as pd
 from cnotebook import MolGrid
@@ -314,6 +560,35 @@ df["HBD"] = df.Molecule.apply(oemolprop.OEGetHBondDonorCount)
 grid = df.chem.molgrid("Molecule")
 grid.display()
 ```
+
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+```python
+import pandas as pd
+import rdpandas
+from cnotebook import MolGrid
+from rdkit.Chem import Descriptors
+
+# Create DataFrame
+df = pd.DataFrame(
+    {"Molecule": ["CCO", "c1ccccc1", "CC(=O)O"]}
+).chem.as_molecule("Molecule")
+
+# Calculate some properties
+df["MW"] = df.Molecule.apply(Descriptors.MolWt)
+df["PSA"] = df.Molecule.apply(Descriptors.TPSA)
+df["HBA"] = df.Molecule.apply(Descriptors.NumHAcceptors)
+df["HBD"] = df.Molecule.apply(Descriptors.NumHDonors)
+
+# Display the grid (using the 'Molecule' column for structures)
+grid = df.chem.molgrid("Molecule")
+grid.display()
+```
+
+</details>
 
 This will display the same grid as above, but with molecule data if you click the "i".
 
@@ -352,6 +627,9 @@ selected = grid.selection_frame()  # the selected rows of the source frame
 ## DataFrame Integration
 
 ### Pandas DataFrames
+
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
 
 ```python
 import cnotebook
@@ -394,10 +672,63 @@ queries["Query"].chem.set_render_options(image_format="svg", title=False)
 queries
 ```
 
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+```python
+import cnotebook
+import rdpandas as rdpd
+
+# Read the example unaligned molecules
+df = rdpd.read_sdf("examples/assets/rotations.sdf", no_title=True)
+
+# Rename the "Molecule" column to "Original" so that we can
+# see the original unaligned molecules
+df = df.rename(columns={"Molecule": "Original"})
+
+# Create a new molecule column called "Aligned" so that we can
+# see the aligned molecules
+df["Aligned"] = df.Original.chem.copy_molecules()
+
+# Add substructure highlighting
+df["Original"].chem.highlight("c1ccccc1")
+df["Aligned"].chem.highlight("c1ccccc1")
+
+# Align molecules to a reference
+df["Aligned"].chem.align_depictions("first")
+
+# Display the DataFrame
+df
+```
+
+<img src="docs/_static/rdkit/pandas_highlight_and_align_dataframe.png" height="255">
+
+RDKit computes its own 2D coordinates, and `align_depictions("first")` aligns each molecule to the first one on an RDKit maximum common substructure (OpenEye uses its fingerprint aligner by default), so the depictions can differ from the OpenEye ones. See [Capabilities](docs/capabilities.rst).
+
+rdpandas query columns render through the same CNotebook depiction path as molecule columns:
+
+```python
+import pandas as pd
+import rdpandas as rdpd
+
+queries = pd.DataFrame({"Query": ["[#6]-[#8]", "[#7]"]})
+queries.chem.as_query("Query", inplace=True)
+
+queries["Query"].chem.set_render_options(image_format="svg", title=False)
+queries
+```
+
+</details>
+
 ### Polars DataFrames
 
 Same example as above using Polars instead of Pandas. The main difference is that some methods are called
 from the DataFrame instead of the Series.
+
+<details>
+<summary><b>OpenEye Toolkits</b></summary>
 
 ```python
 import cnotebook
@@ -425,11 +756,46 @@ df = df.chem.align_depictions("Aligned", "first")
 df
 ```
 
+</details>
+
+<details>
+<summary><b>RDKit</b></summary>
+
+```python
+import cnotebook
+import rdpolars as rdplr
+
+# Read the example unaligned molecules
+df = rdplr.read_sdf("examples/assets/rotations.sdf", no_title=True)
+
+# Rename the "Molecule" column to "Original" so that we can
+# see the original unaligned molecules
+df = df.rename({"Molecule": "Original"})
+
+# Create a new molecule column called "Aligned" so that we can
+# see the aligned molecules
+df = df.chem.copy_molecules("Original", "Aligned")
+
+# Add substructure highlighting; every polars accessor returns a new frame
+df = df.chem.highlight("Original", "c1ccccc1")
+df = df.chem.highlight("Aligned", "c1ccccc1")
+
+# Align molecules to a reference
+df = df.chem.align_depictions("Aligned", "first")
+
+# Display the DataFrame
+df
+```
+
+</details>
+
 This will display the exact same table as above.
 
 ## Example Notebooks
 
 The `examples/` directory contains comprehensive tutorials for learning CNotebook:
+
+These notebooks use the OpenEye Toolkits; the [documentation](https://cnotebook.readthedocs.io/en/latest/) shows each of their examples with RDKit as well.
 
 ### Jupyter Notebooks
 
@@ -454,6 +820,7 @@ Contributions are welcome. Please ensure your code:
 - Includes appropriate tests
 - Works with both Jupyter and Marimo environments
 - Maintains compatibility with OpenEye Toolkits
+- Maintains compatibility with RDKit
 - Works with both Pandas and Polars when applicable
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed guidelines.
