@@ -88,12 +88,7 @@
     }
   }
 
-  function onChange(event) {
-    var engine = event.target.value;
-    if (!isEngine(engine)) {
-      return;
-    }
-    setEngine(engine);
+  function writeQuery(engine) {
     var params = new URLSearchParams(window.location.search);
     params.set("engine", engine);
     window.history.replaceState(
@@ -101,6 +96,33 @@
       "",
       window.location.pathname + "?" + params.toString() + window.location.hash
     );
+  }
+
+  function onChange(event) {
+    var engine = event.target.value;
+    if (!isEngine(engine)) {
+      return;
+    }
+    setEngine(engine);
+    writeQuery(engine);
+  }
+
+  // A page restored from the back-forward cache does not re-run this script,
+  // so it would still show the engine it was left with. Storage holds the
+  // latest choice made on any page, and it wins over this page's query
+  // parameter, which was already applied when the page first loaded.
+  function onPageShow(event) {
+    if (!event.persisted) {
+      return;
+    }
+    var stored = readStored();
+    if (!isEngine(stored) || stored === currentEngine()) {
+      return;
+    }
+    setEngine(stored);
+    if (new URLSearchParams(window.location.search).has("engine")) {
+      writeQuery(stored);
+    }
   }
 
   function setup() {
@@ -115,6 +137,7 @@
 
   root.classList.add("engine-js");
   root.dataset.engine = initialEngine();
+  window.addEventListener("pageshow", onPageShow);
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", setup);

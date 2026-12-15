@@ -30,6 +30,14 @@ function run(url = "/page.html") {
 
 const engine = () => document.documentElement.dataset.engine;
 
+// happy-dom aliases PageTransitionEvent to Event, which drops `persisted`, so the
+// flag is set on the event directly.
+function pageshow(persisted) {
+  const event = new Event("pageshow");
+  Object.defineProperty(event, "persisted", { value: persisted });
+  window.dispatchEvent(event);
+}
+
 describe("engine-switch", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -110,6 +118,33 @@ describe("engine-switch", () => {
     location.hash = "#rd-target";
     window.dispatchEvent(new HashChangeEvent("hashchange"));
     expect(engine()).toBe("rdkit");
+  });
+
+  it("follows storage when restored from the back-forward cache", () => {
+    run();
+    expect(engine()).toBe("openeye");
+    // Another page switched the engine while this one sat in the cache.
+    localStorage.setItem(KEY, "rdkit");
+    pageshow(true);
+    expect(engine()).toBe("rdkit");
+    expect(document.getElementById("engine-select").value).toBe("rdkit");
+  });
+
+  it("lets storage beat a stale query parameter on a cache restore", () => {
+    run("/page.html?engine=openeye#sec");
+    localStorage.setItem(KEY, "rdkit");
+    pageshow(true);
+    expect(engine()).toBe("rdkit");
+    expect(localStorage.getItem(KEY)).toBe("rdkit");
+    expect(location.search).toContain("engine=rdkit");
+    expect(location.hash).toBe("#sec");
+  });
+
+  it("ignores a pageshow that is not a cache restore", () => {
+    run();
+    localStorage.setItem(KEY, "rdkit");
+    pageshow(false);
+    expect(engine()).toBe("openeye");
   });
 
   it("still switches when storage throws", () => {
