@@ -413,3 +413,27 @@ actions = [
     ["click", ".cn-molgrid-cluster-item[data-cluster=\"B\"]"],
     ["wait", 500],
 ]
+
+[[output]]
+id = "c3d-benzene"
+kind = "c3d-page"
+openeye = "_static/c3d-benzene.html"
+rdkit = "_static/rdkit/c3d-benzene.html"
+used_by = ["docs/c3d.rst"]
+source = "scripts/doc_examples/c3d.py:c3d_benzene"
+
+[[output]]
+id = "c3d-two-mols"
+kind = "c3d-page"
+openeye = "_static/c3d-two-mols.html"
+rdkit = "_static/rdkit/c3d-two-mols.html"
+used_by = ["docs/c3d.rst"]
+source = "scripts/doc_examples/c3d.py:c3d_two_mols"
+
+[[output]]
+id = "c3d-full-ui"
+kind = "c3d-page"
+openeye = "_static/c3d-full-ui.html"
+rdkit = "_static/rdkit/c3d-full-ui.html"
+used_by = ["docs/c3d.rst"]
+source = "scripts/doc_examples/c3d.py:c3d_full_ui"

@@ -137,17 +137,20 @@ def _gui_bundle_version():
 def test_embedded_c3d_documents_ship_the_current_viewer():
     """Every embedded viewer document carries the GUI bundle this package ships.
 
-    The ``c3d-*.html`` files under ``docs/_static`` are generated artifacts that inline
-    the bundle, so a bundle upgrade that is not followed by a regeneration leaves the
-    documentation demonstrating a viewer the release no longer installs.
+    The ``c3d-*.html`` files under ``docs/_static``, the RDKit ones in ``docs/_static/rdkit``
+    included, are generated artifacts that inline the bundle, so a bundle upgrade that is
+    not followed by a regeneration leaves the documentation demonstrating a viewer the
+    release no longer installs.
     """
     version = _gui_bundle_version()
-    documents = sorted((_REPO_ROOT / "docs/_static").glob("c3d-*.html"))
+    documents = sorted((_REPO_ROOT / "docs/_static").glob("**/c3d-*.html"))
     assert documents, "no embedded C3D viewer documents found"
     for path in documents:
         text = path.read_text()
-        assert "window.c3d" in text, f"{path.name}: no window.c3d host API"
-        assert version in text, f"{path.name}: does not embed GUI bundle version {version}"
+        # The OpenEye and RDKit copies share file names, so report the path.
+        name = path.relative_to(_REPO_ROOT).as_posix()
+        assert "window.c3d" in text, f"{name}: no window.c3d host API"
+        assert version in text, f"{name}: does not embed GUI bundle version {version}"
 
 
 def test_font_scale_range_is_documented_as_a_recommendation():

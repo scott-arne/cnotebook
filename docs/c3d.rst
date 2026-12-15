@@ -13,21 +13,44 @@ interactively.
 Quick Start
 -----------
 
-.. code-block:: python
+.. engine:: openeye
 
-    from cnotebook.c3d import C3D
-    from openeye import oechem
+    .. code-block:: python
 
-    mol = oechem.OEMol()
-    oechem.OESmilesToMol(mol, "c1ccccc1 benzene")  # SMILES with optional title
+        from cnotebook.c3d import C3D
+        from openeye import oechem
 
-    viewer = C3D().add_molecule(mol)
-    viewer.display()
+        mol = oechem.OEMol()
+        oechem.OESmilesToMol(mol, "c1ccccc1 benzene")  # SMILES with optional title
 
-You'll see the following warning ``Molecule 'benzene' lacks 3D coordinates; generating with OEOmega."`` This is normal,
-since the molecule converted from SMILES contains no 3D coordinates but you're trying to display it in 3D.
+        viewer = C3D().add_molecule(mol)
+        viewer.display()
 
-.. iframe:: _static/c3d-benzene.html
+    You'll see the following warning ``Molecule 'benzene' lacks 3D coordinates; generating with OEOmega."`` This is normal,
+    since the molecule converted from SMILES contains no 3D coordinates but you're trying to display it in 3D.
+
+    .. iframe:: _static/c3d-benzene.html
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        from cnotebook.c3d import C3D
+        from rdkit import Chem
+
+        mol = Chem.MolFromSmiles("c1ccccc1")
+        mol.SetProp("_Name", "benzene")  # optional title
+
+        viewer = C3D().add_molecule(mol)
+        viewer.display()
+
+    You'll see the following warning ``Molecule 'benzene' lacks 3D coordinates; generating with ETKDGv3.`` This is
+    normal, since the molecule converted from SMILES contains no 3D coordinates but you're trying to display it in 3D.
+    CNotebook adds hydrogens to a copy of the molecule and embeds one conformer with RDKit's ETKDGv3 and a fixed
+    random seed, so the same molecule always gets the same coordinates. The conformer is not the one OpenEye's Omega
+    would generate; see :doc:`capabilities`.
+
+    .. iframe:: _static/rdkit/c3d-benzene.html
 
 C3D is also available at the top level when its dependencies are present:
 
@@ -42,70 +65,152 @@ C3D is also available at the top level when its dependencies are present:
 Adding Molecules
 ----------------
 
-Use ``add_molecule`` to add OpenEye molecules. If the molecule lacks 3D
-coordinates, CNotebook will automatically generate them using Omega.
+.. engine:: openeye
 
-.. code-block:: python
+    Use ``add_molecule`` to add OpenEye molecules. If the molecule lacks 3D
+    coordinates, CNotebook will automatically generate them using Omega.
 
-    # Read two molecules from the example notebooks
-    mol1 = oechem.OEGraphMol()
-    mol2 = oechem.OEGraphMol()
+    .. code-block:: python
 
-    with oechem.oemolistream("examples/assets/5FQD_ligand.sdf") as ifs:
-        oechem.OEReadMolecule(ifs, mol1)
+        # Read two molecules from the example notebooks
+        mol1 = oechem.OEGraphMol()
+        mol2 = oechem.OEGraphMol()
 
-    with oechem.oemolistream("examples/assets/6XK9_ligand.sdf") as ifs:
-        oechem.OEReadMolecule(ifs, mol2)
+        with oechem.oemolistream("examples/assets/5FQD_ligand.sdf") as ifs:
+            oechem.OEReadMolecule(ifs, mol1)
 
-    # View them both as sticks
-    viewer = (
-        C3D()
-        .add_molecule(mol1)
-        .add_molecule(mol2)
-        .add_style("stick")
-    )
-    viewer.display()
+        with oechem.oemolistream("examples/assets/6XK9_ligand.sdf") as ifs:
+            oechem.OEReadMolecule(ifs, mol2)
+
+        # View them both as sticks
+        viewer = (
+            C3D()
+            .add_molecule(mol1)
+            .add_molecule(mol2)
+            .add_style("stick")
+        )
+        viewer.display()
+
+.. engine:: rdkit
+
+    Use ``add_molecule`` to add RDKit molecules. If the molecule lacks 3D
+    coordinates, CNotebook will automatically generate them with ETKDGv3.
+
+    .. code-block:: python
+
+        # Read two molecules from the example notebooks, keeping their explicit hydrogens
+        mol1 = Chem.MolFromMolFile("examples/assets/5FQD_ligand.sdf", removeHs=False)
+        mol2 = Chem.MolFromMolFile("examples/assets/6XK9_ligand.sdf", removeHs=False)
+
+        # View them both as sticks
+        viewer = (
+            C3D()
+            .add_molecule(mol1)
+            .add_molecule(mol2)
+            .add_style("stick")
+        )
+        viewer.display()
+
+    RDKit removes explicit hydrogens when it reads a file unless ``removeHs=False`` is passed. The
+    title of an RDKit molecule is its ``_Name`` property, which RDKit sets from the first line of each
+    SDF record.
 
 Note that adding two molecules automatically displays the sidebar. The names of
 each entry on the sidebar are taken from the molecule titles. If you want to
 custom names, use the ``name`` parameter on ``add_molecule`` and provide your
 own name.
 
-.. iframe:: _static/c3d-two-mols.html
+.. engine:: openeye
+
+    .. iframe:: _static/c3d-two-mols.html
+
+.. engine:: rdkit
+
+    .. iframe:: _static/rdkit/c3d-two-mols.html
 
 Adding Design Units
 -------------------
 
-Design units (protein-ligand complexes) are added with ``add_design_unit``.
-The full complex is extracted and written as PDB format for 3Dmol.js.
+.. engine:: openeye
 
-.. code-block:: python
+    Design units (protein-ligand complexes) are added with ``add_design_unit``.
+    The full complex is extracted and written as PDB format for 3Dmol.js.
 
-    from openeye import oechem
-    from cnotebook.c3d import C3D
+    .. code-block:: python
 
-    du = oechem.OEDesignUnit()
-    oechem.OEReadDesignUnit("examples/assets/spruce_9Q03_ABC__DU__A1CM7_C-502.oedu", du)
+        from openeye import oechem
+        from cnotebook.c3d import C3D
 
-    viewer = (
-        C3D()
-        .add_design_unit(du, name="complex")
-        .set_preset("sites")
-        .orient("resi 502")
-    )
-    viewer.display()
+        du = oechem.OEDesignUnit()
+        oechem.OEReadDesignUnit("examples/assets/spruce_9Q03_ABC__DU__A1CM7_C-502.oedu", du)
 
-Note that ``orient`` will orient the molecule based on it's principal components and zoom to it. It
-does not guarantee that no residues will be in the way.
+        viewer = (
+            C3D()
+            .add_design_unit(du, name="complex")
+            .set_preset("sites")
+            .orient("resi 502")
+        )
+        viewer.display()
 
-.. iframe:: _static/c3d-design-unit.html
+    Note that ``orient`` will orient the molecule based on it's principal components and zoom to it. It
+    does not guarantee that no residues will be in the way.
+
+    .. iframe:: _static/c3d-design-unit.html
+
+.. engine:: rdkit
+
+    .. note::
+
+        Not available with RDKit: design units are OpenEye only, so ``add_design_unit``
+        cannot be used on the RDKit engine. The nearest alternative is to load the protein
+        and the ligand as separate molecules and add each with ``add_molecule``. See
+        :doc:`capabilities`.
+
+        .. code-block:: python
+
+            from rdkit import Chem
+            from cnotebook.c3d import C3D
+
+            # The 9Q03 binding site: protein residues and the ligand, residue LIG
+            site = Chem.MolFromPDBFile("examples/assets/9Q03_site.pdb")
+
+            # Split it into the ligand and the protein
+            ligand = Chem.SplitMolByPDBResidues(site, whiteList=["LIG"])["LIG"]
+            protein = Chem.DeleteSubstructs(site, ligand)
+
+            viewer = (
+                C3D()
+                .add_molecule(protein, name="protein")
+                .add_molecule(ligand, name="ligand")
+                .set_preset("sites")
+                .orient("ligand")
+            )
+            viewer.display()
+
+        A molecule with PDB residue information on more than one standard amino-acid residue is
+        written for 3Dmol.js as PDB, and any other molecule as SDF, so the presets draw the protein
+        as a cartoon and the ligand as sticks. The ``sites`` preset adds the residues near a ligand
+        only when the ligand is in the same entry; to see them, add the whole complex as one
+        molecule, ``C3D().add_molecule(site, name="complex")``. The RDKit examples on the rest of
+        this page use ``site``, ``protein`` and ``ligand`` from this example.
+
+        Note that ``orient`` will orient the molecule based on its principal components and zoom
+        to it. It does not guarantee that no residues will be in the way.
 
 Disabled Molecules
 ------------------
 
-Molecules and design units can be loaded in a disabled state using the
-``disabled`` parameter. Disabled entries are not displayed when the viewer starts,
-but can be toggled on via the sidebar.
+.. engine:: openeye
+
+    Molecules and design units can be loaded in a disabled state using the
+    ``disabled`` parameter. Disabled entries are not displayed when the viewer starts,
+    but can be toggled on via the sidebar.
+
+.. engine:: rdkit
+
+    Molecules can be loaded in a disabled state using the ``disabled`` parameter.
+    Disabled entries are not displayed when the viewer starts, but can be toggled on
+    via the sidebar.
 
 .. code-block:: python
 
@@ -132,14 +237,27 @@ Available presets:
   5 angstroms of ligands.
 - ``"ball-and-stick"`` -- Ball-and-stick for ligands only.
 
-.. code-block:: python
+.. engine:: openeye
 
-    viewer = (
-        C3D()
-        .add_design_unit(du, name="complex")
-        .set_preset("sites")
-    )
-    viewer.display()
+    .. code-block:: python
+
+        viewer = (
+            C3D()
+            .add_design_unit(du, name="complex")
+            .set_preset("sites")
+        )
+        viewer.display()
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        viewer = (
+            C3D()
+            .add_molecule(site, name="complex")
+            .set_preset("sites")
+        )
+        viewer.display()
 
 Custom Styles
 -------------
@@ -176,55 +294,121 @@ You can also pass a raw 3Dmol.js style dict for full control:
 Surfaces, Maps, and Isosurfaces
 -------------------------------
 
-Molecular and solvent-accessible surfaces can be added to molecules, design
-units, or selections. The surface operations are applied in chain order, like
-style operations.
+.. engine:: openeye
 
-.. code-block:: python
+    Molecular and solvent-accessible surfaces can be added to molecules, design
+    units, or selections. The surface operations are applied in chain order, like
+    style operations.
 
-    viewer = (
-        C3D()
-        .add_design_unit(du, name="complex")
-        .set_preset("sites")
-        .add_surface("complex", name="complex_surface", type="molecular")
-    )
-    viewer.display()
+    .. code-block:: python
+
+        viewer = (
+            C3D()
+            .add_design_unit(du, name="complex")
+            .set_preset("sites")
+            .add_surface("complex", name="complex_surface", type="molecular")
+        )
+        viewer.display()
+
+.. engine:: rdkit
+
+    Molecular and solvent-accessible surfaces can be added to molecules or
+    selections. The surface operations are applied in chain order, like
+    style operations.
+
+    .. code-block:: python
+
+        viewer = (
+            C3D()
+            .add_molecule(site, name="complex")
+            .set_preset("sites")
+            .add_surface("complex", name="complex_surface", type="molecular")
+        )
+        viewer.display()
 
 Density maps can be embedded from local CCP4/MRC/MAP/CUBE files. The generated
 HTML remains self-contained.
 
-.. code-block:: python
+.. engine:: openeye
 
-    viewer = (
-        C3D()
-        .add_design_unit(du, name="complex")
-        .add_map("density.ccp4", name="2Fo-Fc", show_box=True)
-        .add_isosurface("2Fo-Fc", name="density_mesh", level=None)
-    )
-    viewer.display()
+    .. code-block:: python
+
+        viewer = (
+            C3D()
+            .add_design_unit(du, name="complex")
+            .add_map("density.ccp4", name="2Fo-Fc", show_box=True)
+            .add_isosurface("2Fo-Fc", name="density_mesh", level=None)
+        )
+        viewer.display()
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        viewer = (
+            C3D()
+            .add_molecule(site, name="complex")
+            .add_map("density.ccp4", name="2Fo-Fc", show_box=True)
+            .add_isosurface("2Fo-Fc", name="density_mesh", level=None)
+        )
+        viewer.display()
 
 ``level=None`` lets the GUI choose a suggested contour level from the map data.
-OpenEye ``OEScalarGrid`` objects can also be passed directly to ``add_map``.
 
-.. code-block:: python
+.. engine:: openeye
 
-    viewer = (
-        C3D()
-        .add_molecule(mol, name="ligand")
-        .add_map(grid, name="site_grid")
-        .add_isosurface("site_grid", name="site_surface", representation="surface")
-    )
+    OpenEye ``OEScalarGrid`` objects can also be passed directly to ``add_map``.
+
+    .. code-block:: python
+
+        viewer = (
+            C3D()
+            .add_molecule(mol, name="ligand")
+            .add_map(grid, name="site_grid")
+            .add_isosurface("site_grid", name="site_surface", representation="surface")
+        )
+
+.. engine:: rdkit
+
+    .. note::
+
+        Not available with RDKit: ``add_map`` accepts no grid object on the RDKit engine, and
+        passing one raises ``TypeError``. File-path maps work on both engines, so the nearest
+        alternative is to write the grid to a CCP4, MRC, MAP or CUBE file and pass its path. See
+        :doc:`capabilities`.
+
+        .. code-block:: python
+
+            viewer = (
+                C3D()
+                .add_molecule(mol, name="ligand")
+                .add_map("site_grid.cube", name="site_grid")
+                .add_isosurface("site_grid", name="site_surface", representation="surface")
+            )
 
 Maps, surfaces, and isosurfaces can be removed in the same ordered chain:
 
-.. code-block:: python
+.. engine:: openeye
 
-    viewer = (
-        C3D()
-        .add_design_unit(du, name="complex")
-        .add_surface("complex", name="temporary_surface")
-        .remove_surface("temporary_surface")
-    )
+    .. code-block:: python
+
+        viewer = (
+            C3D()
+            .add_design_unit(du, name="complex")
+            .add_surface("complex", name="temporary_surface")
+            .remove_surface("temporary_surface")
+        )
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        viewer = (
+            C3D()
+            .add_molecule(site, name="complex")
+            .add_surface("complex", name="temporary_surface")
+            .remove_surface("temporary_surface")
+        )
 
 Zoom Targets
 ------------
@@ -265,7 +449,13 @@ taller default cell height so the molecule viewer is not compressed by the
 console. Pass ``height=...`` to :class:`~cnotebook.c3d.C3D` when you want to control the exact
 JupyterLab iframe height.
 
-.. iframe:: _static/c3d-full-ui.html
+.. engine:: openeye
+
+    .. iframe:: _static/c3d-full-ui.html
+
+.. engine:: rdkit
+
+    .. iframe:: _static/rdkit/c3d-full-ui.html
 
 Background Color
 ----------------
@@ -282,19 +472,37 @@ Builder API
 
 All configuration methods return ``self``, enabling fluent method chaining:
 
-.. code-block:: python
+.. engine:: openeye
 
-    viewer = (
-        C3D(width=1024, height=768)
-        .add_design_unit(du, name="protein")
-        .add_molecule(ligand, name="ligand")
-        .add_style("cartoon", {"chain": "A"}, color="blue")
-        .set_preset("sites")
-        .set_ui(sidebar=True, menubar=True, console=False)
-        .set_background("#ffffff")
-        .zoom_to("resn 502")
-    )
-    viewer.display()
+    .. code-block:: python
+
+        viewer = (
+            C3D(width=1024, height=768)
+            .add_design_unit(du, name="protein")
+            .add_molecule(ligand, name="ligand")
+            .add_style("cartoon", {"chain": "A"}, color="blue")
+            .set_preset("sites")
+            .set_ui(sidebar=True, menubar=True, console=False)
+            .set_background("#ffffff")
+            .zoom_to("resn 502")
+        )
+        viewer.display()
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        viewer = (
+            C3D(width=1024, height=768)
+            .add_molecule(protein, name="protein")
+            .add_molecule(ligand, name="ligand")
+            .add_style("cartoon", {"chain": "A"}, color="blue")
+            .set_preset("sites")
+            .set_ui(sidebar=True, menubar=True, console=False)
+            .set_background("#ffffff")
+            .zoom_to("ligand")
+        )
+        viewer.display()
 
 Interactive use
 ---------------
@@ -307,12 +515,23 @@ it because it is the value of the cell, so it has to be the cell's last expressi
 statement after it discards the widget, nothing appears, and the interaction that follows
 has no front end to reach. Build and display in one cell:
 
-.. code-block:: python
+.. engine:: openeye
 
-    # Cell 1: build the viewer, register callbacks, display it last
-    viewer = C3D().add_design_unit(du, name="complex").set_preset("sites")
-    viewer.on_pick(lambda pick: print(pick.atom["resn"], pick.atom["resi"]))
-    viewer.display()
+    .. code-block:: python
+
+        # Cell 1: build the viewer, register callbacks, display it last
+        viewer = C3D().add_design_unit(du, name="complex").set_preset("sites")
+        viewer.on_pick(lambda pick: print(pick.atom["resn"], pick.atom["resi"]))
+        viewer.display()
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        # Cell 1: build the viewer, register callbacks, display it last
+        viewer = C3D().add_molecule(site, name="complex").set_preset("sites")
+        viewer.on_pick(lambda pick: print(pick.atom["resn"], pick.atom["resi"]))
+        viewer.display()
 
 Then drive it from later cells, once the viewer above has rendered:
 
@@ -409,15 +628,29 @@ These are builder methods: they return ``self``, they are applied when the scene
 built, and like every builder method they raise ``CNotebookError`` on a viewer that is
 already displayed as a widget.
 
-.. code-block:: python
+.. engine:: openeye
 
-    viewer = (
-        C3D()
-        .add_design_unit(du, name="complex")
-        .label_residues("resn 502", template="{resn}{resi}")
-        .measure_distance("resn 502", "chain A and resi 45", name="contact")
-    )
-    viewer.display()
+    .. code-block:: python
+
+        viewer = (
+            C3D()
+            .add_design_unit(du, name="complex")
+            .label_residues("resn 502", template="{resn}{resi}")
+            .measure_distance("resn 502", "chain A and resi 45", name="contact")
+        )
+        viewer.display()
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        viewer = (
+            C3D()
+            .add_molecule(site, name="complex")
+            .label_residues("resn LIG", template="{resn}{resi}")
+            .measure_distance("resn LIG", "chain C and resi 380", name="contact")
+        )
+        viewer.display()
 
 ``label_residues(selection, template="{resn}{resi}")`` labels every matching atom. The
 template accepts the ``{name}``, ``{atom}``, ``{resn}``, ``{resi}``, ``{chain}``,
@@ -433,18 +666,42 @@ entry name -- so, unlike ``add_style``, they do not accept a raw 3Dmol.js select
 Conformers are added as one entry whose frames are the conformers, and ``animate`` plays
 them:
 
-.. code-block:: python
+.. engine:: openeye
 
-    viewer = (
-        C3D()
-        .add_conformers(mcmol, name="poses")
-        .animate("poses", interval_ms=200, loop="backAndForth")
-    )
-    viewer.display()
+    .. code-block:: python
 
-``add_conformers`` needs a multi-conformer molecule (``OEMCMolBase``) with at least two
-conformers. ``animate(entry, interval_ms=100, loop="forward")`` names an entry already
-added to the same viewer; ``loop`` is ``"forward"``, ``"backward"`` or ``"backAndForth"``.
+        viewer = (
+            C3D()
+            .add_conformers(mcmol, name="poses")
+            .animate("poses", interval_ms=200, loop="backAndForth")
+        )
+        viewer.display()
+
+    ``add_conformers`` needs a multi-conformer molecule (``OEMCMolBase``) with at least two
+    conformers. ``animate(entry, interval_ms=100, loop="forward")`` names an entry already
+    added to the same viewer; ``loop`` is ``"forward"``, ``"backward"`` or ``"backAndForth"``.
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        from rdkit.Chem import AllChem
+
+        mcmol = Chem.AddHs(Chem.MolFromSmiles("CC(C)Cc1ccc(cc1)C(C)C(=O)O"))
+        AllChem.EmbedMultipleConfs(mcmol, numConfs=10, randomSeed=42)
+
+        viewer = (
+            C3D()
+            .add_conformers(mcmol, name="poses")
+            .animate("poses", interval_ms=200, loop="backAndForth")
+        )
+        viewer.display()
+
+    ``add_conformers`` needs an RDKit molecule with at least two conformers, such as one embedded
+    with ``AllChem.EmbedMultipleConfs``; each conformer becomes one frame. ETKDG conformers are not
+    the ones OpenEye's Omega generates; see :doc:`capabilities`. ``animate(entry, interval_ms=100,
+    loop="forward")`` names an entry already added to the same viewer; ``loop`` is ``"forward"``,
+    ``"backward"`` or ``"backAndForth"``.
 
 HTML Export
 -----------
