@@ -225,7 +225,7 @@ def test_c3d_page_fills_its_frame(tmp_path):
     entry = _entry("page", "c3d-page", rdkit="_static/rdkit/c3d-page.html", source=f"{module}:viewer")
     html = gen.render_entry(entry, tmp_path / "docs").read_text()
     assert "#app" in html
-    assert not re.search(r"#app\s*\{[^}]*width:\s*\d+px", html)
+    assert not re.search(r"#app\s*\{[^}]*(width|height):\s*\d+px", html)
 
 
 def _recording_popen(monkeypatch) -> list:
