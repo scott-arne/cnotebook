@@ -17,8 +17,15 @@ Key features of MolGrid:
 - **Export**: Export selected molecules to SMILES or CSV files
 - **Info Tooltips**: View molecular data with click-to-pin tooltips
 - **DataFrame Integration**: Automatic field detection from DataFrames
-- **Generic and SD Data**: Recognizes OpenEye generic data and/or SD data on molecules
 - **Cluster Viewing**: Filter and browse molecules by cluster labels
+
+.. engine:: openeye
+
+    - **Generic and SD Data**: Recognizes OpenEye generic data and/or SD data on molecules
+
+.. engine:: rdkit
+
+    - **SD Data**: Recognizes SD data (non-private molecule properties) on RDKit molecules
 
 Basic Usage
 -----------
@@ -531,8 +538,15 @@ When using a DataFrame, MolGrid automatically detects:
 Viewing Clusters
 ----------------
 
-If your DataFrame has cluster labels (or if they are attached to your molecules as SD or OpenEye generic data), then
-you can configure the molecule grid for cluster browsing by providing the ``cluster`` parameter.
+.. engine:: openeye
+
+    If your DataFrame has cluster labels (or if they are attached to your molecules as SD or OpenEye generic data), then
+    you can configure the molecule grid for cluster browsing by providing the ``cluster`` parameter.
+
+.. engine:: rdkit
+
+    If your DataFrame has cluster labels, then
+    you can configure the molecule grid for cluster browsing by providing the ``cluster`` parameter.
 
 .. engine:: openeye
 
