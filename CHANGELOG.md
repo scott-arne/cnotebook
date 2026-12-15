@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Docs: an engine dropdown on every page switches examples, prose and outputs between OpenEye Toolkits and RDKit and remembers the choice; every example has an RDKit version with its own output
+- README: every example shown for both engines in collapsible blocks
+
 ## [5.0.0] - 2026-12-13
 
 ### Added

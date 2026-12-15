@@ -673,3 +673,50 @@ def test_readme_details_come_in_pairs():
         if block.engine == "rdkit" and (block.start, block.end) not in paired_rdkit:
             errors.append(f"README.md:{block.start + 1}: RDKit <details> has no OpenEye one before it")
     assert errors == []
+
+
+# Completeness checks
+
+FULL_INVENTORY = {
+    "docs/index.rst",
+    "docs/installation.rst",
+    "docs/quickstart.rst",
+    "docs/rendering.rst",
+    "docs/advanced_rendering.rst",
+    "docs/configuration.rst",
+    "docs/dataframes.rst",
+    "docs/molgrid.rst",
+    "docs/c3d.rst",
+    "docs/migration-5.rst",
+    "README.md",
+}
+
+
+def test_every_inventory_page_is_converted():
+    """Every page with toolkit-specific examples is registered as converted."""
+    assert set(CONVERTED_PAGES) == FULL_INVENTORY
+
+
+def test_every_static_output_has_an_entry():
+    """Every output file under ``docs/_static/`` is a manifest path, so no image lacks its counterpart.
+
+    OpenEye outputs are the ``.png`` and ``.html`` files directly under
+    ``_static/`` and every file under ``_static/parity/``; each must be an
+    entry's ``openeye`` path or match the ``shared`` glob. Every file under
+    ``_static/rdkit/`` must be an entry's ``rdkit`` path.
+    """
+    static = _REPO_ROOT / "docs" / "_static"
+    manifest = load_manifest()
+    rdkit_paths = {entry["rdkit"] for entry in manifest if "rdkit" in entry}
+    openeye_files = [path for path in static.iterdir() if path.is_file() and path.suffix in {".png", ".html"}]
+    openeye_files += [path for path in (static / "parity").rglob("*") if path.is_file()]
+    errors = []
+    for path in sorted(openeye_files):
+        target = path.relative_to(_REPO_ROOT / "docs").as_posix()
+        if not any(_matches(entry, target) for entry in manifest):
+            errors.append(f"docs/{target} has no manifest entry")
+    for path in sorted((static / "rdkit").rglob("*")):
+        target = path.relative_to(_REPO_ROOT / "docs").as_posix()
+        if path.is_file() and target not in rdkit_paths:
+            errors.append(f"docs/{target} is not a manifest rdkit path")
+    assert errors == []
