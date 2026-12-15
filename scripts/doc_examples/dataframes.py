@@ -1,7 +1,12 @@
 """RDKit examples for docs/dataframes.rst."""
 
+# The polars .chem namespace is registered at runtime, so mypy cannot see it.
+# mypy: disable-error-code="attr-defined"
+
 import pandas as pd
+import polars as pl
 import rdpandas as rdpd  # also registers the .chem accessor
+import rdpolars  # noqa: F401  (registers the polars .chem namespace)
 from rdkit import Chem
 
 
@@ -115,3 +120,49 @@ def pandas_fingerprint() -> pd.DataFrame:
 
     # Show just the fingerprint similarity
     return df[["reference_similarity", "target_similarity"]]
+
+
+def polars_molecules() -> pl.DataFrame:
+    """The polars section's three molecules, with the ``smiles`` column converted to RDKit molecules.
+
+    :returns: The frame, with ``Name`` and ``smiles`` columns.
+    """
+    df = pl.DataFrame({
+        "Name": ["Benzene", "Pyridine", "Pyrimidine"],
+        "smiles": ["c1ccccc1", "c1cnccc1", "n1cnccc1"]
+    }).chem.as_molecule("smiles")
+    return df
+
+
+def polars_highlight_a() -> pl.DataFrame:
+    """Benzene rings highlighted with the default overlay ball-and-stick style.
+
+    :returns: The frame.
+    """
+    df = polars_molecules()
+
+    # Highlight a single pattern using the DataFrame above
+    df = df.chem.highlight("smiles", "c1ccccc1")  # Highlight benzene rings
+    return df
+
+
+def polars_highlight_b() -> pl.DataFrame:
+    """Each row highlighted with the SMARTS pattern in its ``Pattern`` column.
+
+    Starts from the highlighted frame and clears it first, as the docs sequence does.
+
+    :returns: The frame, with the added ``Pattern`` and ``highlighted_substructures`` columns.
+    """
+    df = polars_highlight_a()
+
+    # Remove the highlighting added above
+    df = df.chem.clear_formatting_rules()
+
+    # Add a column with patterns to highlight
+    df = df.with_columns(
+        pl.Series("Pattern", ["cc", "cnc", "ncn"])
+    )
+
+    # Highlight each row using the Pattern column
+    df = df.chem.highlight_using_column("smiles", "Pattern")
+    return df

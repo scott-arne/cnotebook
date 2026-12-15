@@ -206,3 +206,24 @@ kind = "table"
 rdkit = "_static/rdkit/tables/dataframes-pandas-fingerprint.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:pandas_fingerprint"
+
+[[output]]
+id = "dataframes-polars-molecules"
+kind = "table"
+rdkit = "_static/rdkit/tables/dataframes-polars-molecules.html"
+used_by = ["docs/dataframes.rst"]
+source = "scripts/doc_examples/dataframes.py:polars_molecules"
+
+[[output]]
+id = "dataframes-polars-highlight-a"
+kind = "table"
+rdkit = "_static/rdkit/tables/dataframes-polars-highlight-a.html"
+used_by = ["docs/dataframes.rst"]
+source = "scripts/doc_examples/dataframes.py:polars_highlight_a"
+
+[[output]]
+id = "dataframes-polars-highlight-b"
+kind = "table"
+rdkit = "_static/rdkit/tables/dataframes-polars-highlight-b.html"
+used_by = ["docs/dataframes.rst"]
+source = "scripts/doc_examples/dataframes.py:polars_highlight_b"
