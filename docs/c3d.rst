@@ -417,10 +417,19 @@ The ``zoom_to`` method sets the initial zoom target after loading.
 
 - **String selection** -- Parsed by the GUI's selection engine:
 
-  .. code-block:: python
+  .. engine:: openeye
 
-      viewer.zoom_to("resn 502")
-      viewer.zoom_to("chain A")
+      .. code-block:: python
+
+          viewer.zoom_to("resn 502")
+          viewer.zoom_to("chain A")
+
+  .. engine:: rdkit
+
+      .. code-block:: python
+
+          viewer.zoom_to("resn LIG")
+          viewer.zoom_to("chain A")
 
 - **Dict selection** -- Passed directly to 3Dmol.js:
 
@@ -456,6 +465,8 @@ JupyterLab iframe height.
 .. engine:: rdkit
 
     .. iframe:: _static/rdkit/c3d-full-ui.html
+        :width: calc(100% - 2.8rem)
+        :height: 500px
 
 Background Color
 ----------------
@@ -535,10 +546,19 @@ has no front end to reach. Build and display in one cell:
 
 Then drive it from later cells, once the viewer above has rendered:
 
-.. code-block:: python
+.. engine:: openeye
 
-    # Cell 2
-    await viewer.execute("zoom resn 502")    # any GUI terminal command
+    .. code-block:: python
+
+        # Cell 2
+        await viewer.execute("zoom resn 502")    # any GUI terminal command
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        # Cell 2
+        await viewer.execute("zoom resn LIG")    # any GUI terminal command
 
 .. code-block:: python
 
@@ -579,11 +599,21 @@ that moved it returns. Awaiting ``execute()`` therefore says the command ran, no
 camera has arrived, and a ``save_view`` on the next line can store the previous camera.
 Save the view from a later cell, once the frame shows what you mean to keep:
 
-.. code-block:: python
+.. engine:: openeye
 
-    # Cell 1: remember where you are, then move
-    viewer.save_view("overview")
-    await viewer.execute("zoom resn 502")
+    .. code-block:: python
+
+        # Cell 1: remember where you are, then move
+        viewer.save_view("overview")
+        await viewer.execute("zoom resn 502")
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        # Cell 1: remember where you are, then move
+        viewer.save_view("overview")
+        await viewer.execute("zoom resn LIG")
 
 .. code-block:: python
 
@@ -606,9 +636,17 @@ Terminal commands
 ``CommandHandle`` that settles, and can be awaited, when the front end reports the
 result.
 
-.. code-block:: python
+.. engine:: openeye
 
-    result = await viewer.execute("zoom resn 502")
+    .. code-block:: python
+
+        result = await viewer.execute("zoom resn 502")
+
+.. engine:: rdkit
+
+    .. code-block:: python
+
+        result = await viewer.execute("zoom resn LIG")
 
 ``result`` is a ``CommandResult`` with ``ok`` (whether the front end accepted the command)
 and ``output`` (the terminal lines it produced). Awaiting the handle guarantees that much

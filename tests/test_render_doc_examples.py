@@ -1,13 +1,15 @@
 """Unit tests for ``scripts/render_doc_examples.py``, the RDKit doc output generator.
 
-All but ``test_table_render_is_repeatable`` need no toolkit: they check the manifest
-rules, the entry selection, the screenshot job contract, the ``--check`` comparison with
-synthetic entries, and the lifecycle of the server a marimo app is captured from, using
-stub server commands. ``test_table_render_is_repeatable`` renders a real RDKit table twice
-to show ``--check`` is usable.
+All but ``test_table_render_is_repeatable`` and ``test_c3d_page_fills_its_frame`` need no
+toolkit: they check the manifest rules, the entry selection, the screenshot job contract,
+the ``--check`` comparison with synthetic entries, and the lifecycle of the server a marimo
+app is captured from, using stub server commands. ``test_table_render_is_repeatable``
+renders a real RDKit table twice to show ``--check`` is usable, and
+``test_c3d_page_fills_its_frame`` renders a real C3D page to check its sizing.
 """
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -205,6 +207,25 @@ def test_table_render_is_repeatable(tmp_path):
     second = gen.render_entry(entry, tmp_path / "two")
     assert first.read_text() == second.read_text()
     assert first.read_text().startswith('<div class="lm-Widget jp-RenderedHTMLCommon')
+
+
+def test_c3d_page_fills_its_frame(tmp_path):
+    pytest.importorskip("rdkit")
+    module = tmp_path / "viewers.py"
+    module.write_text(
+        '"""Example viewer."""\n\n\ndef viewer():\n'
+        '    """Return a C3D holding ethanol."""\n'
+        "    from rdkit import Chem\n    from rdkit.Chem import AllChem\n\n"
+        "    from cnotebook import C3D\n\n"
+        "    mol = Chem.AddHs(Chem.MolFromSmiles('CCO'))\n"
+        "    AllChem.EmbedMolecule(mol, randomSeed=42)\n"
+        "    return C3D().add_molecule(mol, name='ethanol')\n",
+        encoding="utf-8",
+    )
+    entry = _entry("page", "c3d-page", rdkit="_static/rdkit/c3d-page.html", source=f"{module}:viewer")
+    html = gen.render_entry(entry, tmp_path / "docs").read_text()
+    assert "#app" in html
+    assert not re.search(r"#app\s*\{[^}]*width:\s*\d+px", html)
 
 
 def _recording_popen(monkeypatch) -> list:

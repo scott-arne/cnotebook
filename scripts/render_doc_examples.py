@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import re
 import socket
 import subprocess
 import sys
@@ -47,6 +48,9 @@ CAPTURE_SCRIPT = ROOT / "scripts" / "capture_doc_screens.mjs"
 
 GENERATED_KINDS = ("depiction", "table", "c3d-page", "screenshot")
 TEXT_KINDS = ("table", "c3d-page")
+
+# The size rule cnotebook/core/viewer3d.py:render_html writes after the GUI stylesheet.
+_FIXED_APP_SIZE = re.compile(r"^#app \{ width: \d+px; height: \d+px; \}\n", re.MULTILINE)
 
 # The manifest rules below mirror _entry_problems in tests/test_docs_engine_switch.py;
 # change both together.
@@ -428,6 +432,24 @@ def _capture(entry: OutputEntry, obj: Any, target: Path) -> None:
             raise RuntimeError((result.stderr or result.stdout).strip() or f"capture exited {result.returncode}")
 
 
+def _fill_frame(page: Path) -> None:
+    """Drop the fixed pixel size a saved C3D page gives ``#app``.
+
+    ``C3D.save`` pins ``#app`` to the viewer's width and height, which suits a notebook
+    cell but crops the page inside a narrower docs iframe. Without that rule the bundled
+    GUI stylesheet's ``#app{width:100vw;height:100vh}`` applies, so the viewer fills
+    whatever frame shows it, as the OpenEye pages do.
+
+    :param page: The saved C3D page, rewritten in place.
+    :raises ValueError: If the page has no fixed-size ``#app`` rule to remove.
+    """
+    text = page.read_text(encoding="utf-8")
+    text, count = _FIXED_APP_SIZE.subn("", text)
+    if count != 1:
+        raise ValueError(f"expected one fixed-size #app rule in {page.name}, found {count}")
+    page.write_text(text, encoding="utf-8")
+
+
 def render_entry(entry: OutputEntry, docs_root: Path = DOCS) -> Path:
     """Render one generated entry to ``docs_root / entry.rdkit``.
 
@@ -463,6 +485,7 @@ def render_entry(entry: OutputEntry, docs_root: Path = DOCS) -> Path:
                 if not isinstance(obj, cnotebook.C3D):
                     raise TypeError(f"a c3d-page source must return a C3D, not {type(obj).__name__}")
                 obj.save(target)
+                _fill_frame(target)
             else:
                 _capture(entry, obj, target)
         finally:
