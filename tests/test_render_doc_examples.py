@@ -1,14 +1,17 @@
 """Unit tests for ``scripts/render_doc_examples.py``, the RDKit doc output generator.
 
-All but ``test_table_render_is_repeatable`` and ``test_c3d_page_fills_its_frame`` need no
-toolkit: they check the manifest rules, the entry selection, the screenshot job contract,
-the ``--check`` comparison with synthetic entries, and the lifecycle of the server a marimo
-app is captured from, using stub server commands. ``test_table_render_is_repeatable``
-renders a real RDKit table twice to show ``--check`` is usable, and
-``test_c3d_page_fills_its_frame`` renders a real C3D page to check its sizing.
+All but ``test_table_render_is_repeatable``, ``test_c3d_page_fills_its_frame`` and the
+1JFF cache tests need no toolkit: they check the manifest rules, the entry selection, the
+screenshot job contract, the ``--check`` comparison with synthetic entries, and the lifecycle
+of the server a marimo app is captured from, using stub server commands.
+``test_table_render_is_repeatable`` renders a real RDKit table twice to show ``--check`` is
+usable, and ``test_c3d_page_fills_its_frame`` renders a real C3D page to check its sizing.
+The 1JFF cache tests load ``scripts/doc_examples/readme.py`` and replace its download with
+a stub, so they need RDKit but no network.
 """
 
 import importlib.util
+import io
 import re
 import sys
 from pathlib import Path
@@ -278,3 +281,71 @@ def test_marimo_app_that_never_answers_names_the_id(monkeypatch, tmp_path):
     with pytest.raises(gen.RenderError, match="^live: .*did not answer"):
         gen.render_entry(entry, tmp_path / "docs")
     assert started[0].poll() is not None
+
+
+def _pdb_line(record: str, serial: int, name: str, resn: str, chain: str, resi: int,
+              xyz: tuple[float, float, float], elem: str) -> str:
+    x, y, z = xyz
+    return (f"{record:<6}{serial:5d}  {name:<3} {resn:>3} {chain}{resi:4d}    "
+            f"{x:8.3f}{y:8.3f}{z:8.3f}  1.00  0.00          {elem:>2}")
+
+
+# A two-residue stand-in for 1JFF: one alanine fragment and a TA1 ligand. The coordinates
+# are not planar, so C3D does not treat the molecules as 2D and warn.
+_PDB_WITH_TA1 = ("\n".join([
+    _pdb_line("ATOM", 1, "N", "ALA", "A", 1, (0.0, 0.0, 0.0), "N"),
+    _pdb_line("ATOM", 2, "CA", "ALA", "A", 1, (1.5, 0.0, 0.0), "C"),
+    _pdb_line("HETATM", 3, "C1", "TA1", "B", 601, (5.0, 1.0, 0.5), "C"),
+    _pdb_line("HETATM", 4, "O1", "TA1", "B", 601, (6.4, 1.2, 1.0), "O"),
+    "END",
+]) + "\n").encode()
+
+
+def _readme_examples() -> ModuleType:
+    pytest.importorskip("rdkit")
+    pytest.importorskip("rdpandas")
+    return _load("doc_examples_readme", _ROOT / "scripts" / "doc_examples" / "readme.py")
+
+
+class _InterruptedResponse(io.BytesIO):
+    """A response whose transfer stops with a timeout after the first chunk."""
+
+    def read(self, size: int | None = -1) -> bytes:
+        if self.tell() == 0:
+            return super().read(10)
+        raise TimeoutError("timed out")
+
+
+def test_corrupt_1jff_cache_is_downloaded_again(monkeypatch, tmp_path):
+    readme = _readme_examples()
+    cache = tmp_path / "1JFF.pdb"
+    cache.write_bytes(_PDB_WITH_TA1[:40])
+    timeouts = []
+
+    def urlopen(url, timeout=None):
+        timeouts.append(timeout)
+        return io.BytesIO(_PDB_WITH_TA1)
+
+    monkeypatch.setattr(readme, "PDB_1JFF_CACHE", cache)
+    monkeypatch.setattr(readme.urllib.request, "urlopen", urlopen)
+    viewer = readme.c3d_1jff()
+    assert viewer is not None
+    assert cache.read_bytes() == _PDB_WITH_TA1
+    assert not cache.with_name("1JFF.pdb.part").exists()
+    assert len(timeouts) == 1 and timeouts[0] is not None and timeouts[0] > 0
+
+
+@pytest.mark.parametrize(
+    "response",
+    [lambda: _InterruptedResponse(_PDB_WITH_TA1), lambda: io.BytesIO(_PDB_WITH_TA1[:200])],
+    ids=["interrupted", "truncated"],
+)
+def test_failed_1jff_download_leaves_no_file(monkeypatch, tmp_path, response):
+    readme = _readme_examples()
+    cache = tmp_path / "cache" / "1JFF.pdb"
+    monkeypatch.setattr(readme, "PDB_1JFF_CACHE", cache)
+    monkeypatch.setattr(readme.urllib.request, "urlopen", lambda url, timeout=None: response())
+    with pytest.raises(RuntimeError, match="1JFF"):
+        readme.c3d_1jff()
+    assert not cache.exists()
+    assert not cache.with_name("1JFF.pdb.part").exists()

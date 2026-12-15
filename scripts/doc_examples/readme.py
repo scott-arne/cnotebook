@@ -1,5 +1,6 @@
 """RDKit examples for the README.md gallery and DataFrame example."""
 
+import shutil
 import urllib.request
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from cnotebook.c3d import C3D
 
 PDB_1JFF_URL = "https://files.rcsb.org/download/1JFF.pdb"
 PDB_1JFF_CACHE = Path.home() / ".cache" / "cnotebook-docs" / "1JFF.pdb"
+DOWNLOAD_TIMEOUT = 60  # seconds without data before the download is abandoned
 
 
 def simple_pandas() -> pd.DataFrame:
@@ -72,11 +74,7 @@ def c3d_1jff() -> C3D:
 
     :returns: The viewer.
     """
-    if not PDB_1JFF_CACHE.is_file():
-        PDB_1JFF_CACHE.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(PDB_1JFF_URL, PDB_1JFF_CACHE)
-
-    complex_ = Chem.MolFromPDBFile(str(PDB_1JFF_CACHE))
+    complex_ = _load_1jff()
 
     # Split the complex into taxol (residue TA1) and everything else
     ligand = Chem.SplitMolByPDBResidues(complex_, whiteList=["TA1"])["TA1"]
@@ -91,6 +89,57 @@ def c3d_1jff() -> C3D:
         .set_ui(sidebar=True, menubar=True, console=True)
     )
     return viewer
+
+
+def _read_1jff(path: Path) -> Chem.Mol | None:
+    """Parse a 1JFF PDB file, rejecting one that is incomplete.
+
+    :param path: The PDB file.
+    :returns: The complex, or ``None`` when the file does not end with an ``END`` record,
+        RDKit cannot parse it, or it has no TA1.
+    """
+    # TA1 comes near the end of the file, so a cut-off transfer can hold a partial TA1
+    # that RDKit still parses; only a complete file ends with an END record.
+    if path.read_bytes().rstrip().rpartition(b"\n")[2].strip() != b"END":
+        return None
+    complex_ = Chem.MolFromPDBFile(str(path))
+    if complex_ is None or "TA1" not in Chem.SplitMolByPDBResidues(complex_, whiteList=["TA1"]):
+        return None
+    return complex_
+
+
+def _load_1jff() -> Chem.Mol:
+    """Read the cached 1JFF complex, downloading it when the cache is missing or invalid.
+
+    The download goes to a ``.part`` sibling and replaces the cache only once it is complete,
+    parses and holds TA1, so an interrupted transfer cannot leave a cache file that later
+    runs trust.
+
+    :returns: The complex.
+    :raises RuntimeError: When the download fails or the downloaded file is invalid.
+    """
+    if PDB_1JFF_CACHE.is_file():
+        cached = _read_1jff(PDB_1JFF_CACHE)
+        if cached is not None:
+            return cached
+
+    PDB_1JFF_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    part = PDB_1JFF_CACHE.with_name(PDB_1JFF_CACHE.name + ".part")
+    try:
+        try:
+            with urllib.request.urlopen(PDB_1JFF_URL, timeout=DOWNLOAD_TIMEOUT) as response, part.open("wb") as out:
+                shutil.copyfileobj(response, out)
+        except OSError as exc:
+            raise RuntimeError(f"Could not download 1JFF from {PDB_1JFF_URL}: {exc}") from exc
+        complex_ = _read_1jff(part)
+        if complex_ is None:
+            raise RuntimeError(f"The 1JFF file from {PDB_1JFF_URL} is incomplete or has no residue TA1")
+        part.replace(PDB_1JFF_CACHE)
+    except BaseException:
+        # BaseException so that Ctrl-C during the transfer also removes the partial file
+        part.unlink(missing_ok=True)
+        raise
+    return complex_
 
 
 def pandas_highlight_align() -> pd.DataFrame:
