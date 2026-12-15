@@ -1,5 +1,6 @@
 """RDKit examples for the README.md gallery and DataFrame example."""
 
+import os
 import shutil
 import urllib.request
 from pathlib import Path
@@ -111,7 +112,7 @@ def _read_1jff(path: Path) -> Chem.Mol | None:
 def _load_1jff() -> Chem.Mol:
     """Read the cached 1JFF complex, downloading it when the cache is missing or invalid.
 
-    The download goes to a ``.part`` sibling and replaces the cache only once it is complete,
+    The download goes to a per-process ``.part`` sibling and replaces the cache only once it is complete,
     parses and holds TA1, so an interrupted transfer cannot leave a cache file that later
     runs trust.
 
@@ -124,7 +125,8 @@ def _load_1jff() -> Chem.Mol:
             return cached
 
     PDB_1JFF_CACHE.parent.mkdir(parents=True, exist_ok=True)
-    part = PDB_1JFF_CACHE.with_name(PDB_1JFF_CACHE.name + ".part")
+    # One partial file per process, so concurrent renders never share or delete it.
+    part = PDB_1JFF_CACHE.with_name(f"{PDB_1JFF_CACHE.name}.{os.getpid()}.part")
     try:
         try:
             with urllib.request.urlopen(PDB_1JFF_URL, timeout=DOWNLOAD_TIMEOUT) as response, part.open("wb") as out:

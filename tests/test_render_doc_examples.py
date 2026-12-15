@@ -331,7 +331,7 @@ def test_corrupt_1jff_cache_is_downloaded_again(monkeypatch, tmp_path):
     viewer = readme.c3d_1jff()
     assert viewer is not None
     assert cache.read_bytes() == _PDB_WITH_TA1
-    assert not cache.with_name("1JFF.pdb.part").exists()
+    assert not list(cache.parent.glob("*.part"))
     assert len(timeouts) == 1 and timeouts[0] is not None and timeouts[0] > 0
 
 
@@ -348,4 +348,4 @@ def test_failed_1jff_download_leaves_no_file(monkeypatch, tmp_path, response):
     with pytest.raises(RuntimeError, match="1JFF"):
         readme.c3d_1jff()
     assert not cache.exists()
-    assert not cache.with_name("1JFF.pdb.part").exists()
+    assert not list(cache.parent.glob("*.part"))
