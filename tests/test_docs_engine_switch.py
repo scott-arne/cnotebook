@@ -706,6 +706,7 @@ def test_every_static_output_has_an_entry():
     ``_static/rdkit/`` must be an entry's ``rdkit`` path.
     """
     static = _REPO_ROOT / "docs" / "_static"
+    assert (static / "parity").is_dir() and (static / "rdkit").is_dir()
     manifest = load_manifest()
     rdkit_paths = {entry["rdkit"] for entry in manifest if "rdkit" in entry}
     openeye_files = [path for path in static.iterdir() if path.is_file() and path.suffix in {".png", ".html"}]
