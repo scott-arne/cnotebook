@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Literal
 
-from openeye import oechem, oedepict
+from openeye import oechem
 
 from cnotebook.core.types import RenderedImage
-from cnotebook.engines.openeye.canvas import OpenEyeCanvas
+from cnotebook.engines.openeye.canvas import OpenEyeCanvas, encode_oeimage
 from cnotebook.engines.openeye.depict import render_oeimage
 
 if TYPE_CHECKING:
@@ -24,7 +24,7 @@ PlaceholderKind = Literal["empty", "invalid", "exceeds", "apo"]
 
 def rendered_from_oeimage(image: Any, ctx: CNotebookContext) -> RenderedImage:
     """Encode an ``OEImage`` in the context's format; the logical size is the image size."""
-    data = bytes(oedepict.OEWriteImageToString(ctx.image_format, image))
+    data = encode_oeimage(ctx.image_format, image)
     return RenderedImage(data, ctx.image_mime_type, image.GetWidth(), image.GetHeight())
 
 

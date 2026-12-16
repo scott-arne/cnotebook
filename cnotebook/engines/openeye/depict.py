@@ -17,7 +17,7 @@ from cnotebook.core.types import (
     RenderedImage,
 )
 from cnotebook.engines.base import PrepareOptions
-from cnotebook.engines.openeye.canvas import OpenEyeCanvas
+from cnotebook.engines.openeye.canvas import OpenEyeCanvas, encode_oeimage
 from cnotebook.engines.openeye.convert import (
     atom_bond_set,
     highlight_style_int,
@@ -225,7 +225,7 @@ class DepictMixin:
         """Render with PNG oversampled by ``ctx.device_pixel_ratio``; SVG at logical size."""
         scale = ctx.device_pixel_ratio if ctx.image_format == "png" else 1.0
         image = render_oeimage(display, scale)
-        data = bytes(oedepict.OEWriteImageToString(ctx.image_format, image))
+        data = encode_oeimage(ctx.image_format, image)
         return RenderedImage(data, ctx.image_mime_type, display.GetWidth(), display.GetHeight())
 
     def scale_bond_widths(self, display: oedepict.OE2DMolDisplay, factor: float) -> None:

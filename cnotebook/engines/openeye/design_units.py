@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from openeye import oechem, oedepict
 
 from cnotebook.core.types import RenderedImage
+from cnotebook.engines.openeye.canvas import encode_oeimage
 from cnotebook.engines.openeye.legacy import display_oeimage, placeholder_oeimage
 
 if TYPE_CHECKING:
@@ -84,5 +85,5 @@ def design_unit_image(du: Any, *, ctx: CNotebookContext) -> RenderedImage:
         width, height = dep.display.GetWidth(), dep.display.GetHeight()
     else:
         width, height = image.GetWidth(), image.GetHeight()
-    data = bytes(oedepict.OEWriteImageToString(ctx.image_format, image))
+    data = encode_oeimage(ctx.image_format, image)
     return RenderedImage(data, ctx.image_mime_type, width, height)

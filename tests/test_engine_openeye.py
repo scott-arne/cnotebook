@@ -343,3 +343,48 @@ class TestRendering:
         with engine.quiet():
             assert oechem.OEThrow.GetLevel() == oechem.OEErrorLevel_Error
         assert oechem.OEThrow.GetLevel() == level
+
+
+class TestPngDensity:
+    """Every OpenEye PNG carries 144 dpi, including on builds that write none (Linux)."""
+
+    @staticmethod
+    def _bare_png():
+        import io
+
+        from PIL import Image
+
+        out = io.BytesIO()
+        Image.new("RGB", (30, 20), "white").save(out, format="PNG")
+        return out.getvalue()
+
+    def test_a_png_without_density_is_stamped(self, monkeypatch):
+        from cnotebook.core.png_density import add_png_density
+        from cnotebook.engines.openeye import canvas
+
+        bare = self._bare_png()
+        monkeypatch.setattr(canvas.oedepict, "OEWriteImageToString", lambda fmt, image: bare)
+        assert canvas.encode_oeimage("png", object()) == add_png_density(bare)
+
+    def test_bytes_that_are_not_png_are_returned_as_written(self, monkeypatch):
+        from cnotebook.engines.openeye import canvas
+
+        monkeypatch.setattr(canvas.oedepict, "OEWriteImageToString", lambda fmt, image: b"not a png")
+        assert canvas.encode_oeimage("png", object()) == b"not a png"
+
+    def test_svg_is_returned_as_written(self, monkeypatch):
+        from cnotebook.engines.openeye import canvas
+
+        monkeypatch.setattr(canvas.oedepict, "OEWriteImageToString", lambda fmt, image: b"<svg/>")
+        assert canvas.encode_oeimage("svg", object()) == b"<svg/>"
+
+    @pytest.mark.parametrize("dpr", [1.0, 2.0])
+    def test_rendered_molecule_png_has_density(self, dpr):
+        import io
+
+        from PIL import Image
+
+        from cnotebook.core.render import render_molecule
+
+        data = render_molecule(_mol("c1ccccc1O"), format="png", ctx=CNotebookContext(device_pixel_ratio=dpr))
+        assert Image.open(io.BytesIO(data)).info["dpi"] == pytest.approx((144, 144), abs=0.01)

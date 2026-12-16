@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `test` extra includes jinja2, which the `.chem.style` tests need
 
 ### Fixed
+- OpenEye PNGs carry 144 dpi density metadata on Linux too; OpenEye's Linux build writes none, so an image rendered at device pixel ratio 2 opened at twice its size in image viewers
 - The RDKit display repr no longer prints the absolute font file path, so saved notebook outputs do not expose a local directory
 
 ## [5.0.0] - 2026-12-13

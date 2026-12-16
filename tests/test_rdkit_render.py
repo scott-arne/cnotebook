@@ -1282,10 +1282,10 @@ class TestPngDensity:
 
     @pytest.mark.parametrize("dpr", [1.0, 2.0])
     def test_density_matches_openeye(self, dpr):
-        """Every density chunk OpenEye writes, RDKit writes with the same values.
+        """pHYs and the eXIf resolution equal OpenEye's at the same device pixel ratio.
 
-        OpenEye's Linux build writes PNGs without a pHYs chunk, so the comparison covers the
-        chunks this platform's OpenEye produces and skips where it produces none.
+        OpenEye's Linux build writes no density of its own; the engine stamps the macOS
+        values on, so both engines agree on every platform.
         """
         from cnotebook.core.render import render_molecule
         from tests.parity import shared_pair
@@ -1295,12 +1295,8 @@ class TestPngDensity:
         ctx = CNotebookContext(device_pixel_ratio=dpr)
         oe_chunks = dict(_png_chunks(render_molecule(oemol, format="png", ctx=ctx)))
         rd_chunks = dict(_png_chunks(render_molecule(rdmol, format="png", ctx=ctx)))
-        if not {"pHYs", "eXIf"} & set(oe_chunks):
-            pytest.skip("this platform's OpenEye writes PNGs without density metadata")
-        if "pHYs" in oe_chunks:
-            assert rd_chunks["pHYs"] == oe_chunks["pHYs"]
-        if "eXIf" in oe_chunks:
-            assert _exif_density(rd_chunks["eXIf"])[:3] == _exif_density(oe_chunks["eXIf"])[:3]
+        assert rd_chunks["pHYs"] == oe_chunks["pHYs"]
+        assert _exif_density(rd_chunks["eXIf"])[:3] == _exif_density(oe_chunks["eXIf"])[:3]
 
     def test_canvas_png_carries_density(self):
         """Composed PNGs (placeholders, grids) carry the same chunk as single displays."""

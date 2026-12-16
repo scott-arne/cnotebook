@@ -6,14 +6,33 @@ from typing import Any, Literal
 
 from openeye import oedepict
 
+from cnotebook.core.png_density import ensure_png_density
 from cnotebook.core.types import Color, RenderedImage
 from cnotebook.core.vocabulary import IMAGE_FORMATS
 from cnotebook.engines.openeye.convert import alignment_int, oe_color
 
 _MIME = {"png": "image/png", "svg": "image/svg+xml"}
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 # Placeholder text uses OpenEye's Arial family, as 4.x does; both engines draw placeholders
 # in a sans family whatever the style says.
 _FONT_FAMILY = oedepict.OEFontFamily_Arial
+
+
+def encode_oeimage(image_format: str, image: Any) -> bytes:
+    """Encode an ``OEImage``, giving a PNG the 144 dpi density OpenEye writes on macOS.
+
+    OpenEye's Linux build writes PNGs without ``pHYs`` or ``eXIf``, so an image oversampled
+    at device pixel ratio 2 would open at twice its size; a PNG that already has the
+    density is returned byte for byte as OpenEye wrote it.
+
+    :param image_format: ``"png"`` or ``"svg"``.
+    :param image: The ``OEImage`` to encode.
+    :returns: The encoded image.
+    """
+    data = bytes(oedepict.OEWriteImageToString(image_format, image))
+    # Only real PNG bytes are stamped: anything else is handed back as OpenEye returned it
+    # rather than failing a render over metadata.
+    return ensure_png_density(data) if image_format == "png" and data.startswith(_PNG_SIGNATURE) else data
 
 
 class OpenEyeCanvas:
@@ -60,5 +79,5 @@ class OpenEyeCanvas:
 
     def finish(self) -> RenderedImage:
         """Encode the image in the canvas's format."""
-        data = bytes(oedepict.OEWriteImageToString(self.image_format, self.image))
+        data = encode_oeimage(self.image_format, self.image)
         return RenderedImage(data, _MIME[self.image_format], float(self.width), float(self.height))
