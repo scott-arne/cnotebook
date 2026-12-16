@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - OpenEye structures in PNG output were drawn at half size since 4.0: the image was doubled for HiDPI screens but OpenEye drew the structure at its original size in the top-left quarter. PNGs are now drawn from a display built at device size, so they are full size and sharp; a display edited outside cnotebook (a highlight added by hand) renders at its own size instead
+- MolGrid's information button is round with its "i" centred; the grid's generic button padding used to push the "i" into the lower right corner and clip it
 - RDKit structures no longer come out slightly rotated relative to OpenEye: aligning the principal axis turns a ring system only in 60-degree steps, which keeps bonds on the layout's 30-degree grid
 
 ## [5.1.0] - 2026-12-16

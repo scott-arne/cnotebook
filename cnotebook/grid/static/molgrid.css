@@ -17,7 +17,9 @@
 .cn-molgrid-card:hover { border-color: var(--cn-accent); }
 .cn-molgrid-selected { border-color: var(--cn-accent); box-shadow: 0 0 0 2px var(--cn-chip) inset; }
 .cn-molgrid-check { position: absolute; top: 8px; left: 8px; }
-.cn-molgrid-infobtn { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; padding: 0; border-radius: 50%; font-style: italic; font-family: Georgia, serif; }
+/* Scoped under the root so it outranks ".cn-molgrid button", whose padding would push the "i" off centre. */
+.cn-molgrid .cn-molgrid-infobtn { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; padding: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-style: italic; font-family: Georgia, serif; font-size: 13px; line-height: 1; }
 .cn-molgrid-tooltip { display: none; position: absolute; top: 30px; right: 8px; min-width: 120px; max-width: 240px; background: #212529; color: #fff; padding: 8px 10px; border-radius: 6px; font-size: 12px; z-index: 10; }
 .cn-molgrid-infobtn:hover + .cn-molgrid-tooltip, .cn-molgrid-tooltip.cn-molgrid-pinned { display: block; }
 .cn-molgrid-image { display: flex; align-items: center; justify-content: center; width: 100%; height: var(--cn-molgrid-image-height, 240px); overflow: hidden; }

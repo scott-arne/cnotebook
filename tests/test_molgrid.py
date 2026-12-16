@@ -1186,6 +1186,27 @@ def test_molgrid_info_css_present(simple_mol):
     assert ".cn-molgrid-tooltip" in html
 
 
+def test_molgrid_info_button_overrides_the_generic_button_rule():
+    """The info button's padding and shape outrank ``.cn-molgrid button``.
+
+    That rule (padding 6px 10px, radius 4px) has higher specificity than a bare
+    ``.cn-molgrid-infobtn``, so it used to win: the 20px button kept 10px side padding,
+    which pushed the "i" right and down and clipped it, and the circle came out square.
+    """
+    import re
+    from pathlib import Path
+
+    import cnotebook.grid as grid_package
+
+    css = (Path(grid_package.__file__).parent / "static" / "molgrid.css").read_text(encoding="utf-8")
+    rule = re.search(r"\.cn-molgrid \.cn-molgrid-infobtn\s*\{([^}]*)\}", css)
+    assert rule is not None
+    declarations = rule.group(1)
+    assert re.search(r"padding:\s*0\s*;", declarations)
+    assert "border-radius: 50%" in declarations
+    assert "justify-content: center" in declarations and "align-items: center" in declarations
+
+
 def test_molgrid_info_tooltip_pinned_css(simple_mol):
     """Test that pinned tooltip CSS is included."""
     from cnotebook import MolGrid
