@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Docs: an engine dropdown on every page switches examples, prose and outputs between OpenEye Toolkits and RDKit and remembers the choice; every example has an RDKit version with its own output
 - README: every example shown for both engines in collapsible blocks
+- Examples: reorganized into `examples/openeye/` and `examples/rdkit/`; every example has an RDKit version
+
+### Fixed
+- The RDKit display repr no longer prints the absolute font file path, so saved notebook outputs do not expose a local directory
 
 ## [5.0.0] - 2026-12-13
 

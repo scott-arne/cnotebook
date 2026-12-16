@@ -288,6 +288,10 @@ def test_openeye_examples_are_the_fourteen_paths():
     assert example_files(ENGINE_DIRS["openeye"]) == set(EXAMPLE_PATHS)
 
 
+def test_rdkit_examples_are_the_fourteen_paths():
+    assert example_files(ENGINE_DIRS["rdkit"]) == set(EXAMPLE_PATHS)
+
+
 def test_no_example_files_outside_engine_dirs():
     stray = {p for p in example_files(EXAMPLES) if p.split("/")[0] not in {"openeye", "rdkit", "assets"}}
     assert stray == set()
@@ -298,6 +302,13 @@ def test_readme_example_links_resolve():
     assert links
     missing = [target for target in links if not (_REPO_ROOT / target).is_file()]
     assert missing == []
+
+
+def test_readme_example_notebooks_section_links_every_example():
+    text = (_REPO_ROOT / "README.md").read_text()
+    section = text.split("\n## Example Notebooks\n", 1)[1].split("\n## ", 1)[0]
+    expected = {f"examples/{engine}/{rel}" for engine in ENGINE_DIRS for rel in EXAMPLE_PATHS}
+    assert set(readme_example_links(section)) == expected
 
 
 @pytest.mark.parametrize("rel", EXAMPLE_PATHS)
