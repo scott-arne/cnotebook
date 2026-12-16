@@ -887,3 +887,55 @@ class TestStyleOption:
         with render_options(style="thin") as ctx:
             assert ctx.style == "thin"
         assert cnotebook_context.get().style == before
+
+    def test_set_style_takes_a_name_or_a_style(self, scratch_styles):
+        """set_style sets the style option from a registered name or a Style."""
+        from cnotebook.core.context import CNotebookContext
+        from cnotebook.styles import OPENEYE, register_style
+
+        register_style(OPENEYE.derive("thick", bond_width=3.0))
+        ctx = CNotebookContext()
+        assert ctx.set_style("thick") is None
+        assert ctx.style == "thick"
+        inline = OPENEYE.derive("inline", bond_width=4.0)
+        ctx.set_style(inline)
+        assert ctx.resolved_style is inline
+
+    def test_set_style_rejects_an_unknown_name(self):
+        """An unknown name raises ValueError and leaves the style unchanged."""
+        from cnotebook.core.context import CNotebookContext
+
+        ctx = CNotebookContext()
+        with pytest.raises(ValueError, match="no-such-style"):
+            ctx.set_style("no-such-style")
+        assert ctx.style == "openeye"
+
+    def test_set_style_on_a_copy_stays_in_the_copy(self, scratch_styles):
+        """A copied context's style reaches only that copy; the copy keeps it when copied again."""
+        from cnotebook.core.context import cnotebook_context
+        from cnotebook.styles import OPENEYE, register_style
+
+        register_style(OPENEYE.derive("thin", bond_width=1.0))
+        before = cnotebook_context.get().style
+        local = cnotebook_context.get().copy()
+        local.set_style("thin")
+        assert cnotebook_context.get().style == before
+        assert local.copy().style == "thin"
+
+    def test_set_style_on_the_global_context_changes_every_render(self, scratch_styles):
+        """Setting the global context's style changes what a render with no context draws."""
+        Chem = pytest.importorskip("rdkit.Chem")
+        from cnotebook.core.context import cnotebook_context
+        from cnotebook.core.render import render_molecule
+        from cnotebook.styles import OPENEYE, register_style
+
+        register_style(OPENEYE.derive("heavy", bond_width=6.0))
+        mol = Chem.MolFromSmiles("c1ccccc1O")
+        global_ctx = cnotebook_context.get()
+        previous = global_ctx.style
+        default_svg = render_molecule(mol, format="svg")
+        try:
+            global_ctx.set_style("heavy")
+            assert render_molecule(mol, format="svg") != default_svg
+        finally:
+            global_ctx.style = previous

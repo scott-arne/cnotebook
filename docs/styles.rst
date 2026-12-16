@@ -9,9 +9,24 @@ the tolerances shown in :doc:`parity_gallery`, and OpenEye output is unchanged f
 Selecting a style
 -----------------
 
+``set_style`` takes a registered style name, or a ``Style``, and draws everything a context
+renders in that style. Called on the global context it applies to the whole session; called on
+a copy it applies only to what that copy draws:
+
 .. code-block:: python
 
     import cnotebook
+
+    # Every render in the session
+    cnotebook.cnotebook_context.get().set_style("openeye")
+
+    # Only renders that use this context
+    ctx = cnotebook.cnotebook_context.get().copy()
+    ctx.set_style("openeye")
+
+``configure`` and ``render_options`` accept the same values:
+
+.. code-block:: python
 
     cnotebook.configure(style="openeye")
     with cnotebook.context.render_options(style="openeye"):

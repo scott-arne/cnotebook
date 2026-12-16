@@ -48,7 +48,7 @@ def caffeine_disp() -> RDKitDisplay:
     ctx.width = 200
     ctx.height = 200
     ctx.auto_scale = True  # fill the 200x200 canvas
-    ctx.style = style
+    ctx.set_style(style)
 
     # make_depiction calculates 2D coordinates on a copy of the molecule;
     # its display is the RDKitDisplay built with these options

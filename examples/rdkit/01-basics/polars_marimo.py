@@ -10,7 +10,6 @@ def _():
     import cnotebook
     from cnotebook import highlight_smarts, molgrid
     from cnotebook.render import make_depiction
-    from cnotebook.styles import get_style
     import polars as pl
     import rdpolars as rdplr
     from pathlib import Path
@@ -21,7 +20,6 @@ def _():
         Chem,
         EXAMPLES_DIRECTORY,
         cnotebook,
-        get_style,
         highlight_smarts,
         make_depiction,
         mo,
@@ -82,22 +80,19 @@ def _(mo):
 
 
 @app.cell
-def _(cnotebook, get_style, make_depiction, pyrimidine):
+def _(cnotebook, make_depiction, pyrimidine):
     # Label each atom with its index. Callbacks receive a per-render copy of the RDKitDisplay,
     # so the note never reaches the molecule we created above.
     def _label_atom_indices(disp):
         for _atom in disp.mol.GetAtoms():
             _atom.SetProp("atomNote", str(_atom.GetIdx()))
 
-    # Drawing options (colours, fonts, title position) live in a style; derive one from the default
-    _style = get_style("openeye").derive("atom_indices")
-
-    # Set the depiction options: a 250x250 canvas the structure fills, drawn with that style
+    # Set the depiction options: a 250x250 canvas the structure fills, in the OpenEye style
     _opts = cnotebook.cnotebook_context.get().copy()
     _opts.width = 250
     _opts.height = 250
     _opts.auto_scale = True
-    _opts.style = _style
+    _opts.set_style("openeye")
     _opts.add_callback(_label_atom_indices, engine="rdkit")
 
     # Create the display object (make_depiction calculates 2D coordinates on a copy of the molecule)

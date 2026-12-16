@@ -515,6 +515,22 @@ class CNotebookContext:
         _validate("style", value)
         self._style.set(value)
 
+    def set_style(self, style: str | Style) -> None:
+        """Draw everything this context renders, with either engine, in one style.
+
+        On the global context (``cnotebook.cnotebook_context.get()``) this changes every
+        render in the session; on a copied context it changes only what that context draws.
+
+        :param style: A registered style name (``"openeye"`` is the default), or a
+            :class:`~cnotebook.styles.Style`.
+        :raises ValueError: When ``style`` names no registered style.
+
+        Example::
+
+            cnotebook.cnotebook_context.get().set_style("openeye")
+        """
+        self.style = style
+
     @property
     def resolved_style(self) -> Style:
         """The :class:`~cnotebook.styles.Style` the current ``style`` option names.
