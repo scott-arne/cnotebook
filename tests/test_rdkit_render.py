@@ -85,6 +85,35 @@ class TestFontRules:
         assert title_font_px(OPENEYE, CNotebookContext(), height) == expected
 
 
+def _title_ink_rows(png, band_px):
+    """First and last image rows with dark pixels in the bottom *band_px* rows of a PNG."""
+    image = Image.open(io.BytesIO(png)).convert("L")
+    width, height = image.size
+    pixels = image.load()
+    rows = [y for y in range(height - band_px, height) if any(pixels[x, y] < 128 for x in range(width))]
+    return rows[0], rows[-1], height
+
+
+class TestTitlePlacement:
+    """Titles sit where OpenEye puts them."""
+
+    @pytest.mark.parametrize("height", [80, 120, 200])
+    def test_bottom_title_matches_openeye(self, height):
+        """A bottom title's ink, descenders included, stays on the canvas where OpenEye draws it."""
+        oechem = pytest.importorskip("openeye.oechem")
+        smiles, title = "c1ccccc1O", "gypsy"
+        oe = oechem.OEGraphMol()
+        oechem.OESmilesToMol(oe, smiles)
+        oe.SetTitle(title)
+        options = {"width": 200, "height": height, "auto_scale": True,
+                   "style": OPENEYE.derive("bottom", title_location="bottom")}
+        oe_top, oe_bottom, device_height = _title_ink_rows(render_molecule(oe, format="png", **options), height // 5)
+        rd_top, rd_bottom, _ = _title_ink_rows(render_molecule(_mol(smiles, title), format="png", **options), height // 5)
+        assert rd_bottom < device_height - 1
+        assert rd_top == pytest.approx(oe_top, abs=3)
+        assert rd_bottom == pytest.approx(oe_bottom, abs=3)
+
+
 class TestDisplay:
     """make_display builds an RDKitDisplay sized by the 4.x rules."""
 

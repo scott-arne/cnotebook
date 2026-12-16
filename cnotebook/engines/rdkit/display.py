@@ -287,8 +287,11 @@ class RDKitDisplay:
         drawer.SetOffset(0, 0)
         drawer.SetFontSize(size * scale)
         drawer.SetColour(values["titleColour"])
-        band_top = 0.0 if self.title_location == "top" else self.height - band
-        baseline = band_top + band / 2 + TITLE_BASELINE_FACTOR * size + float(values["titleBaselineShift"])
+        # OpenEye puts a top title's baseline TITLE_BASELINE_FACTOR font sizes below the middle
+        # of its band, and a bottom title's that far below the top of its band (measured for
+        # image heights 80 to 300), so a bottom title's descenders stay on the canvas.
+        band_top, band_offset = (0.0, band / 2) if self.title_location == "top" else (self.height - band, 0.0)
+        baseline = band_top + band_offset + TITLE_BASELINE_FACTOR * size + float(values["titleBaselineShift"])
         # DrawString centres text vertically on the point; capitals span the cap height.
         centre = baseline - LIBERATION_CAP_HEIGHT * size / 2
         drawer.DrawString(self.title, Point2D(self.width / 2 * scale, centre * scale), 0, rawCoords=True)
