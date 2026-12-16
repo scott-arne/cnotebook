@@ -675,3 +675,63 @@ Source: [docs/hyperpowers/specs/2026-12-14-docs-engine-switch-design.md](docs/hy
 On a back-forward restore, engine-switch.js applies the stored engine and then reveals the fragment target, so a page that ends on the same engine can still jump from the restored scroll position to the anchor; computing the winning engine first and scrolling only when the visible engine changes would avoid that. No vitest test covers a restore where storage already matches the current engine but the fragment target sits in the hidden block. The installation.rst heading "OpenEye Toolkits License" now sits above an RDKit block saying no license is needed; a neutral heading would read better, at the cost of the #openeye-toolkits-license anchor.
 
 Source: [docs/hyperpowers/specs/2026-12-14-docs-engine-switch-design.md](docs/hyperpowers/specs/2026-12-14-docs-engine-switch-design.md), docs/hyperpowers/plans/2026-12-14-docs-engine-switch.md, late-fix review of 8188d63
+
+# 2026-12-15: Example layout test keeps its skip-until-written scaffolding
+
+tests/test_examples_layout.py still describes (module docstring) and implements (_rdkit_counterpart) skipping RDKit checks while a counterpart file is missing. Every RDKit file now exists and test_rdkit_examples_are_the_fourteen_paths fails on a missing one, so the skip and its docstring sentence can go.
+
+Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, final review
+
+# 2026-12-15: OpenEye cluster examples describe a dropdown the grid no longer has
+
+examples/openeye/03-clusters (both apps and both notebooks, Step 3) and the openeye block of docs/molgrid.rst "Viewing Clusters" describe a "Cluster" dropdown with pillboxes, but molgrid.js shows the same row of label buttons for both engines. The RDKit copies were corrected; fix the OpenEye examples and the docs block together.
+
+Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, final review
+
+# 2026-12-15: RDKit highlight example uses the default context
+
+The single-molecule highlight cell of examples/rdkit/01-basics/pandas_jupyter.ipynb (cell 7) calls highlight_smarts with the default context, so its image lacks the 250x250 size and atom-index labels the OpenEye cell inherits from its options.
+
+Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 2
+
+# 2026-12-15: Derived style in the RDKit display-options example has no visible effect
+
+examples/rdkit/01-basics/pandas_jupyter.ipynb cell 5 derives a style from get_style("openeye") as the brief asked, but RDKit atom notes cannot be coloured through a style, so nothing changes visibly and the cell comment overstates what the style does.
+
+Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 2
+
+# 2026-12-15: Polars SMARTS example highlights all patterns on every row
+
+The polars basics examples (both engines) build the SMARTS column with pl.lit(["cc", "cnc", "ncn"]), a list[str] column, so every molecule gets all three patterns highlighted instead of one pattern per row as the prose suggests.
+
+Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 3
+
+# 2026-12-15: Typo "in defined in SMIRKS" in the query notebooks
+
+The query notebook prose in examples/openeye and examples/rdkit 01-basics/pandas_query_jupyter.ipynb reads "reaction schemes in defined in SMIRKS". The RDKit copy keeps it because toolkit-neutral prose is copied unchanged; fix both.
+
+Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 4
+
+# 2026-12-15: RDKit MolGrid DataFrame grids have no title or text search
+
+In examples/rdkit/02-molgrid/molgrid_jupyter.ipynb the IUPAC Name column became cLogP (spec rule), which left the DataFrame grids (cells 21, 25) with no string column, so no card title and no text-search field. Adding a common-name string column would restore both; it is a spec-level choice.
+
+Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 5
+
+# 2026-12-15: rdpandas/rdpolars read_sdf warns about a Title tag collision
+
+Reading examples/assets/two_series.sdf with rdpandas or rdpolars read_sdf logs "SD tag 'Title' collides with the generated column 'Title'" and adds an empty "Title (SD tag)" column; both RDKit cluster notebooks carry the warning as stderr output. The behaviour is in rdpandas/rdpolars (pandas_extensions.py:572).
+
+Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 6
+
+# 2026-12-15: warn() stacklevel in convert.py points into library code
+
+cnotebook/core/convert.py:54 warns "lacks 3D coordinates" with a stacklevel that attributes the warning to library frames, so saved notebook output shows a library file path. examples/rdkit/04-c3d/c3d_jupyter.ipynb works around it with a process-wide warnings.formatwarning override in its first cell; fix the stacklevel, then remove the override.
+
+Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 7
+
+# 2026-12-15: Home-directory paths in committed example files
+
+examples/openeye/04-c3d/c3d_jupyter.ipynb saves stderr with an absolute path to an old worktree's convert.py under the user's home directory, and examples/assets/5FQD_ligand.sdf:140 and 6XK9_ligand.sdf:144 also carry home paths. All predate this branch; scrub them in a separate commit.
+
+Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, final review
