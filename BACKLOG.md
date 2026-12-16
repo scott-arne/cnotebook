@@ -736,8 +736,8 @@ examples/openeye/04-c3d/c3d_jupyter.ipynb saves stderr with an absolute path to 
 
 Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, final review
 
-# 2026-12-16: OpenEye PNGs on Linux carry no pHYs density chunk
+# 2026-12-16: OpenEye PNGs on Linux carry no density metadata
 
-On the Linux CI runners, OpenEye 2025.2.1 and 2026.1.0 write PNGs without the pHYs chunk they write on macOS, so an OpenEye PNG rendered at device pixel ratio 2 on a Linux server may open in image viewers at twice its intended size. Whether the Linux eXIf chunk is also missing is not yet known. RDKit PNGs always get 144 dpi through add_png_density() in cnotebook/engines/rdkit/display.py; applying the same stamp to OpenEye PNGs would fix it, but changes OpenEye output bytes.
+On the Linux CI runners, OpenEye 2025.2.1 and 2026.1.0 write PNGs with neither the pHYs nor the eXIf density chunk they write on macOS (TestPngDensity::test_density_matches_openeye skips there), so an OpenEye PNG rendered at device pixel ratio 2 on a Linux server opens in image viewers, and in browsers outside cnotebook's sized HTML, at twice its intended size. RDKit PNGs always get 144 dpi through add_png_density() in cnotebook/engines/rdkit/display.py; applying the same stamp to OpenEye PNGs would fix it, but changes OpenEye output bytes.
 
 Source: CI run 49888597919, python (both) jobs, tests/test_rdkit_render.py::TestPngDensity
