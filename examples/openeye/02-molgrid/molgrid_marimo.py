@@ -12,7 +12,7 @@ with features including:
 - Info tooltips with molecular data
 - Full DataFrame integration
 
-Run with: marimo run molgrid_marimo_demo.py
+Run with: marimo run molgrid_marimo.py
 """
 
 import marimo
