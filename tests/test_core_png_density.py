@@ -1,11 +1,9 @@
 """PNG density metadata shared by both engines (cnotebook.core.png_density)."""
 
-import io
 import struct
 import zlib
 
 import pytest
-from PIL import Image
 
 from cnotebook.core.png_density import PNG_DPI, add_png_density, ensure_png_density
 
@@ -22,13 +20,24 @@ def _chunks(data: bytes) -> list[tuple[bytes, bytes]]:
     return chunks
 
 
-def _bare_png(width: int = 30, height: int = 20) -> bytes:
+def _chunk(kind: bytes, body: bytes) -> bytes:
+    return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+
+def _png(*extra: bytes, width: int = 30, height: int = 20) -> bytes:
+    """A white RGB PNG built with the standard library, with *extra* chunks before IDAT.
+
+    Pillow is not installed with the OpenEye-only extras, so the tests do not use it.
+    """
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    rows = b"".join(b"\x00" + b"\xff" * 3 * width for _ in range(height))
+    return (b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + b"".join(extra)
+            + _chunk(b"IDAT", zlib.compress(rows)) + _chunk(b"IEND", b""))
+
+
+def _bare_png() -> bytes:
     """A PNG with no density chunks, as OpenEye's Linux build writes them."""
-    out = io.BytesIO()
-    Image.new("RGB", (width, height), "white").save(out, format="PNG")
-    data = out.getvalue()
-    assert not {b"pHYs", b"eXIf"} & {kind for kind, _ in _chunks(data)}
-    return data
+    return _png()
 
 
 def test_density_is_144_dpi():
@@ -40,7 +49,6 @@ def test_add_png_density_writes_both_chunks_before_the_image_data():
     kinds = [kind for kind, _ in _chunks(data)]
     assert dict(_chunks(data))[b"pHYs"] == struct.pack(">IIB", 5669, 5669, 1)
     assert kinds.index(b"eXIf") < kinds.index(b"IDAT") and kinds.index(b"pHYs") < kinds.index(b"IDAT")
-    assert Image.open(io.BytesIO(data)).info["dpi"] == pytest.approx((144, 144), abs=0.01)
 
 
 def test_ensure_png_density_stamps_a_png_without_density():
@@ -50,9 +58,7 @@ def test_ensure_png_density_stamps_a_png_without_density():
 
 def test_ensure_png_density_leaves_a_png_with_density_byte_identical():
     """macOS OpenEye already writes both chunks; its bytes, and the goldens, must not change."""
-    out = io.BytesIO()
-    Image.new("RGB", (30, 20), "white").save(out, format="PNG", dpi=(72, 72))
-    data = out.getvalue()
+    data = _png(_chunk(b"pHYs", struct.pack(">IIB", 2835, 2835, 1)))  # 72 dpi
     assert ensure_png_density(data) is data
 
 

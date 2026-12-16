@@ -350,13 +350,15 @@ class TestPngDensity:
 
     @staticmethod
     def _bare_png():
-        import io
+        """A one-pixel PNG with no density chunks, built without Pillow."""
+        import struct
+        import zlib
 
-        from PIL import Image
+        def chunk(kind, body):
+            return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
 
-        out = io.BytesIO()
-        Image.new("RGB", (30, 20), "white").save(out, format="PNG")
-        return out.getvalue()
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(b"\x00\xff")) + chunk(b"IEND", b""))
 
     def test_a_png_without_density_is_stamped(self, monkeypatch):
         from cnotebook.core.png_density import add_png_density
@@ -380,11 +382,11 @@ class TestPngDensity:
 
     @pytest.mark.parametrize("dpr", [1.0, 2.0])
     def test_rendered_molecule_png_has_density(self, dpr):
-        import io
-
-        from PIL import Image
+        """The pHYs chunk says 144 dpi (5669 pixels per metre) on every platform."""
+        import struct
 
         from cnotebook.core.render import render_molecule
 
         data = render_molecule(_mol("c1ccccc1O"), format="png", ctx=CNotebookContext(device_pixel_ratio=dpr))
-        assert Image.open(io.BytesIO(data)).info["dpi"] == pytest.approx((144, 144), abs=0.01)
+        pos = data.find(b"pHYs")
+        assert pos > 0 and data[pos + 4:pos + 13] == struct.pack(">IIB", 5669, 5669, 1)
