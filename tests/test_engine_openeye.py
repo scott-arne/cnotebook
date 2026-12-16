@@ -24,6 +24,7 @@ from cnotebook.core.types import (
 )
 from cnotebook.engines.base import PrepareOptions
 from cnotebook.engines.openeye import convert, create_engine
+from cnotebook.engines.openeye.canvas import encode_oeimage
 from cnotebook.engines.openeye.depict import create_display, render_oeimage
 
 
@@ -306,7 +307,7 @@ class TestRendering:
         image = oedepict.OEImage(max(1, int(disp.GetWidth() * scale)), max(1, int(disp.GetHeight() * scale)))
         oedepict.OERenderMolecule(image, disp)
         rendered = engine.render_display(disp, ctx)
-        assert rendered.data == bytes(oedepict.OEWriteImageToString(fmt, image))
+        assert rendered.data == encode_oeimage(fmt, image)
         assert (rendered.logical_width, rendered.logical_height) == (disp.GetWidth(), disp.GetHeight())
         assert rendered.mime_type == ctx.image_mime_type
 
@@ -328,7 +329,7 @@ class TestRendering:
         canvas.draw_text(100.0, 100.0, "Empty Molecule", size=14, color=Color(0, 0, 128))
         canvas.draw_text(196.0, 196.0, "OEDesignUnit", size=14, color=Color(180, 180, 180, 128),
                          align="right", bold=True)
-        assert canvas.finish().data == bytes(oedepict.OEWriteImageToString(fmt, expected))
+        assert canvas.finish().data == encode_oeimage(fmt, expected)
 
     def test_canvas_full_frame_display(self, engine):
         disp = _display(_prepared(ASPIRIN))

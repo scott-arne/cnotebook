@@ -71,12 +71,18 @@ def _strip_date(data):
 
 
 def _expected(fmt, width, height, lines):
-    """Bytes of an OEImage drawn with the 4.x placeholder calls."""
+    """Bytes of an OEImage drawn with the 4.x placeholder calls.
+
+    Encoded through encode_oeimage, as cnotebook encodes every OpenEye image, so a PNG
+    carries the same density metadata on platforms whose OpenEye writes none.
+    """
+    from cnotebook.engines.openeye.canvas import encode_oeimage
+
     image = oedepict.OEImage(width, height)
     for x, y, text, style, align, color in lines:
         image.DrawText(oedepict.OE2DPoint(x, y), text,
                        oedepict.OEFont(oedepict.OEFontFamily_Arial, style, 14, align, color))
-    return bytes(oedepict.OEWriteImageToString(fmt, image))
+    return encode_oeimage(fmt, image)
 
 
 def _holo():
@@ -324,10 +330,12 @@ class TestDesignUnits:
 
     @pytest.mark.parametrize("fmt", ["png", "svg"])
     def test_holo(self, fmt):
+        from cnotebook.engines.openeye.canvas import encode_oeimage
+
         ctx = CNotebookContext(image_format=fmt, device_pixel_ratio=2.0)
         image = design_unit_image(_holo(), ctx=ctx)
         assert _strip_date(image.data) == _strip_date(
-            bytes(oedepict.OEWriteImageToString(fmt, oedu_to_image(_holo(), ctx=ctx))))
+            encode_oeimage(fmt, oedu_to_image(_holo(), ctx=ctx)))
         assert _strip_date(image.data) == _strip_date(render_design_unit(_holo(), format=fmt, ctx=ctx))
 
     def test_apo(self):
