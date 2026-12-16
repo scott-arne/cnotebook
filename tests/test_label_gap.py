@@ -5,7 +5,7 @@ import warnings
 
 import pytest
 
-from PIL import Image
+Image = pytest.importorskip("PIL.Image")
 
 from cnotebook.core.render import render_molecule
 from cnotebook.styles import OPENEYE
