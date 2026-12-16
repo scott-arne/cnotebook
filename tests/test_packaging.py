@@ -46,7 +46,7 @@ _EXTRAS = {
     "all": _OPENEYE | _RDKIT | _PANDAS | _POLARS | _NOTEBOOK
     | {"oepandas": ">=3.4.0", "oepolars": ">=0.6.0", "rdpandas": ">=1.0.0", "rdpolars": ">=1.0.0"},
     "test": {"pytest": "", "pytest-cov": "", "invoke": ""},
-    "dev": {"invoke": "", "build": "", "twine": "", "pytest": "", "ruff": "~=0.16.6", "mypy": "~=2.3.1"},
+    "dev": {"invoke": "", "build": "", "twine": "", "pytest": "", "ruff": "~=0.16.6", "mypy": "~=2.3.1", "nbclient": "", "ipykernel": ""},
 }
 
 _PACKAGE_DATA = ["py.typed", "grid/static/*", "c3d/static/*", "core/static/*", "fonts/*"]

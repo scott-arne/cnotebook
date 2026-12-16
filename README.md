@@ -163,8 +163,8 @@ The fastest way to learn CNotebook is through the example notebooks in the `exam
 
 | Environment | Pandas                                                                        | Polars                                                                        | MolGrid                                                                             |
 |-------------|-------------------------------------------------------------------------------|-------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| **Jupyter** | [pandas_jupyter_demo.ipynb](examples/01-demo/pandas_jupyter_demo.ipynb)       | [polars_jupyter_demo.ipynb](examples/01-demo/polars_jupyter_demo.ipynb)       | [molgrid_jupyter_demo.ipynb](examples/02-molgrid/molgrid_jupyter_demo.ipynb)        |
-| **Marimo**  | [pandas_marimo_demo.py](examples/01-demo/pandas_marimo_demo.py)               | [polars_marimo_demo.py](examples/01-demo/polars_marimo_demo.py)               | [molgrid_marimo_demo.py](examples/02-molgrid/molgrid_marimo_demo.py)                |
+| **Jupyter** | [pandas_jupyter_demo.ipynb](examples/openeye/01-basics/pandas_jupyter.ipynb)       | [polars_jupyter_demo.ipynb](examples/openeye/01-basics/polars_jupyter.ipynb)       | [molgrid_jupyter_demo.ipynb](examples/openeye/02-molgrid/molgrid_jupyter.ipynb)        |
+| **Marimo**  | [pandas_marimo_demo.py](examples/openeye/01-basics/pandas_marimo.py)               | [polars_marimo_demo.py](examples/openeye/01-basics/polars_marimo.py)               | [molgrid_marimo_demo.py](examples/openeye/02-molgrid/molgrid_marimo.py)                |
 
 The example notebooks use the OpenEye Toolkits. The [documentation](https://cnotebook.readthedocs.io/en/latest/) shows every example with RDKit as well.
 
@@ -799,17 +799,17 @@ These notebooks use the OpenEye Toolkits; the [documentation](https://cnotebook.
 
 ### Jupyter Notebooks
 
-- **[pandas_jupyter_demo.ipynb](examples/01-demo/pandas_jupyter_demo.ipynb)** - Complete Pandas integration tutorial covering molecule rendering, highlighting, alignment, and fingerprint similarity
-- **[polars_jupyter_demo.ipynb](examples/01-demo/polars_jupyter_demo.ipynb)** - Complete Polars integration tutorial with the same features adapted for Polars patterns
-- **[molgrid_jupyter_demo.ipynb](examples/02-molgrid/molgrid_jupyter_demo.ipynb)** - Interactive molecule grid tutorial with search, selection, and export features
-- **[pandas_jupyter_cluster_viewing.ipynb](examples/03-clusters/pandas_jupyter_cluster_viewing.ipynb)** - Viewing clustering results in molecule grids using Pandas
-- **[pandas_jupyter_svgs.ipynb](examples/01-demo/pandas_jupyter_svgs.ipynb)** - SVG vs PNG rendering comparison and quality considerations
+- **[pandas_jupyter_demo.ipynb](examples/openeye/01-basics/pandas_jupyter.ipynb)** - Complete Pandas integration tutorial covering molecule rendering, highlighting, alignment, and fingerprint similarity
+- **[polars_jupyter_demo.ipynb](examples/openeye/01-basics/polars_jupyter.ipynb)** - Complete Polars integration tutorial with the same features adapted for Polars patterns
+- **[molgrid_jupyter_demo.ipynb](examples/openeye/02-molgrid/molgrid_jupyter.ipynb)** - Interactive molecule grid tutorial with search, selection, and export features
+- **[pandas_jupyter_cluster_viewing.ipynb](examples/openeye/03-clusters/pandas_clusters_jupyter.ipynb)** - Viewing clustering results in molecule grids using Pandas
+- **[pandas_jupyter_svgs.ipynb](examples/openeye/01-basics/pandas_svg_jupyter.ipynb)** - SVG vs PNG rendering comparison and quality considerations
 
 ### Marimo Applications
 
-- **[pandas_marimo_demo.py](examples/01-demo/pandas_marimo_demo.py)** - Pandas tutorial in reactive Marimo environment
-- **[polars_marimo_demo.py](examples/01-demo/polars_marimo_demo.py)** - Polars tutorial in reactive Marimo environment
-- **[molgrid_marimo_demo.py](examples/02-molgrid/molgrid_marimo_demo.py)** - MolGrid tutorial with reactive selection feedback
+- **[pandas_marimo_demo.py](examples/openeye/01-basics/pandas_marimo.py)** - Pandas tutorial in reactive Marimo environment
+- **[polars_marimo_demo.py](examples/openeye/01-basics/polars_marimo.py)** - Polars tutorial in reactive Marimo environment
+- **[molgrid_marimo_demo.py](examples/openeye/02-molgrid/molgrid_marimo.py)** - MolGrid tutorial with reactive selection feedback
 
 **Recommended starting point:** Begin with the MolGrid demo for your preferred environment, then explore the Pandas or Polars tutorials for DataFrame integration.
 

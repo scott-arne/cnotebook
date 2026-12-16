@@ -95,7 +95,7 @@ classifiers = [
 # ruff's stable rule set changes on every minor release, so "no findings" only means
 # something against a fixed one; the lint tools are pinned to the release series the
 # branch's clean baseline was measured with, which is what CI installs.
-dev = ["invoke", "build", "twine", "pytest", "ruff~=0.16.6", "mypy~=2.3.1"]
+dev = ["invoke", "build", "twine", "pytest", "ruff~=0.16.6", "mypy~=2.3.1", "nbclient", "ipykernel"]
 test = ["pytest", "pytest-cov", "invoke"]
 openeye = ["openeye-toolkits>=2025.2.1"]
 rdkit = ["rdkit>=2025.09.2"]

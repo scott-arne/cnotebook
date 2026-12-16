@@ -13,7 +13,7 @@ def _():
     from sklearn.cluster import HDBSCAN
     from pathlib import Path
 
-    EXAMPLES_ROOT = Path(__file__).parent.parent
+    EXAMPLES_ROOT = Path(__file__).parent.parent.parent
     return EXAMPLES_ROOT, HDBSCAN, mo, oepl, pl
 
 

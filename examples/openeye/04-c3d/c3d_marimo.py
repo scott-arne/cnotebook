@@ -11,7 +11,7 @@ def _():
     from pathlib import Path
     from openeye import oechem
 
-    EXAMPLES_DIRECTORY = Path(__file__).parent.parent
+    EXAMPLES_DIRECTORY = Path(__file__).parent.parent.parent
     return C3D, EXAMPLES_DIRECTORY, mo, oechem
 
 
