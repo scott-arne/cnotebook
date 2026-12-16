@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [5.1.1] - 2026-12-16
 
 ### Fixed
 - OpenEye structures in PNG output were drawn at half size since 4.0: the image was doubled for HiDPI screens but OpenEye drew the structure at its original size in the top-left quarter. PNGs are now drawn from a display built at device size, so they are full size and sharp; a display edited outside cnotebook (a highlight added by hand) renders at its own size instead
