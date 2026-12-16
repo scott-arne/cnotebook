@@ -18,6 +18,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -302,6 +303,40 @@ def _raw_artefacts() -> Iterator[tuple[str, bytes]]:
                 yield f"cells/design-unit-{key}-{fmt}.html", design_unit_cell_html(special[key], cell_ctx).encode()
 
 
+def capture_environment() -> dict[str, str]:
+    """Describe the machine and Python build whose OpenEye output the goldens record.
+
+    The same OpenEye wheel writes different bytes on another operating system, and on the
+    same Mac under a conda Python and under any other build (the C++ runtime the process
+    loads changes some 2D layouts), so the goldens are exact only where these match.
+
+    :returns: Operating system, CPU architecture, and ``"conda"`` or the Python
+        implementation name for a Python from anywhere else.
+    """
+    conda = (Path(sys.base_prefix) / "conda-meta").is_dir()
+    return {
+        "system": platform.system(),
+        "machine": platform.machine(),
+        "python": "conda" if conda else platform.python_implementation().lower(),
+    }
+
+
+def environment_mismatch(manifest: dict[str, Any]) -> str | None:
+    """Explain why the goldens in *manifest* cannot be compared byte for byte here.
+
+    :param manifest: Parsed ``manifest.json``.
+    :returns: A reason naming every field that differs, with the captured and the current
+        value, or ``None`` when this environment matches the capture.
+    """
+    captured = manifest.get("environment")
+    if not captured:
+        return "the golden manifest records no capture environment"
+    here = capture_environment()
+    differing = [f"{key} {captured.get(key)!r} (captured) vs {value!r} (here)"
+                 for key, value in here.items() if captured.get(key) != value]
+    return "goldens are exact only where captured: " + ", ".join(differing) if differing else None
+
+
 def capture(out: Path, *, replace: bool = False) -> dict[str, str]:
     """Write every artefact under *out* plus ``manifest.json``.
 
@@ -325,7 +360,8 @@ def capture(out: Path, *, replace: bool = False) -> dict[str, str]:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
         hashes[name] = hashlib.sha256(data).hexdigest()
-    manifest = {"openeye": oechem.OEToolkitsGetRelease(), "artefacts": hashes}
+    manifest = {"openeye": oechem.OEToolkitsGetRelease(), "environment": capture_environment(),
+                "artefacts": hashes}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
     return hashes
 

@@ -334,5 +334,10 @@
   "summary/aspirin.png.html": "c310ee217a741895ad17650353f9c0494be2ab41819d8f17ffb7082274fcf77f",
   "summary/aspirin.svg.html": "99d8e705e10b3ca8a5fd884d9556c3f5af63a61e872b9822338496c151fb7cf0"
  },
+ "environment": {
+  "machine": "arm64",
+  "python": "conda",
+  "system": "Darwin"
+ },
  "openeye": "2026.1.0"
 }
