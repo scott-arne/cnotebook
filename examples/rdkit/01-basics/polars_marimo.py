@@ -545,7 +545,7 @@ def _(mo):
 
     # Fingerprint Similarity
 
-    You can color the fingerprint similarity between two structures. By default, this uses RDKit path fingerprints of size 4096 (paths of up to 4 bonds). Note that the resulting columns are ```display``` columns, so they cannot be manipulated as molecules any longer.
+    You can color the fingerprint similarity between two structures. By default, this uses RDKit path fingerprints of size 4096 (paths of up to 4 bonds). Note that the resulting columns are ```rddisplay``` columns, so they cannot be manipulated as molecules any longer.
 
     Note that the second argument is optional. If this argument is omitted, then the first valid molecule in the DataFrame will be used as a reference.
     """)
