@@ -133,9 +133,11 @@ def apply_style(opts: oedepict.OE2DMolDisplayOptions, style: Style) -> None:
             )
         opts.SetTitleHeight(height)
     if "atom_label_font_size" in changed:
-        font = opts.GetAtomLabelFont()
-        font.SetSize(round(style.atom_label_font_size))
-        opts.SetAtomLabelFont(font)
+        # OpenEye sizes labels from the scale and the label font scale alone and ignores the
+        # font's own size, so the style's size joins the scale the context already set.
+        opts.SetAtomLabelFontScale(
+            opts.GetAtomLabelFontScale() * style.atom_label_font_size / OPENEYE.atom_label_font_size
+        )
     if "double_bond_offset" in changed:
         # OpenEye expresses the line gap as a multiple of its own default gap.
         opts.SetBondLineGapScale(style.double_bond_offset / OPENEYE.double_bond_offset)

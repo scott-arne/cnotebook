@@ -42,11 +42,13 @@ def _overrides(style: Style) -> dict[str, Any]:
 def label_font_px(style: Style, ctx: CNotebookContext, bond_px: float) -> int:
     """Atom label font size in pixels.
 
-    OpenEye rounds twice: ``floor(floor(size * 4/3 * bond_px / 37.5) * label_font_scale)``,
-    measured for bond lengths 15-75 px and font scales 1.0 and 1.15.
+    OpenEye rounds twice: ``floor(floor(16 * bond_px / 37.5) * label_font_scale)``, measured
+    for bond lengths 15-75 px and font scales 0.6 to 2.3. Its 16 px base is the ``openeye``
+    preset's 12 pt; a style's own size joins the font scale, as the OpenEye engine applies it.
     """
-    base = math.floor(style.atom_label_font_size * 4 / 3 * bond_px / REFERENCE_BOND_LENGTH)
-    size = math.floor(base * ctx.atom_label_font_scale)
+    base = math.floor(OPENEYE.atom_label_font_size * 4 / 3 * bond_px / REFERENCE_BOND_LENGTH)
+    scale = ctx.atom_label_font_scale * style.atom_label_font_size / OPENEYE.atom_label_font_size
+    size = math.floor(base * scale)
     return max(1, round(size * float(_overrides(style).get("label_font_factor", 1.0))))
 
 

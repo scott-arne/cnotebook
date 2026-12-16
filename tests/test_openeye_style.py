@@ -75,6 +75,12 @@ class TestStyledOutput:
         width = lambda svg: float(re.search(r'viewBox="0.00 0.00 ([\d.]+)', svg).group(1))
         assert width(big) > 1.8 * width(small)
 
+    @pytest.mark.parametrize(("size", "font_px"), [(12.0, "10"), (24.0, "20"), (6.0, "5"), (16.98, "14")])
+    def test_atom_label_font_size(self, size, font_px):
+        """atom_label_font_size scales the labels; OpenEye ignores the font's own size (22.5 px bonds, scale 1.15)."""
+        svg = _svg(_mol("CC(=O)NCCl", ""), OPENEYE.derive("labels", atom_label_font_size=size))
+        assert set(re.findall(r'font-size="([^"]+)"', svg)) == {font_px}
+
     def test_atom_colors(self):
         """atom_colors recolour element labels."""
         svg = _svg(_mol(), OPENEYE.derive("green-o", atom_colors={8: "#00FF00"}))

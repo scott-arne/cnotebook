@@ -70,6 +70,15 @@ class TestFontRules:
         ctx = CNotebookContext(atom_label_font_scale=font_scale)
         assert label_font_px(OPENEYE, ctx, bond_px) == expected
 
+    @pytest.mark.parametrize(
+        ("size", "bond_px", "expected"),
+        [(24.0, 22.5, 20), (6.0, 22.5, 5), (16.98, 22.5, 14), (24.0, 37.5, 36), (9.0, 75, 27)],
+    )
+    def test_label_font_px_follows_the_style_size(self, size, bond_px, expected):
+        """A style's size joins the font scale, as OpenEye applies it: floor(floor(16 * b / 37.5) * 1.15 * size / 12)."""
+        style = OPENEYE.derive("labels", atom_label_font_size=size)
+        assert label_font_px(style, CNotebookContext(), bond_px) == expected
+
     @pytest.mark.parametrize(("height", "expected"), [(53, 5), (79, 7), (132, 13), (263, 26)])
     def test_title_font_px(self, height, expected):
         """floor(title_height% of the image height)."""
