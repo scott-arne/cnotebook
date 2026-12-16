@@ -155,6 +155,14 @@ class TestDisplay:
         assert disp != dup
         assert {disp: 1}[disp] == 1
 
+    def test_repr_omits_font_file(self):
+        """The repr leaves out the font path, which would expose a local directory in saved notebook outputs."""
+        disp, _ = _display()
+        disp.font_file = "/home/someone/cnotebook/fonts/LiberationSans-Regular.ttf"
+        text = repr(disp)
+        assert "RDKitDisplay(" in text
+        assert disp.font_file not in text
+
     def test_never_modifies_the_source(self):
         """Displaying a molecule leaves it unchanged."""
         mol = _mol()

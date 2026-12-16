@@ -166,7 +166,7 @@ class RDKitDisplay:
     multi_highlights: list[tuple[dict[int, list[Color]], dict[int, list[Color]]]] = field(default_factory=list)
     lasso: bool = False
     style_name: str = "openeye"
-    font_file: str = ""
+    font_file: str = field(default="", repr=False)
     bond_px: float = 0.0
     highlight_layers: list[HighlightLayer] = field(default_factory=list)
     layout: Callable[[Chem.Mol], RDKitDisplay] | None = field(default=None, repr=False, compare=False)
