@@ -23,6 +23,26 @@ def _extent(mol):
     return pos[:, 0].max() - pos[:, 0].min(), pos[:, 1].max() - pos[:, 1].min()
 
 
+def _ring_bond_phases(mol):
+    """Each ring bond's direction in degrees, modulo 60."""
+    pos = mol.GetConformer().GetPositions()
+    phases = []
+    for bond in mol.GetBonds():
+        if bond.IsInRing():
+            dx, dy = pos[bond.GetEndAtomIdx(), :2] - pos[bond.GetBeginAtomIdx(), :2]
+            phases.append(float(np.degrees(np.arctan2(dy, dx)) % 60.0))
+    return phases
+
+
+def _axis_offset(mol, target):
+    """Angle in degrees between the coordinates' principal axis and *target* (0 is x, 90 is y)."""
+    pos = mol.GetConformer().GetPositions()[:, :2]
+    eigenvalues, eigenvectors = np.linalg.eigh(np.cov((pos - pos.mean(axis=0)).T))
+    major = eigenvectors[:, int(np.argmax(eigenvalues))]
+    offset = (np.degrees(np.arctan2(major[1], major[0])) - target) % 180.0
+    return float(min(offset, 180.0 - offset))
+
+
 class TestRegistry:
     """The registry hands RDKit objects to this engine."""
 
@@ -241,11 +261,12 @@ class TestPrepare2D:
         prepared = ENGINE.prepare_2d(mol, PrepareOptions(clear_coords=clear_coords))
         assert np.isfinite(prepared.GetConformer().GetPositions()).all()
 
-    def test_unsanitizable_molecule_is_prepared(self):
-        """A molecule that fails sanitization still gets 2D coordinates instead of raising."""
-        mol = ENGINE.from_smiles("C(C)(C)(C)(C)C")
+    @pytest.mark.parametrize(("smiles", "atoms"), [("C(C)(C)(C)(C)C", 6), ("C1CC(C)(C)(C)(C)C1", 8)])
+    def test_unsanitizable_molecule_is_prepared(self, smiles, atoms):
+        """A molecule that fails sanitization, ring or not, still gets 2D coordinates instead of raising."""
+        mol = ENGINE.from_smiles(smiles)
         prepared = ENGINE.prepare_2d(mol, PrepareOptions())
-        assert prepared.GetNumAtoms() == 6
+        assert prepared.GetNumAtoms() == atoms
         assert prepared.GetNumConformers() == 1 and not prepared.GetConformer().Is3D()
         assert mol.GetNumConformers() == 0
 
@@ -260,6 +281,48 @@ class TestPrepare2D:
         tall = ENGINE.prepare_2d(hexane, PrepareOptions(clear_coords=True, orientation=Orientation.VERTICAL))
         assert _extent(wide)[0] > _extent(wide)[1]
         assert _extent(tall)[1] > _extent(tall)[0]
+
+    @pytest.mark.parametrize("smiles", [
+        "n1cnccc1",
+        "Cc1ccccc1",
+        "CC(C)Cc1ccc(cc1)C(C)C(=O)O",
+        "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1",
+    ])
+    @pytest.mark.parametrize("orientation", [Orientation.DEFAULT, Orientation.HORIZONTAL, Orientation.VERTICAL])
+    def test_orientation_keeps_ring_bonds_on_the_layout_grid(self, smiles, orientation):
+        """Aligning the principal axis keeps the layout's 30-degree bond grid, as OpenEye draws it.
+
+        CoordGen puts these bonds at 30 degrees modulo 60 (pointy-top hexagons); an exact
+        principal-axis rotation used to leave pyrimidine at 37 and ibuprofen at 44.
+        """
+        prepared = ENGINE.prepare_2d(Chem.MolFromSmiles(smiles),
+                                     PrepareOptions(clear_coords=True, orientation=orientation))
+        assert _ring_bond_phases(prepared) == pytest.approx([30.0] * len(_ring_bond_phases(prepared)), abs=0.5)
+
+    @pytest.mark.parametrize("smiles", ["CCCCCCCC", "CC(C)Cc1ccc(cc1)C(C)C(=O)O", "CC#CC"])
+    def test_snapped_orientation_stays_near_the_target_axis(self, smiles):
+        """The principal axis ends within 20 degrees of x for horizontal and of y for vertical."""
+        for orientation, target in ((Orientation.HORIZONTAL, 0.0), (Orientation.VERTICAL, 90.0)):
+            prepared = ENGINE.prepare_2d(Chem.MolFromSmiles(smiles),
+                                         PrepareOptions(clear_coords=True, orientation=orientation))
+            assert _axis_offset(prepared, target) <= 20.0
+
+    def test_straight_chain_lies_along_the_axis(self):
+        """A straight chain's axis is along a bond, so a 30-degree step makes it exactly horizontal."""
+        prepared = ENGINE.prepare_2d(Chem.MolFromSmiles("CC#CC"),
+                                     PrepareOptions(clear_coords=True, orientation=Orientation.HORIZONTAL))
+        assert _axis_offset(prepared, 0.0) == pytest.approx(0.0, abs=0.5)
+
+    def test_off_grid_coordinates_get_the_exact_rotation(self):
+        """Kept coordinates with no common bond direction are rotated exactly onto the axis."""
+        mol = Chem.MolFromSmiles("CCCCC")
+        rdDepictor.Compute2DCoords(mol)
+        rng = np.random.default_rng(3)
+        conf = mol.GetConformer()
+        for index in range(mol.GetNumAtoms()):
+            conf.SetAtomPosition(index, (index * 1.2 + rng.uniform(-0.4, 0.4), index * 0.9 + rng.uniform(-0.4, 0.4), 0.0))
+        prepared = ENGINE.prepare_2d(mol, PrepareOptions(clear_coords=False, orientation=Orientation.HORIZONTAL))
+        assert _axis_offset(prepared, 0.0) == pytest.approx(0.0, abs=1e-6)
 
     def test_square_falls_back_with_one_warning(self):
         """RDKit has no square orientation: one CNotebookWarning per session, default coordinates."""

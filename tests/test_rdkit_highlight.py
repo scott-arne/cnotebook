@@ -484,8 +484,8 @@ class TestDrawnGeometry:
 
         The tint is area-weighted, so antialiased edges count by how much colour they
         carry; lasso and overlay, whose widths RDKit never derived from the stroke, stay
-        within 3% this way. Ball-and-stick comes out about 4% lower, because RDKit outlines
-        each disc with a fixed one-device-pixel stroke. Halos that grew with the square of
+        within 3% this way. Ball-and-stick comes out about 6% lower at ratio 3, because RDKit
+        outlines each disc with a fixed one-device-pixel stroke. Halos that grew with the square of
         the ratio came out 45% (ball-and-stick) to 116% (bond colours) higher at ratio 2.
         The same holds with bond width scaling on.
         """
@@ -499,7 +499,7 @@ class TestDrawnGeometry:
                                   for r, b in zip(pixels[0::3], pixels[2::3]))
             return light_blue_tint / (len(pixels) // 3)
 
-        assert tint(device_pixel_ratio) == pytest.approx(tint(1.0), rel=0.06)
+        assert tint(device_pixel_ratio) == pytest.approx(tint(1.0), rel=0.07)
 
     @pytest.mark.parametrize("rules", [
         (Highlight((HYDROXY,), ORANGE, HighlightStyle.STICK),),

@@ -78,7 +78,55 @@ def _depiction_hydrogen_atoms(mol: Chem.Mol) -> tuple[int, ...]:
     )
 
 
+_GRID_STEP = math.pi / 3
+"""Rotations that keep a hexagonal bond grid: 60 degrees."""
+
+_GRID_TOLERANCE = math.radians(1.0)
+"""Bond directions within this angle of each other, modulo 60 degrees, share a grid."""
+
+_ISOTROPIC_RATIO = 1.2
+"""Below this ratio of principal variances the principal axis says nothing about direction."""
+
+
+def _grid_phase(mol: Chem.Mol, points: np.ndarray) -> float | None:
+    """Direction of the layout's bond grid modulo 60 degrees, in radians, or ``None``.
+
+    CoordGen and RDKit's own layout put most bonds at one direction modulo 60 degrees,
+    as OpenEye does. A grid needs at least half of the bonds within :data:`_GRID_TOLERANCE`
+    of one direction; coordinates from elsewhere usually have none.
+    """
+    phases = []
+    for bond in mol.GetBonds():
+        dx, dy = points[bond.GetEndAtomIdx()] - points[bond.GetBeginAtomIdx()]
+        if math.hypot(dx, dy) > 1e-6:
+            phases.append(math.atan2(dy, dx) % _GRID_STEP)
+    if not phases:
+        return None
+    best, best_count = 0.0, 0
+    for phase in phases:
+        near = [other for other in phases
+                if min(abs(other - phase), _GRID_STEP - abs(other - phase)) <= _GRID_TOLERANCE]
+        if len(near) > best_count:
+            best, best_count = phase, len(near)
+    return best if 2 * best_count >= len(phases) else None
+
+
+def _nearest(angle: float, base: float, step: float) -> float:
+    """The angle ``base + k * step`` nearest *angle*."""
+    return base + step * round((angle - base) / step)
+
+
 def _align_principal_axis(mol: Chem.Mol, *, vertical: bool) -> None:
+    """Rotate *mol*'s 2D coordinates so the principal axis lies along x (or y).
+
+    A layout on a bond grid turns only in steps that keep the grid. With a ring the step
+    is 60 degrees, which keeps ring bonds pointing the way OpenEye draws them (pointy-top
+    hexagons) even when the axis stays up to 30 degrees off, as OpenEye leaves toluene.
+    An acyclic layout may turn in 30-degree steps, so a straight chain, whose axis runs
+    along a bond, lies flat. A near-isotropic layout, such as a single ring, keeps the
+    layout's own rotation, because its principal axis is noise. Coordinates with no grid
+    get the exact rotation.
+    """
     conf = mol.GetConformer()
     points = conf.GetPositions()[:, :2]
     if len(points) < 2:
@@ -89,6 +137,13 @@ def _align_principal_axis(mol: Chem.Mol, *, vertical: bool) -> None:
     major = eigenvectors[:, int(np.argmax(eigenvalues))]
     target = math.pi / 2 if vertical else 0.0
     angle = target - math.atan2(major[1], major[0])
+    phase = _grid_phase(mol, points)
+    if phase is not None:
+        # Rotations that leave the grid at 30 degrees modulo 60, OpenEye's orientation.
+        base = math.pi / 6 - phase
+        step = _GRID_STEP if any(bond.IsInRing() for bond in mol.GetBonds()) else _GRID_STEP / 2
+        isotropic = eigenvalues.max() < _ISOTROPIC_RATIO * max(eigenvalues.min(), 1e-12)
+        angle = _nearest(0.0 if isotropic else angle, base, step)
     cos_a, sin_a = math.cos(angle), math.sin(angle)
     for index, (x, y) in enumerate(centred):
         conf.SetAtomPosition(index, Point3D(x * cos_a - y * sin_a, x * sin_a + y * cos_a, 0.0))
