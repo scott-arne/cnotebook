@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README: every example shown for both engines in collapsible blocks
 - Examples: reorganized into `examples/openeye/` and `examples/rdkit/`; every example has an RDKit version
 
+### Changed
+- The `oepandas` and `oepolars` extras need `oepandas>=3.4.1` and `oepolars>=0.6.1`, the first releases that declare the scipy and tqdm they import; with 3.4.0 or 0.6.0 a clean install failed on import
+- The `notebook` extra needs `marimo>=0.18.1`: older releases left the marimo table integration disabled, or showed depictions in columns with integer, tuple or duplicate labels as text
+- The `test` extra includes jinja2, which the `.chem.style` tests need
+
 ### Fixed
 - The RDKit display repr no longer prints the absolute font file path, so saved notebook outputs do not expose a local directory
 

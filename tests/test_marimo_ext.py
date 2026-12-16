@@ -1040,6 +1040,17 @@ def test_attach_reports_a_disabled_adapter_only_under_marimo(monkeypatch, caplog
     assert me.table is None
 
 
+def test_attach_refuses_marimo_older_than_0_18_1(monkeypatch):
+    """0.18.0 still hands depictions with integer, tuple or duplicate labels back as text."""
+    monkeypatch.setitem(sys.modules, "marimo", _fake_marimo(version="0.18.0", running=True))
+    monkeypatch.setattr(me, "_WARNED", False)
+    monkeypatch.setattr(me, "table", None)
+
+    with pytest.warns(CNotebookWarning, match=r"marimo 0\.18\.0 is older than 0\.18\.1"):
+        me._attach()
+    assert me.table is None
+
+
 def test_attach_reports_the_disabled_adapter_once(monkeypatch):
     """The warn-once flag survives the repeated _attach calls the backends make."""
     monkeypatch.setitem(sys.modules, "marimo", _fake_marimo(running=True))

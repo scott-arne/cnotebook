@@ -111,16 +111,16 @@ jobs:
         run: |
           pip install --extra-index-url https://pypi.anaconda.org/openeye/simple ".[test]" \
             "openeye-toolkits==${{ matrix.openeye_min }}" \
-            "pandas==${{ matrix.pandas_min }}" "oepandas==3.4.0" "polars==1.44.1" "oepolars==0.6.0" \
-            "anywidget==0.9.0" "ipython==8.0.0" "marimo==0.13.0"
+            "pandas==${{ matrix.pandas_min }}" "oepandas==3.4.1" "polars==1.44.1" "oepolars==0.6.1" \
+            "anywidget==0.9.0" "ipython==8.0.0" "marimo==0.18.1"
       - name: Install (both toolkits, minimum)
         if: env.LICENCE_RUN == 'true' && matrix.toolkits == 'both' && matrix.deps == 'minimum'
         run: |
           pip install --extra-index-url https://pypi.anaconda.org/openeye/simple ".[test]" \
             "openeye-toolkits==${{ matrix.openeye_min }}" "rdkit==2025.9.2" \
-            "pandas==${{ matrix.pandas_min }}" "oepandas==3.4.0" "rdpandas==1.0.0" \
-            "polars==1.44.1" "oepolars==0.6.0" "rdpolars==1.0.0" \
-            "anywidget==0.9.0" "ipython==8.0.0" "marimo==0.13.0"
+            "pandas==${{ matrix.pandas_min }}" "oepandas==3.4.1" "rdpandas==1.0.0" \
+            "polars==1.44.1" "oepolars==0.6.1" "rdpolars==1.0.0" \
+            "anywidget==0.9.0" "ipython==8.0.0" "marimo==0.18.1"
       - name: Run the Python suite
         if: env.LICENCE_RUN == 'true'
         env:
@@ -167,7 +167,7 @@ jobs:
         if: matrix.deps == 'minimum'
         run: |
           pip install ".[test]" "rdkit==2025.9.2" "pandas==2.2.2" "rdpandas==1.0.0" \
-            "polars==1.44.1" "rdpolars==1.0.0" "anywidget==0.9.0" "ipython==8.0.0" "marimo==0.13.0"
+            "polars==1.44.1" "rdpolars==1.0.0" "anywidget==0.9.0" "ipython==8.0.0" "marimo==0.18.1"
       - name: Run the Python suite
         run: python -m pytest -m "not browser"
       - name: Run the browser smoke check

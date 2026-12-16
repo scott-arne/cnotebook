@@ -327,8 +327,10 @@ def marimo_polars_formatter(df: Any) -> tuple[str, str]:
 
 
 # The registry and the table factory this module reaches into are marimo internals, so the
-# adapter refuses to patch a release older than the one it was written against.
-_MIN_MARIMO = (0, 13, 0)
+# adapter refuses to patch a release older than the first one it works with: the formatter
+# registry object arrived in 0.14.17, and before 0.18.1 marimo hands back depictions in
+# columns with integer, tuple or duplicate labels as text.
+_MIN_MARIMO = (0, 18, 1)
 _WARNED = False
 
 

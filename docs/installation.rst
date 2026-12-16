@@ -114,9 +114,9 @@ Optional Extras
        * - Extra
          - Installs
        * - ``cnotebook[oepandas]``
-         - OpenEye with pandas columns: ``openeye-toolkits>=2025.2.1``, ``pandas>=2.2.2``, ``oepandas>=3.4.0``
+         - OpenEye with pandas columns: ``openeye-toolkits>=2025.2.1``, ``pandas>=2.2.2``, ``oepandas>=3.4.1``
        * - ``cnotebook[oepolars]``
-         - OpenEye with polars columns: ``openeye-toolkits>=2025.2.1``, ``polars>=1.44.1``, ``oepolars>=0.6.0``
+         - OpenEye with polars columns: ``openeye-toolkits>=2025.2.1``, ``polars>=1.44.1``, ``oepolars>=0.6.1``
 
 .. engine:: rdkit
 
@@ -139,7 +139,7 @@ Optional Extras
      - Installs
    * - ``cnotebook[notebook]``
      - The interactive widgets (C3D and MolGrid in a notebook): ``anywidget>=0.9.0``,
-       ``ipython>=8.0.0``, ``marimo>=0.13.0``
+       ``ipython>=8.0.0``, ``marimo>=0.18.1``
    * - ``cnotebook[all]``
      - Everything above: both toolkits, pandas, polars, the four DataFrame packages and the
        widget dependencies

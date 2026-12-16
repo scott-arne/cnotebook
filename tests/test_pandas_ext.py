@@ -2710,7 +2710,10 @@ def test_style_renders_numbers_and_missing_values_like_the_native_styler():
     df = pd.DataFrame({"i": [1, 2], "f": [1.5, float("nan")], "b": [True, False], "o": [None, "x"]})
 
     assert _style_cells(df.chem.style().to_html()) == _style_cells(df.style.to_html())
-    assert _style_cells(df.style.to_html()) == ["1", "1.500000", "True", "nan", "2", "nan", "False", "x"]
+    cells = _style_cells(df.style.to_html())
+    # The None in the object column is pandas' own choice: 2.x prints "None", 3.x "nan".
+    assert cells[3] in {"None", "nan"}
+    assert cells[:3] + cells[4:] == ["1", "1.500000", "True", "2", "nan", "False", "x"]
 
 
 def test_style_captures_the_frame_when_called():

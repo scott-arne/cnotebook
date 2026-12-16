@@ -31,21 +31,25 @@ _OPENEYE = {"openeye-toolkits": ">=2025.2.1"}
 _RDKIT = {"rdkit": ">=2025.09.2"}
 _PANDAS = {"pandas": ">=2.2.2"}
 _POLARS = {"polars": ">=1.44.1"}
-_NOTEBOOK = {"anywidget": ">=0.9.0", "ipython": ">=8.0.0", "marimo": ">=0.13.0"}
+# 0.18.1 is the first marimo whose table formatter registry and column addressing the marimo
+# integration works with; older releases leave it disabled or render depictions as text.
+_NOTEBOOK = {"anywidget": ">=0.9.0", "ipython": ">=8.0.0", "marimo": ">=0.18.1"}
 
 _EXTRAS = {
     "openeye": _OPENEYE,
     "rdkit": _RDKIT,
-    "oepandas": _OPENEYE | _PANDAS | {"oepandas": ">=3.4.0"},
-    "oepolars": _OPENEYE | _POLARS | {"oepolars": ">=0.6.0"},
+    # 3.4.1 and 0.6.1 are the first releases that declare the scipy and tqdm they import.
+    "oepandas": _OPENEYE | _PANDAS | {"oepandas": ">=3.4.1"},
+    "oepolars": _OPENEYE | _POLARS | {"oepolars": ">=0.6.1"},
     "rdpandas": _RDKIT | _PANDAS | {"rdpandas": ">=1.0.0"},
     "rdpolars": _RDKIT | _POLARS | {"rdpolars": ">=1.0.0"},
     "notebook": _NOTEBOOK,
     # The all extra is every other runtime extra merged, written out because no extra may
     # refer to another; a floor that drifts from its single-purpose extra is the failure to catch.
     "all": _OPENEYE | _RDKIT | _PANDAS | _POLARS | _NOTEBOOK
-    | {"oepandas": ">=3.4.0", "oepolars": ">=0.6.0", "rdpandas": ">=1.0.0", "rdpolars": ">=1.0.0"},
-    "test": {"pytest": "", "pytest-cov": "", "invoke": ""},
+    | {"oepandas": ">=3.4.1", "oepolars": ">=0.6.1", "rdpandas": ">=1.0.0", "rdpolars": ">=1.0.0"},
+    # jinja2 is pandas' optional dependency for DataFrame.style, which the .chem.style tests use.
+    "test": {"pytest": "", "pytest-cov": "", "invoke": "", "jinja2": ""},
     "dev": {
         "invoke": "", "build": "", "twine": "", "pytest": "", "ruff": "~=0.16.6", "mypy": "~=2.3.1",
         "nbclient": "", "ipykernel": "",
