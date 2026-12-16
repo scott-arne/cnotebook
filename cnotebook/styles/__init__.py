@@ -43,7 +43,7 @@ _COLOR_FIELDS = frozenset({"default_atom_color", "bond_color", "title_color", "h
 _PALETTE_FIELDS = frozenset({"highlight_palette", "contrast_palette"})
 _POSITIVE_FIELDS = frozenset({"title_height", "atom_label_font_size", "bond_length", "bond_width",
                               "double_bond_offset", "placeholder_font_size"})
-_NON_NEGATIVE_FIELDS = frozenset({"margin"})
+_NON_NEGATIVE_FIELDS = frozenset({"margin", "atom_label_gap"})
 # Mapping fields that derive() and config tables merge into the base style's mapping
 # rather than replace, so a table can recolour one element without restating 118.
 _MERGED_FIELDS = frozenset({"atom_colors", "placeholder_colors", "engine_overrides"})
@@ -164,6 +164,10 @@ class Style:
     :param placeholder_font_size: Placeholder text size in pixels.
     :param placeholder_colors: Placeholder text colours by :data:`PLACEHOLDER_KEYS`.
     :param engine_overrides: Engine-specific calibration constants, keyed by engine name.
+    :param atom_label_gap: White space between the end of a bond and the ink of the atom
+        label it meets, as a fraction of the label font size. Measured on a bond running
+        into a "Cl" label; both toolkits size this gap from the font, so it stays in
+        proportion when ``atom_label_font_scale`` changes.
     """
 
     name: str
@@ -192,6 +196,9 @@ class Style:
     placeholder_font_size: float
     placeholder_colors: Mapping[str, Color]
     engine_overrides: Mapping[str, Mapping[str, Any]]
+    # Defaulted, unlike the fields above, so a Style built field by field before this field
+    # existed still constructs; the value is the openeye preset's.
+    atom_label_gap: float = 0.19
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name:

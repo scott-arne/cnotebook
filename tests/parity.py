@@ -44,7 +44,6 @@ KNOWN_GAPS: dict[tuple[str, str], str] = {
     ("atp", "title_bottom"): "[0.6 1.0] 0.6: +3.80px; 1.0: +6.74px (title box)",
     ("atp", "title_top"): "[0.6 1.0] 0.6: -3.80px; 1.0: -6.39px (title box)",
     ("capsaicin", "title_bottom"): "[1.0] 1.0: +2.10px (title box)",
-    ("cholesterol", "stroke_width"): "[1.0] 1.0: -1.00px (stroke width)",
     ("penicillin-g", "title_bottom"): "[1.0] 1.0: +2.95px (title box)",
     ("penicillin-g", "title_top"): "[1.0] 1.0: -2.45px (title box)",
     ("tartaric-acid", "stroke_width"): "[1.0] 1.0: -1.00px (stroke width)",

@@ -39,6 +39,11 @@ _WEDGE_STYLES = {
     "fancy": oedepict.OEAtomStereoStyle_HashWedgeStyle_Fancy,
 }
 _AROMATIC_STYLES = {"kekule": oedepict.OEAromaticStyle_Kekule, "circle": oedepict.OEAromaticStyle_Circle}
+# OpenEye's label clearance grows by 0.611 label font sizes per unit of bond line atom label
+# gap scale (measured on OpenEye 2026.1 for scales 0.75 to 1.4 and label font scales 0.8 and
+# 1.15). Below 0.7 OpenEye stops following the scale, so 0.7 is the smallest scale used.
+_LABEL_GAP_PER_SCALE = 0.611
+_MIN_LABEL_GAP_SCALE = 0.7
 # Fields that are not display options; other code reads them from the style directly.
 _NOT_DISPLAY_OPTIONS = frozenset({
     "name", "description", "bond_length", "bond_width_scaling", "highlight_color", "highlight_palette",
@@ -141,6 +146,9 @@ def apply_style(opts: oedepict.OE2DMolDisplayOptions, style: Style) -> None:
     if "double_bond_offset" in changed:
         # OpenEye expresses the line gap as a multiple of its own default gap.
         opts.SetBondLineGapScale(style.double_bond_offset / OPENEYE.double_bond_offset)
+    if "atom_label_gap" in changed:
+        scale = 1.0 + (style.atom_label_gap - OPENEYE.atom_label_gap) / _LABEL_GAP_PER_SCALE
+        opts.SetBondLineAtomLabelGapScale(max(_MIN_LABEL_GAP_SCALE, scale))
     if "wedge_style" in changed:
         stereo = opts.GetAtomStereoStyle() & ~oedepict.OEAtomStereoStyle_HashWedgeStyleMask
         opts.SetAtomStereoStyle(stereo | _WEDGE_STYLES[style.wedge_style])

@@ -23,6 +23,12 @@ TITLE_BASELINE_FACTOR = 0.585
 
 _SANS_FAMILIES = frozenset({"sans", "arial", "helvetica"})
 
+# RDKit leaves 0.054 label font sizes between a bond's end and a "Cl" label with no extra
+# padding, and 2.04 more per unit of additionalAtomLabelPadding (measured on RDKit 2026.09
+# with the bundled Liberation Sans, paddings 0 to 0.2).
+_LABEL_GAP_UNPADDED = 0.054
+_LABEL_GAP_PER_PADDING = 2.04
+
 SCALED_PEN_BOND_PX = 25.0
 """Bond length in pixels at which OpenEye draws a pen at its own width under bond width scaling."""
 
@@ -152,6 +158,7 @@ def draw_options_for(style: Style, ctx: CNotebookContext, mol: Chem.Mol, *, bond
         "scaleBondWidth": False,
         **scaled,
         "multipleBondOffset": style.double_bond_offset * float(overrides.get("multiple_bond_offset_factor", 1.0)),
+        "additionalAtomLabelPadding": max(0.0, (style.atom_label_gap - _LABEL_GAP_UNPADDED) / _LABEL_GAP_PER_PADDING),
         "fixedFontSize": label_font_px(style, ctx, bond_px),
         "atomPalette": palette,
         "background": None if style.background is None else style.background.to_floats(),
@@ -183,6 +190,7 @@ def apply_draw_options(opts: Any, values: dict[str, Any], *, scale: float, font_
     opts.scaleBondWidth = values["scaleBondWidth"]
     opts.bondLineWidth = drawn_bond_line_width(values, scale)
     opts.multipleBondOffset = values["multipleBondOffset"]
+    opts.additionalAtomLabelPadding = values.get("additionalAtomLabelPadding", 0.0)
     font_size = max(1, round(values["fixedFontSize"] * scale))
     opts.minFontSize = 1
     opts.maxFontSize = max(1000, font_size)

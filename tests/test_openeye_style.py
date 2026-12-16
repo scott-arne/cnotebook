@@ -45,11 +45,13 @@ class TestChangedFields:
         opts = oedepict.OE2DMolDisplayOptions()
         before = (opts.GetMargin(oedepict.OEMargin_Top), opts.GetTitleHeight(),
                   opts.GetDefaultBondPen().GetLineWidth(), opts.GetHydrogenStyle(),
-                  opts.GetAtomStereoStyle(), opts.GetBondLineGapScale())
+                  opts.GetAtomStereoStyle(), opts.GetBondLineGapScale(),
+                  opts.GetBondLineAtomLabelGapScale(), opts.GetAtomLabelFontScale())
         apply_style(opts, OPENEYE)
         after = (opts.GetMargin(oedepict.OEMargin_Top), opts.GetTitleHeight(),
                  opts.GetDefaultBondPen().GetLineWidth(), opts.GetHydrogenStyle(),
-                 opts.GetAtomStereoStyle(), opts.GetBondLineGapScale())
+                 opts.GetAtomStereoStyle(), opts.GetBondLineGapScale(),
+                 opts.GetBondLineAtomLabelGapScale(), opts.GetAtomLabelFontScale())
         assert before == after
 
 
@@ -80,6 +82,13 @@ class TestStyledOutput:
         """atom_label_font_size scales the labels; OpenEye ignores the font's own size (22.5 px bonds, scale 1.15)."""
         svg = _svg(_mol("CC(=O)NCCl", ""), OPENEYE.derive("labels", atom_label_font_size=size))
         assert set(re.findall(r'font-size="([^"]+)"', svg)) == {font_px}
+
+    @pytest.mark.parametrize(("gap", "scale"), [(0.19, 1.0), (0.19 + 0.611 * 0.25, 1.25), (0.0, 0.7)])
+    def test_atom_label_gap_sets_the_gap_scale(self, gap, scale):
+        """OpenEye's clearance is 0.611 font sizes per unit of gap scale above 0.689; 0.7 is the floor."""
+        opts = oedepict.OE2DMolDisplayOptions()
+        apply_style(opts, OPENEYE.derive("gap", atom_label_gap=gap))
+        assert opts.GetBondLineAtomLabelGapScale() == pytest.approx(scale, abs=1e-3)
 
     def test_atom_colors(self):
         """atom_colors recolour element labels."""

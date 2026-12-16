@@ -92,6 +92,7 @@ class TestStyleValidation:
             ("bond_length", 0.0),
             ("bond_width", -1.0),
             ("margin", -0.5),
+            ("atom_label_gap", -0.1),
             ("title_height", math.inf),
             ("atom_label_font_size", True),
             ("bond_width_scaling", "yes"),

@@ -153,6 +153,8 @@ OPENEYE: Style = Style(
     aromatic_style="kekule",
     hydrogen_style="implicit_hetero+explicit_all",
     margin=5.0,
+    # Measured: OpenEye leaves 0.19 label font sizes between a bond's end and a "Cl" label.
+    atom_label_gap=0.19,
     highlight_color=LIGHT_BLUE,
     highlight_palette=LIGHT_COLORS,
     contrast_palette=CONTRAST_COLORS,
