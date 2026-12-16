@@ -141,7 +141,7 @@ class TestRegistry:
         """The preset is registered and listed."""
         assert get_style("openeye") is OPENEYE
         assert "openeye" in list_styles()
-        assert BUILTIN_STYLES == frozenset({"openeye"})
+        assert BUILTIN_STYLES == frozenset({"openeye", "rdkit", "acs1996"})
 
     def test_get_style_passes_styles_through(self):
         """A Style instance is returned unchanged."""

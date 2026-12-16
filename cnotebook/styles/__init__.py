@@ -2,8 +2,9 @@
 
 A :class:`Style` holds every value that decides how a molecule looks. Both engines
 draw from the same style, so a table that mixes OpenEye and RDKit molecules looks
-the same throughout. The ``openeye`` preset reproduces the OpenEye Toolkits' own
-defaults and cannot be replaced.
+the same throughout. The built-in presets cannot be replaced: ``openeye`` reproduces the
+OpenEye Toolkits' own defaults, ``rdkit`` RDKit's default look, and ``acs1996`` ChemDraw's
+ACS Document 1996 style sheet.
 """
 
 from __future__ import annotations
@@ -37,7 +38,7 @@ MARGIN_RANGE: tuple[float, float] = (2.5, 40.0)
 # ignores values outside this range, so both engines clamp to it.
 TITLE_HEIGHT_RANGE: tuple[float, float] = (5.0, 25.0)
 PLACEHOLDER_KEYS: tuple[str, ...] = ("empty", "invalid", "exceeds", "apo", "design_unit_label", "title")
-BUILTIN_STYLES: frozenset[str] = frozenset({"openeye"})
+BUILTIN_STYLES: frozenset[str] = frozenset({"openeye", "rdkit", "acs1996"})
 
 _COLOR_FIELDS = frozenset({"default_atom_color", "bond_color", "title_color", "highlight_color"})
 _PALETTE_FIELDS = frozenset({"highlight_palette", "contrast_palette"})
@@ -278,7 +279,7 @@ def register_style(style: Style, *, replace: bool = False) -> None:
     """Make *style* available by its name.
 
     :param style: The style to register.
-    :param replace: Allow replacing an existing registration (never ``openeye``).
+    :param replace: Allow replacing an existing registration (never a built-in style).
     :raises TypeError: If *style* is not a :class:`Style`.
     :raises ValueError: If the name is taken and *replace* is false, or the name is a
         built-in style.
@@ -318,12 +319,13 @@ def list_styles() -> tuple[str, ...]:
 
 
 # The preset module needs Style, so it is imported after the class exists.
-from cnotebook.styles.presets import OPENEYE
+from cnotebook.styles.presets import ACS1996, OPENEYE, RDKIT
 
-_REGISTRY[OPENEYE.name] = OPENEYE
+for _preset in (OPENEYE, RDKIT, ACS1996):
+    _REGISTRY[_preset.name] = _preset
 
 __all__ = [
-    "AROMATIC_STYLES", "BUILTIN_STYLES", "HYDROGEN_FLAGS", "OPENEYE", "PLACEHOLDER_KEYS",
+    "ACS1996", "AROMATIC_STYLES", "BUILTIN_STYLES", "HYDROGEN_FLAGS", "OPENEYE", "PLACEHOLDER_KEYS", "RDKIT",
     "TITLE_LOCATIONS", "WEDGE_STYLES", "Style", "coerce_field", "get_style", "hydrogen_flags",
     "list_styles", "register_style",
 ]

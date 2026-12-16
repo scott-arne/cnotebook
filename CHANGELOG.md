@@ -9,11 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `CNotebookContext.set_style(name_or_style)` draws everything a context renders in one style; on the global context it applies to the whole session. The RDKit basics examples use it in place of deriving a style
+- Built-in `rdkit` style: RDKit's default look (element colours, double bond spacing, label size and label gap, pink highlights, title at the bottom) on either engine
+- Built-in `acs1996` style: ChemDraw's ACS Document 1996 style sheet, with black atoms and bonds, Arial labels and the ACS line width, bond spacing, label size and label margin in proportion to the bond length. The wedge width, hash spacing and caption size are each toolkit's own
+- `atom_label_gap` style field: the white space between a bond's end and its atom label, as a fraction of the label font size
 
 ### Fixed
 - OpenEye structures in PNG output were drawn at half size since 4.0: the image was doubled for HiDPI screens but OpenEye drew the structure at its original size in the top-left quarter. PNGs are now drawn from a display built at device size, so they are full size and sharp; a display edited outside cnotebook (a highlight added by hand) renders at its own size instead
 - MolGrid's information button is round with its "i" centred; the grid's generic button padding used to push the "i" into the lower right corner and clip it
 - RDKit structures no longer come out slightly rotated relative to OpenEye: aligning the principal axis turns a ring system only in 60-degree steps, which keeps bonds on the layout's 30-degree grid
+- A style's `atom_label_font_size` had no effect on OpenEye, which ignores the label font's own size; it now scales OpenEye's labels as it does RDKit's
+- Bottom titles on the RDKit engine lost their descenders ("g", "p", "y") off the bottom of the image; they now sit where OpenEye puts them
+- Under the default style the RDKit engine now stops bonds as far from atom labels as OpenEye does; RDKit's own gap was about a quarter as wide
 
 ## [5.1.0] - 2026-12-16
 

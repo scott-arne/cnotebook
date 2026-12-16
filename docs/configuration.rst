@@ -130,7 +130,8 @@ Two keys in ``[render]`` choose the engine and the look:
     used. :doc:`engines` explains the choice and the resolution order.
 
 ``style``
-    The name of a style preset; default ``"openeye"``. It is the context's ``style`` option,
+    The name of a style preset; default ``"openeye"``. The built-in presets are ``"openeye"``,
+    ``"rdkit"`` and ``"acs1996"``. It is the context's ``style`` option,
     so it applies to both engines, and a name that is not registered is reported as a
     ``CNotebookWarning`` and skipped. It may name a ``[styles.<name>]`` table from the same
     file, because those tables are registered before ``[render]`` is applied. :doc:`styles`

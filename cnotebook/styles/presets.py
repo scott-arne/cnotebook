@@ -183,3 +183,63 @@ OPENEYE: Style = Style(
         },
     },
 )
+
+# Context defaults the presets below are proportioned for. presets.py cannot import the
+# context module (it imports this package); tests/test_style_presets.py checks both values.
+_DEFAULT_STRUCTURE_SCALE = 0.6
+_DEFAULT_LABEL_FONT_SCALE = 1.15
+
+
+def _label_font_size(em_per_bond: float) -> float:
+    """``atom_label_font_size`` that draws labels *em_per_bond* bond lengths tall at the default context."""
+    return em_per_bond * REFERENCE_BOND_LENGTH * 3 / 4 / _DEFAULT_LABEL_FONT_SCALE
+
+
+_BLACK = Color(0, 0, 0)
+
+# RDKit 2026.09 MolDrawOptions default atom palette (floats times 255, rounded); every other
+# element takes its fallback, black. tests/test_style_presets.py compares with the installed RDKit.
+_RDKIT_PALETTE: dict[int, Color] = {
+    7: Color(0, 0, 255),
+    8: Color(255, 0, 0),
+    9: Color(51, 204, 204),
+    15: Color(255, 128, 0),
+    16: Color(204, 204, 0),
+    17: Color(0, 205, 0),
+    35: Color(128, 77, 26),
+    53: Color(161, 31, 240),
+}
+
+RDKIT: Style = OPENEYE.derive(
+    "rdkit",
+    description="RDKit's default look: RDKit element colours, 15% double bond spacing, title at the bottom",
+    # Every element is listed: derive() merges atom_colors, and OpenEye's colours must not show through.
+    atom_colors={z: _RDKIT_PALETTE.get(z, _BLACK) for z in range(1, 119)},
+    default_atom_color=_BLACK,
+    double_bond_offset=0.15,
+    # RDKit's label font is 0.6 drawing units over 1.5 unit bonds.
+    atom_label_font_size=_label_font_size(0.4),
+    # Measured: RDKit leaves 0.054 label font sizes between a bond's end and a "Cl" label.
+    atom_label_gap=0.054,
+    title_location="bottom",
+    highlight_color=Color(255, 128, 128),
+)
+
+# ChemDraw's ACS Document 1996 style sheet, in points: fixed bond length 14.4, line width
+# 0.6, bond spacing 18% of the length, margin width 1.6, Arial 10 pt labels. The values are
+# kept in proportion to cnotebook's default 22.5 px bond rather than drawn at 14.4 px.
+_ACS_BOND_LENGTH_PT = 14.4
+
+ACS1996: Style = OPENEYE.derive(
+    "acs1996",
+    description="ChemDraw ACS Document 1996: black atoms and bonds, Arial, ACS 1996 proportions",
+    atom_colors={z: _BLACK for z in range(1, 119)},
+    default_atom_color=_BLACK,
+    bond_color=_BLACK,
+    font_family="sans",
+    title_location="bottom",
+    bond_width=REFERENCE_BOND_LENGTH * _DEFAULT_STRUCTURE_SCALE * 0.6 / _ACS_BOND_LENGTH_PT,
+    double_bond_offset=0.18,
+    atom_label_font_size=_label_font_size(10 / _ACS_BOND_LENGTH_PT),
+    atom_label_gap=1.6 / 10,
+)
