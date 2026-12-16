@@ -132,6 +132,10 @@ class RDKitEngine:
         """The style :func:`~cnotebook.engines.rdkit.render.make_display` drew *display* with."""
         return display.style
 
+    def render_target(self, display: RDKitDisplay, ctx: Any) -> RDKitDisplay:
+        """A copy: RDKit oversamples any display when it renders it."""
+        return display.copy()
+
     def render_display(self, display: RDKitDisplay, ctx: Any) -> RenderedImage:
         fmt = ctx.image_format
         oversample = ctx.device_pixel_ratio if fmt == "png" else 1.0

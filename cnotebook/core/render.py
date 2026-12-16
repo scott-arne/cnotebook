@@ -44,6 +44,9 @@ class Depiction:
 
     The display is built on first access to :attr:`display` and cached, so code that
     annotates ``depiction.display`` before rendering annotates the display that is drawn.
+    Until then, each render draws a fresh target built from the rules alone
+    (:meth:`Engine.render_target`) and runs the callbacks on it, so every render applies
+    them exactly once to the display that is drawn.
 
     :param engine: Engine that owns ``mol``.
     :param mol: The prepared copy; never the caller's molecule.
@@ -59,6 +62,7 @@ class Depiction:
     rules: tuple[DisplayRule, ...] = ()
     apply_callbacks: bool = True
     _display: Any = field(default=None, init=False, repr=False)
+    _ruled: Any = field(default=None, init=False, repr=False)
 
     @classmethod
     def from_display(cls, engine: Engine, mol: Any, display: Any, ctx: CNotebookContext) -> Depiction:
@@ -74,26 +78,50 @@ class Depiction:
         depiction._display = display
         return depiction
 
+    def _build(self) -> Any:
+        display = self.engine.make_display(self, self.ctx, self.ctx.resolved_style)
+        for rule in self.rules:
+            self.engine.apply_rule(display, rule)
+        return display
+
+    def _run_callbacks(self, display: Any) -> None:
+        if self.apply_callbacks:
+            for entry in self.ctx.callback_entries:
+                if entry.engine in (None, self.engine.name):
+                    entry.func(display)
+
     @property
     def display(self) -> Any:
         """The native display, built once: rules first, then this engine's callbacks."""
         if self._display is None:
-            display = self.engine.make_display(self, self.ctx, self.ctx.resolved_style)
-            for rule in self.rules:
-                self.engine.apply_rule(display, rule)
-            if self.apply_callbacks:
-                for entry in self.ctx.callback_entries:
-                    if entry.engine in (None, self.engine.name):
-                        entry.func(display)
+            display = self._build()
+            self._run_callbacks(display)
             self._display = display
         return self._display
+
+    def drawn_display(self, ctx: CNotebookContext | None = None) -> Any:
+        """The display :meth:`render` draws for *ctx*, callbacks applied.
+
+        Once :attr:`display` has been built, that display, as its holder left it; before
+        that, a new render target of the rules-only display with the callbacks run on it.
+
+        :param ctx: Render context; the depiction's own when ``None``.
+        """
+        if self._display is not None:
+            return self._display
+        if self._ruled is None:
+            self._ruled = self._build()
+        target = self.engine.render_target(self._ruled, self.ctx if ctx is None else ctx)
+        self._run_callbacks(target)
+        return target
 
     def render(self, ctx: CNotebookContext | None = None) -> RenderedImage:
         """Render the display; PNG is oversampled by the context's ``device_pixel_ratio``.
 
         :param ctx: Render context; the depiction's own when ``None``.
         """
-        return self.engine.render_display(self.display, self.ctx if ctx is None else ctx)
+        resolved = self.ctx if ctx is None else ctx
+        return self.engine.render_display(self.drawn_display(resolved), resolved)
 
     render_image = render
 
@@ -509,7 +537,7 @@ def oedu_to_html(du: Any, *, ctx: CNotebookContext) -> str:
     if dep is not None:
         # Ligand case: reuse the depiction to avoid duplicate callback invocations
         image = oedu_to_image(du, ctx=ctx, dep=dep)
-        width, height = dep.engine.display_size(dep.display)
+        width, height = image._cnotebook_logical_size
         return oeimage_to_html(image, ctx=ctx, logical_width=width, logical_height=height)
     # Apo case: placeholder (not oversampled)
     return oeimage_to_html(oedu_to_image(du, ctx=ctx, dep=dep), ctx=ctx)

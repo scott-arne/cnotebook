@@ -65,8 +65,8 @@ def molecule_cell_html(value: Any, ctx: CNotebookContext) -> str:
 def display_cell_html(value: Any, ctx: CNotebookContext) -> str:
     """HTML for one display-object cell.
 
-    Copies the display (the copy keeps the original's owner), applies the context callbacks
-    for its engine once on the copy, then renders. Stored displays are expected to be
+    Takes a render target of the display (a copy, built at device size where the engine
+    needs that), applies the context callbacks for its engine once on it, then renders. Stored displays are expected to be
     created without pre-applied column callbacks.
 
     :param value: A native display of either engine, ``None`` or any other object.
@@ -79,10 +79,10 @@ def display_cell_html(value: Any, ctx: CNotebookContext) -> str:
     if valid is None:
         return html.escape(str(value))
     engine, display = valid
-    copy = engine.copy_display(display)
-    _run_callbacks(engine, copy, ctx)
-    width, height = engine.display_size(copy)
-    return image_to_html(engine.render_display(copy, ctx), ctx=ctx, logical_width=width, logical_height=height)
+    target = engine.render_target(display, ctx)
+    _run_callbacks(engine, target, ctx)
+    width, height = engine.display_size(target)
+    return image_to_html(engine.render_display(target, ctx), ctx=ctx, logical_width=width, logical_height=height)
 
 
 def design_unit_cell_html(value: Any, ctx: CNotebookContext) -> str:
@@ -118,8 +118,8 @@ def molecule_cell_image(value: Any, ctx: CNotebookContext) -> RenderedImage | No
 def display_cell_image(value: Any, ctx: CNotebookContext) -> RenderedImage | None:
     """Image for one display cell (marimo path).
 
-    Copies the display, applies the context callbacks for its engine once on the copy, then
-    renders. Stored displays are expected to be created without pre-applied column callbacks.
+    Takes a render target of the display, applies the context callbacks for its engine once
+    on it, then renders. Stored displays are expected to be created without pre-applied column callbacks.
 
     :param value: A native display, or anything else.
     :param ctx: Column render context.
@@ -129,9 +129,9 @@ def display_cell_image(value: Any, ctx: CNotebookContext) -> RenderedImage | Non
     if valid is None:
         return None
     engine, display = valid
-    copy = engine.copy_display(display)
-    _run_callbacks(engine, copy, ctx)
-    return engine.render_display(copy, ctx)
+    target = engine.render_target(display, ctx)
+    _run_callbacks(engine, target, ctx)
+    return engine.render_display(target, ctx)
 
 
 def design_unit_cell_image(value: Any, ctx: CNotebookContext) -> RenderedImage | None:

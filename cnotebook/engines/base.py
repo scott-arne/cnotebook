@@ -187,6 +187,18 @@ class Engine(Protocol):
         :returns: The style, or ``None`` for a display not built by :meth:`make_display`.
         """
         ...
+    def render_target(self, display: Any, ctx: CNotebookContext) -> Any:
+        """A new display that draws *display* for *ctx*, for callbacks to annotate before rendering.
+
+        Callbacks run on the target, so every render applies them exactly once, to the
+        display that is drawn. An engine that cannot oversample a finished display builds
+        the target at device size; :meth:`display_size` still reports the logical size.
+
+        :param display: Native display; it is not modified.
+        :param ctx: Render context the target will be rendered with.
+        :returns: The target, a copy of *display* when nothing needs rebuilding.
+        """
+        ...
     def render_display(self, display: Any, ctx: CNotebookContext) -> RenderedImage: ...
     def canvas(self, width: float, height: float, image_format: str, *, scale: float = 1.0) -> Canvas: ...
     def scale_bond_widths(self, display: Any, factor: float) -> None:

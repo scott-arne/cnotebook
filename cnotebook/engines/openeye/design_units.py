@@ -67,8 +67,9 @@ def design_unit_oeimage(du: Any, *, ctx: CNotebookContext, dep: Depiction | None
     if dep is None:
         dep = render.oedu_to_disp(du, ctx=ctx)
     if dep is not None:
-        image = display_oeimage(dep.display, ctx)
-        _draw_label(image, scale=ctx.device_pixel_ratio if ctx.image_format == "png" else 1.0)
+        image = display_oeimage(dep.drawn_display(ctx), ctx)
+        # The image is oversampled only when the display could be drawn at device size.
+        _draw_label(image, scale=image._cnotebook_scale)
         return image
     if is_over_limit:
         return placeholder_oeimage("exceeds", ctx=ctx, title=str(lig.GetTitle()))
@@ -82,7 +83,7 @@ def design_unit_image(du: Any, *, ctx: CNotebookContext) -> RenderedImage:
     dep = render.oedu_to_disp(du, ctx=ctx)
     image = design_unit_oeimage(du, ctx=ctx, dep=dep)
     if dep is not None:
-        width, height = dep.display.GetWidth(), dep.display.GetHeight()
+        width, height = image._cnotebook_logical_size
     else:
         width, height = image.GetWidth(), image.GetHeight()
     data = encode_oeimage(ctx.image_format, image)

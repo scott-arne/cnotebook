@@ -299,7 +299,7 @@ class TestRules:
 class TestRendering:
     """render_display and the canvas reproduce the 4.x image calls."""
 
-    @pytest.mark.parametrize("fmt, dpr", [("png", 2.0), ("png", 1.0), ("svg", 2.0)])
+    @pytest.mark.parametrize("fmt, dpr", [("png", 1.0), ("svg", 2.0)])
     def test_render_display(self, engine, fmt, dpr):
         disp = _display(_prepared(ASPIRIN))
         ctx = CNotebookContext(image_format=fmt, device_pixel_ratio=dpr)
@@ -344,6 +344,131 @@ class TestRendering:
         with engine.quiet():
             assert oechem.OEThrow.GetLevel() == oechem.OEErrorLevel_Error
         assert oechem.OEThrow.GetLevel() == level
+
+
+def _png_size(data):
+    import struct
+
+    return struct.unpack(">II", bytes(data)[16:24])
+
+
+def _depiction(smiles, ctx, rules=()):
+    from cnotebook.core.render import make_depiction
+
+    return make_depiction(_mol(smiles, "title"), ctx=ctx, rules=rules)
+
+
+class TestDeviceSize:
+    """Oversampled PNGs draw a display built at device size; OpenEye never scales a display up.
+
+    Until 5.1.1 the image was doubled but the display drawn into it was not, so the
+    molecule filled the top-left quarter and the browser showed it at half size.
+    """
+
+    @pytest.mark.parametrize("ctx_kwargs", [{}, {"title": True}, {"width": 300, "height": 200},
+                                            {"width": 250, "height": 250, "auto_scale": True}])
+    @pytest.mark.parametrize("smiles", ["n1cnccc1", ASPIRIN])
+    def test_device_display_doubles_the_drawing(self, smiles, ctx_kwargs):
+        """The device display is about twice the logical size, at about twice the scale.
+
+        OpenEye rounds a size it computes from the molecule, so such a side comes out a few
+        pixels off; the image is exactly twice the logical size and the drawing is centred.
+        """
+        from cnotebook.engines.openeye.depict import device_display
+
+        disp = _depiction(smiles, CNotebookContext(**ctx_kwargs)).display
+        device = device_display(disp, 2.0)
+        assert device is not None
+        assert device.GetWidth() == pytest.approx(2 * disp.GetWidth(), rel=0.05)
+        assert device.GetHeight() == pytest.approx(2 * disp.GetHeight(), rel=0.05)
+        assert device.GetScale() == pytest.approx(2 * disp.GetScale(), rel=0.1)
+
+    def test_png_is_device_size_and_reports_the_logical_size(self, engine):
+        ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
+        dep = _depiction("n1cnccc1", ctx)
+        rendered = dep.render()
+        assert _png_size(rendered.data) == (int(dep.display.GetWidth() * 2), int(dep.display.GetHeight() * 2))
+        assert (rendered.logical_width, rendered.logical_height) == (dep.display.GetWidth(), dep.display.GetHeight())
+
+    def test_drawing_fills_the_oversampled_image(self):
+        """The structure reaches past the middle of the image in both directions."""
+        Image = pytest.importorskip("PIL.Image")
+        import io
+
+        ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
+        data = _depiction("n1cnccc1", ctx).render().data
+        image = Image.open(io.BytesIO(data)).convert("L")
+        _left, _top, right, bottom = image.point(lambda v: 255 if v < 200 else 0).getbbox()
+        assert right > 0.75 * image.width and bottom > 0.75 * image.height
+
+    def test_rules_and_bond_widths_are_repeated_at_device_size(self, engine):
+        """The rules and bond widths cnotebook applied are applied again to the device copy."""
+        from cnotebook.engines.openeye.depict import device_display
+
+        ring = engine.match_from_atoms(_mol(ASPIRIN), [4, 5, 6, 7, 8, 9])
+        dep = _depiction(ASPIRIN, CNotebookContext(), rules=(Highlight((ring,), LIGHT_BLUE, HighlightStyle.STICK),))
+        engine.scale_bond_widths(dep.display, 1.5)
+        device = device_display(dep.display, 2.0)
+        bare = device_display(_depiction(ASPIRIN, CNotebookContext()).display, 2.0)
+        assert device is not None and bare is not None
+        assert _svg(device) != _svg(bare)
+        default_width = oedepict.OE2DMolDisplayOptions().GetDefaultBondPen().GetLineWidth()
+        widths = {bd.GetBgnPen().GetLineWidth() for bd in device.GetBondDisplays()}
+        assert widths == {max(1.0, default_width * 1.5) * 2}
+
+    def test_callbacks_run_once_on_the_device_display(self, engine):
+        """A render runs each callback once, on the device-size display it draws."""
+        seen = []
+
+        def highlight_oxygens(disp):
+            seen.append(disp)
+            oedepict.OEAddHighlighting(disp, oechem.OEColor(255, 0, 0), oedepict.OEHighlightStyle_Stick,
+                                       oechem.OEHasAtomicNum(8))
+
+        ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0, callbacks=[highlight_oxygens])
+        dep = _depiction(ASPIRIN, ctx)
+        rendered = dep.render()
+        assert len(seen) == 1
+        width, height = engine.display_size(seen[0])
+        assert seen[0].GetWidth() == pytest.approx(2 * width, rel=0.05)
+        assert _png_size(rendered.data) == (int(width * 2), int(height * 2))
+        plain = _depiction(ASPIRIN, CNotebookContext(image_format="png", device_pixel_ratio=2.0)).render()
+        assert rendered.data != plain.data
+
+    def test_user_display_with_only_options_is_oversampled(self):
+        """A display built from options alone, like the atom-index example, can be rebuilt."""
+        from cnotebook.engines.openeye.depict import device_display
+
+        opts = oedepict.OE2DMolDisplayOptions(250, 250, oedepict.OEScale_AutoScale)
+        opts.SetAtomPropertyFunctor(oedepict.OEDisplayAtomIdx())
+        mol = _prepared("n1cnccc1")
+        disp = oedepict.OE2DMolDisplay(mol, opts)
+        device = device_display(disp, 2.0)
+        assert device is not None and (device.GetWidth(), device.GetHeight()) == (500, 500)
+
+    def test_hand_edited_display_renders_at_logical_size(self, engine):
+        """An edit cnotebook did not make cannot be repeated, so the display is drawn as it is."""
+        from cnotebook.engines.openeye.depict import device_display
+
+        disp = _depiction(ASPIRIN, CNotebookContext()).display
+        oedepict.OEAddHighlighting(disp, oechem.OEColor(255, 0, 0), oedepict.OEHighlightStyle_Stick,
+                                   oechem.OEHasAtomicNum(8))
+        assert device_display(disp, 2.0) is None
+        rendered = engine.render_display(disp, CNotebookContext(image_format="png", device_pixel_ratio=2.0))
+        assert _png_size(rendered.data) == (int(disp.GetWidth()), int(disp.GetHeight()))
+        image = oedepict.OEImage(disp.GetWidth(), disp.GetHeight())
+        oedepict.OERenderMolecule(image, disp)
+        assert rendered.data == encode_oeimage("png", image)
+
+    def test_copied_display_keeps_what_cnotebook_did(self, engine):
+        """A display cell renders a copy; the copy is rebuilt with the original's rules."""
+        from cnotebook.engines.openeye.depict import device_display
+
+        ring = engine.match_from_atoms(_mol(ASPIRIN), [4, 5, 6, 7, 8, 9])
+        dep = _depiction(ASPIRIN, CNotebookContext(), rules=(Highlight((ring,), LIGHT_BLUE, HighlightStyle.STICK),))
+        copy = engine.copy_display(dep.display)
+        device = device_display(copy, 2.0)
+        assert device is not None and _svg(device) == _svg(device_display(dep.display, 2.0))
 
 
 class TestPngDensity:

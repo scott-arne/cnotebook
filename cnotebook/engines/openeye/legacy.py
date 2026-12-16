@@ -14,7 +14,7 @@ from openeye import oechem
 
 from cnotebook.core.types import RenderedImage
 from cnotebook.engines.openeye.canvas import OpenEyeCanvas, encode_oeimage
-from cnotebook.engines.openeye.depict import render_oeimage
+from cnotebook.engines.openeye.depict import logical_size, render_oeimage
 
 if TYPE_CHECKING:
     from cnotebook.core.context import CNotebookContext
@@ -36,7 +36,7 @@ def display_oeimage(display: Any, ctx: CNotebookContext) -> Any:
     """
     scale = ctx.device_pixel_ratio if ctx.image_format == "png" else 1.0
     image = render_oeimage(display, scale)
-    image._cnotebook_logical_size = (display.GetWidth(), display.GetHeight())
+    image._cnotebook_logical_size = logical_size(display)
     return image
 
 

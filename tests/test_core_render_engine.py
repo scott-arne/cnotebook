@@ -294,6 +294,8 @@ class TestLegacyDuckTyping:
         image = RenderedImage(b"img", "image/png", 100, 80)
         with patch.object(OpenEyeEngine, "prepare_2d", autospec=True) as prepare, \
                 patch.object(OpenEyeEngine, "make_display", autospec=True, return_value=display), \
+                patch.object(OpenEyeEngine, "render_target", autospec=True,
+                             side_effect=lambda self, disp, ctx: disp), \
                 patch.object(OpenEyeEngine, "render_display", autospec=True, return_value=image), \
                 patch("cnotebook.engines.engine_for", side_effect=AssertionError("engine_for used")), \
                 patch("cnotebook.core.render.engine_for", side_effect=AssertionError("engine_for used")), \
