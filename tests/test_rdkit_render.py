@@ -3,6 +3,7 @@
 import io
 import math
 import re
+import struct
 from pathlib import Path
 
 import pytest
@@ -1266,8 +1267,26 @@ class TestPngDensity:
     """RDKit PNGs carry the density metadata OpenEye writes (Task 57)."""
 
     @pytest.mark.parametrize("dpr", [1.0, 2.0])
+    def test_density_is_144_dpi_before_the_image_data(self, dpr):
+        """pHYs and eXIf say 144 dpi, the density OpenEye writes on macOS, ahead of IDAT."""
+        rd_data = render_molecule(_mol("c1ccccc1O"), format="png", ctx=CNotebookContext(device_pixel_ratio=dpr))
+        rd_chunks = _png_chunks(rd_data)
+        rd_types = [kind for kind, _body in rd_chunks]
+        # 144 dpi is 5669 pixels per metre, unit 1 (metre).
+        assert dict(rd_chunks)["pHYs"] == struct.pack(">IIB", 5669, 5669, 1)
+        assert rd_types.index("pHYs") < rd_types.index("IDAT")
+        assert rd_types.index("eXIf") < rd_types.index("IDAT")
+        rd_x, rd_y, rd_unit, rd_w, rd_h = _exif_density(dict(rd_chunks)["eXIf"])
+        assert (rd_x, rd_y, rd_unit) == (144, 144, 2)  # ResolutionUnit 2 is inches
+        assert (rd_w, rd_h) == Image.open(io.BytesIO(rd_data)).size
+
+    @pytest.mark.parametrize("dpr", [1.0, 2.0])
     def test_density_matches_openeye(self, dpr):
-        """pHYs and the eXIf resolution equal OpenEye's at the same device pixel ratio."""
+        """Every density chunk OpenEye writes, RDKit writes with the same values.
+
+        OpenEye's Linux build writes PNGs without a pHYs chunk, so the comparison covers the
+        chunks this platform's OpenEye produces and skips where it produces none.
+        """
         from cnotebook.core.render import render_molecule
         from tests.parity import shared_pair
 
@@ -1275,16 +1294,13 @@ class TestPngDensity:
         oemol, rdmol = shared_pair("c1ccccc1O")
         ctx = CNotebookContext(device_pixel_ratio=dpr)
         oe_chunks = dict(_png_chunks(render_molecule(oemol, format="png", ctx=ctx)))
-        rd_data = render_molecule(rdmol, format="png", ctx=ctx)
-        rd_chunks = _png_chunks(rd_data)
-        rd_types = [kind for kind, _body in rd_chunks]
-        assert dict(rd_chunks)["pHYs"] == oe_chunks["pHYs"]
-        assert rd_types.index("pHYs") < rd_types.index("IDAT")
-        assert rd_types.index("eXIf") < rd_types.index("IDAT")
-        oe_x, oe_y, oe_unit, _w, _h = _exif_density(oe_chunks["eXIf"])
-        rd_x, rd_y, rd_unit, rd_w, rd_h = _exif_density(dict(rd_chunks)["eXIf"])
-        assert (rd_x, rd_y, rd_unit) == (oe_x, oe_y, oe_unit)
-        assert (rd_w, rd_h) == Image.open(io.BytesIO(rd_data)).size
+        rd_chunks = dict(_png_chunks(render_molecule(rdmol, format="png", ctx=ctx)))
+        if not {"pHYs", "eXIf"} & set(oe_chunks):
+            pytest.skip("this platform's OpenEye writes PNGs without density metadata")
+        if "pHYs" in oe_chunks:
+            assert rd_chunks["pHYs"] == oe_chunks["pHYs"]
+        if "eXIf" in oe_chunks:
+            assert _exif_density(rd_chunks["eXIf"])[:3] == _exif_density(oe_chunks["eXIf"])[:3]
 
     def test_canvas_png_carries_density(self):
         """Composed PNGs (placeholders, grids) carry the same chunk as single displays."""

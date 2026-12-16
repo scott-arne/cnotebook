@@ -735,3 +735,9 @@ Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperp
 examples/openeye/04-c3d/c3d_jupyter.ipynb saves stderr with an absolute path to an old worktree's convert.py under the user's home directory, and examples/assets/5FQD_ligand.sdf:140 and 6XK9_ligand.sdf:144 also carry home paths. All predate this branch; scrub them in a separate commit.
 
 Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, final review
+
+# 2026-12-16: OpenEye PNGs on Linux carry no pHYs density chunk
+
+On the Linux CI runners, OpenEye 2025.2.1 and 2026.1.0 write PNGs without the pHYs chunk they write on macOS, so an OpenEye PNG rendered at device pixel ratio 2 on a Linux server may open in image viewers at twice its intended size. Whether the Linux eXIf chunk is also missing is not yet known. RDKit PNGs always get 144 dpi through add_png_density() in cnotebook/engines/rdkit/display.py; applying the same stamp to OpenEye PNGs would fix it, but changes OpenEye output bytes.
+
+Source: CI run 49888597919, python (both) jobs, tests/test_rdkit_render.py::TestPngDensity
