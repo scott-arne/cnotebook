@@ -4,8 +4,11 @@ import struct
 
 import pytest
 
-oechem = pytest.importorskip("openeye.oechem")
-from openeye import oedepict
+try:
+    from openeye import oechem, oedepict
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = oedepict = None
 
 from cnotebook.core import formatters
 from cnotebook.core.context import CNotebookContext
@@ -20,6 +23,7 @@ from cnotebook.core.formatters import (
 from cnotebook.core.render import make_depiction, placeholder_size
 from cnotebook.core.types import RenderedImage
 from cnotebook.engines import get_engine
+from tests.conftest import requires_openeye
 
 _DU_PATH = os.path.join("examples", "assets", "spruce_9Q03_ABC__DU__A1CM7_C-502.oedu")
 
@@ -60,6 +64,7 @@ def test_molecule_cell_html_handles_none_and_non_molecules():
     assert molecule_cell_html("a<b&c", ctx) == "a&lt;b&amp;c"
 
 
+@requires_openeye
 def test_molecule_cell_html_placeholders():
     ctx = CNotebookContext(image_format="svg")
     assert "Empty Molecule" in molecule_cell_html(oechem.OEGraphMol(), ctx)
@@ -68,6 +73,7 @@ def test_molecule_cell_html_placeholders():
     assert "Exceeds Max Heavy Atoms" in molecule_cell_html(big, ctx)
 
 
+@requires_openeye
 def test_molecule_cell_html_applies_callbacks_on_a_copy():
     ctx = CNotebookContext(image_format="svg")
     seen = []
@@ -79,6 +85,7 @@ def test_molecule_cell_html_applies_callbacks_on_a_copy():
     assert mol.GetDimension() == 0
 
 
+@requires_openeye
 def test_display_cell_html_copies_display_and_applies_callbacks():
     ctx = CNotebookContext(image_format="svg")
     dep = make_depiction(_mol(), ctx=ctx)
@@ -93,6 +100,7 @@ def test_display_cell_html_copies_display_and_applies_callbacks():
     assert display_cell_html("x<y", ctx) == "x&lt;y"
 
 
+@requires_openeye
 def test_molecule_cell_image_logical_size():
     ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
     image = molecule_cell_image(_mol(), ctx)
@@ -101,6 +109,7 @@ def test_molecule_cell_image_logical_size():
     assert molecule_cell_image(None, ctx) is None
 
 
+@requires_openeye
 def test_molecule_cell_image_placeholders_have_logical_size():
     ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
     expected_size = placeholder_size(ctx)
@@ -118,6 +127,7 @@ def test_molecule_cell_image_placeholders_have_logical_size():
     assert (image.logical_width, image.logical_height) == expected_size
 
 
+@requires_openeye
 def test_display_cell_image_returns_image_and_applies_callbacks():
     ctx = CNotebookContext()
     dep = make_depiction(_mol(), ctx=ctx)
@@ -130,6 +140,7 @@ def test_display_cell_image_returns_image_and_applies_callbacks():
     assert touched[0] is not original  # Callback received the copy
 
 
+@requires_openeye
 def test_display_cell_image_hidpi():
     ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
     dep = make_depiction(_mol(), ctx=ctx)
@@ -138,6 +149,7 @@ def test_display_cell_image_hidpi():
     assert _png_size(image.data) == (2 * width, 2 * height)
 
 
+@requires_openeye
 @pytest.mark.skipif(not os.path.exists(_DU_PATH), reason="design unit asset missing")
 def test_design_unit_cell_html():
     du = oechem.OEDesignUnit()
@@ -148,6 +160,7 @@ def test_design_unit_cell_html():
     assert design_unit_cell_html("x<y", CNotebookContext()) == "x&lt;y"
 
 
+@requires_openeye
 @pytest.mark.skipif(not os.path.exists(_DU_PATH), reason="design unit asset missing")
 def test_design_unit_cell_image_hidpi():
     du = oechem.OEDesignUnit()
@@ -158,6 +171,7 @@ def test_design_unit_cell_image_hidpi():
     assert _png_size(image.data) == (2 * width, 2 * height)
 
 
+@requires_openeye
 def test_design_unit_cell_image_apo():
     # Apo design unit (no ligand) - just create empty DU
     du = oechem.OEDesignUnit()
@@ -170,6 +184,7 @@ def test_design_unit_cell_image_apo():
 class TestCellImages:
     """The marimo cell images are neutral RenderedImage objects with 4.x sizing."""
 
+    @requires_openeye
     def test_molecule_cell_image_has_the_display_logical_size(self):
         """A valid molecule renders oversampled with its display as the logical size."""
         ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
@@ -179,6 +194,7 @@ class TestCellImages:
         assert (image.logical_width, image.logical_height) == get_engine("openeye").display_size(display)
         assert _png_size(image.data)[0] == int(image.logical_width * 2)
 
+    @requires_openeye
     def test_placeholder_cell_image_is_not_oversampled(self):
         """An empty molecule gives the placeholder at its own pixel size."""
         ctx = CNotebookContext(min_width=180, min_height=120)
@@ -195,6 +211,7 @@ class TestCellImages:
 class TestCallbackEngines:
     """Display cells run only the callbacks registered for the display's engine."""
 
+    @requires_openeye
     def test_display_cell_runs_matching_callbacks_once(self):
         """Unrestricted and OpenEye callbacks run; RDKit-only ones do not."""
         ctx = CNotebookContext(image_format="svg")
@@ -206,6 +223,7 @@ class TestCallbackEngines:
         formatters.display_cell_html(display, ctx)
         assert seen == ["any", "openeye"]
 
+    @requires_openeye
     def test_display_cell_leaves_the_stored_display_alone(self):
         """Callbacks run on a copy, so rendering twice does not stack highlights."""
         ctx = CNotebookContext(image_format="svg")
@@ -215,6 +233,7 @@ class TestCallbackEngines:
             formatters.display_cell_html(display, ctx)
         )
 
+    @requires_openeye
     def test_invalid_display_is_escaped_text(self):
         """An invalid display falls back to its escaped text."""
         # OE2DMolDisplay() takes no empty constructor; a display of an empty molecule is invalid

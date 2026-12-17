@@ -5,8 +5,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-oechem = pytest.importorskip("openeye.oechem")
-from openeye import oedepict, oegraphsim
+try:
+    from openeye import oechem, oedepict, oegraphsim
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = oedepict = oegraphsim = None
 
 import cnotebook
 from cnotebook.align import (
@@ -14,14 +17,17 @@ from cnotebook.align import (
     OEFingerprintAligner,
     OEMCSSearchAligner,
     OESubSearchAligner,
-    atom_fp_typemap,
-    bond_fp_typemap,
     create_aligner,
     fingerprint_maker,
-    get_atom_mask,
-    get_bond_mask,
 )
 from cnotebook.core.columnops import AlignmentReport, SimilarityResult
+from tests.conftest import requires_openeye
+
+try:
+    from cnotebook.align import atom_fp_typemap, bond_fp_typemap, get_atom_mask, get_bond_mask
+except ImportError:
+    # These helpers live in the OpenEye engine package; the tests that use them skip without OpenEye.
+    atom_fp_typemap = bond_fp_typemap = get_atom_mask = get_bond_mask = None
 
 
 class _RecordingMCS:
@@ -46,6 +52,7 @@ class _RecordingMCS:
 class TestFingerprintTypeMaps:
     """Test the dynamically created type maps"""
     
+    @requires_openeye
     def test_atom_fp_typemap_exists(self):
         """Test that atom fingerprint typemap is created"""
         assert isinstance(atom_fp_typemap, dict)
@@ -55,6 +62,7 @@ class TestFingerprintTypeMaps:
             assert key.islower()
             assert not key.startswith("oefpatomtype_")
     
+    @requires_openeye
     def test_bond_fp_typemap_exists(self):
         """Test that bond fingerprint typemap is created"""
         assert isinstance(bond_fp_typemap, dict)
@@ -68,6 +76,7 @@ class TestFingerprintTypeMaps:
 class TestGetAtomMask:
     """Test the get_atom_mask function"""
     
+    @requires_openeye
     def test_get_atom_mask_single_type(self):
         """Test getting atom mask for single type"""
         # Use a known atom type that should exist
@@ -75,35 +84,41 @@ class TestGetAtomMask:
             result = get_atom_mask("default")
             assert result == 1
     
+    @requires_openeye
     def test_get_atom_mask_multiple_types(self):
         """Test getting atom mask for multiple types"""
         with patch.dict(atom_fp_typemap, {'type1': 1, 'type2': 2}):
             result = get_atom_mask("type1|type2")
             assert result == 3  # 1 | 2 = 3
     
+    @requires_openeye
     def test_get_atom_mask_with_prefix(self):
         """Test getting atom mask with OEFPAtomType_ prefix"""
         with patch.dict(atom_fp_typemap, {'default': 1}):
             result = get_atom_mask("OEFPAtomType_Default")
             assert result == 1
     
+    @requires_openeye
     def test_get_atom_mask_case_insensitive(self):
         """Test case insensitive atom mask lookup"""
         with patch.dict(atom_fp_typemap, {'default': 1}):
             result = get_atom_mask("DEFAULT")
             assert result == 1
     
+    @requires_openeye
     def test_get_atom_mask_whitespace(self):
         """Test atom mask with whitespace"""
         with patch.dict(atom_fp_typemap, {'type1': 1, 'type2': 2}):
             result = get_atom_mask(" type1 | type2 ")
             assert result == 3
     
+    @requires_openeye
     def test_get_atom_mask_unknown_type(self):
         """Test error for unknown atom type"""
         with pytest.raises(KeyError, match="unknown is not a known OEAtomFPType"):
             get_atom_mask("unknown")
 
+    @requires_openeye
     def test_get_atom_mask_empty_mask_error(self):
         """Test error when atom mask is None/empty after processing"""
         # Mock the typemap to return None type initially
@@ -118,35 +133,41 @@ class TestGetAtomMask:
 class TestGetBondMask:
     """Test the get_bond_mask function"""
     
+    @requires_openeye
     def test_get_bond_mask_single_type(self):
         """Test getting bond mask for single type"""
         with patch.dict(bond_fp_typemap, {'default': 1}):
             result = get_bond_mask("default")
             assert result == 1
     
+    @requires_openeye
     def test_get_bond_mask_multiple_types(self):
         """Test getting bond mask for multiple types"""
         with patch.dict(bond_fp_typemap, {'type1': 1, 'type2': 2}):
             result = get_bond_mask("type1|type2")
             assert result == 3
     
+    @requires_openeye
     def test_get_bond_mask_with_prefix(self):
         """Test getting bond mask with OEFPBondType_ prefix"""
         with patch.dict(bond_fp_typemap, {'default': 1}):
             result = get_bond_mask("OEFPBondType_Default")
             assert result == 1
     
+    @requires_openeye
     def test_get_bond_mask_case_insensitive(self):
         """Test case insensitive bond mask lookup"""
         with patch.dict(bond_fp_typemap, {'default': 1}):
             result = get_bond_mask("DEFAULT")
             assert result == 1
     
+    @requires_openeye
     def test_get_bond_mask_unknown_type(self):
         """Test error for unknown bond type"""
         with pytest.raises(KeyError, match="unknown is not a known OEBondFPType"):
             get_bond_mask("unknown")
 
+    @requires_openeye
     def test_get_bond_mask_empty_mask_error(self):
         """Test error when bond mask is None/empty after processing"""
         # Mock the typemap to return None type initially
@@ -161,6 +182,7 @@ class TestGetBondMask:
 class TestFingerprintMaker:
     """Test the fingerprint_maker function - logic only"""
     
+    @requires_openeye
     def test_fingerprint_maker_accepts_string_masks(self):
         """String atom and bond mask names should be resolved before fingerprinting."""
         mol = oechem.OEGraphMol()
@@ -191,6 +213,7 @@ class TestFingerprintMaker:
                 bond_type=2
             )
 
+    @requires_openeye
     def test_fingerprint_maker_path(self):
         """Test path fingerprint creation"""
         mol = oechem.OEGraphMol()
@@ -209,6 +232,7 @@ class TestFingerprintMaker:
         assert isinstance(fp, oegraphsim.OEFingerPrint)
         assert fp.GetSize() == 1024
 
+    @requires_openeye
     def test_fingerprint_maker_circular(self):
         """Test circular fingerprint creation"""
         mol = oechem.OEGraphMol()
@@ -227,6 +251,7 @@ class TestFingerprintMaker:
         assert isinstance(fp, oegraphsim.OEFingerPrint)
         assert fp.GetSize() == 1024
 
+    @requires_openeye
     def test_fingerprint_maker_tree(self):
         """Test tree fingerprint creation"""
         mol = oechem.OEGraphMol()
@@ -254,6 +279,7 @@ class TestAlignerBase:
         with pytest.raises(TypeError):
             Aligner()
 
+    @requires_openeye
     def test_aligner_call_with_molecule(self):
         """Calling the aligner with a molecule validates and aligns that molecule"""
         class TestAligner(Aligner):
@@ -265,6 +291,7 @@ class TestAlignerBase:
 
         assert TestAligner()(_mol("c1ccccc1O")) is True
 
+    @requires_openeye
     def test_aligner_call_with_display(self):
         """Calling the aligner with a display aligns the display's molecule"""
         seen = []
@@ -283,6 +310,7 @@ class TestAlignerBase:
         assert TestAligner()(disp) is True
         assert seen == [mol.NumAtoms()]
 
+    @requires_openeye
     def test_aligner_call_validation_fails(self):
         """Test aligner when validation fails"""
         class TestAligner(Aligner):
@@ -417,6 +445,7 @@ class TestAlignerBase:
 class TestOEFingerprintAligner:
     """Test the OEFingerprintAligner class - basic functionality only"""
 
+    @requires_openeye
     def test_init_with_invalid_refmol(self):
         """Test initialization with invalid reference molecule"""
         # Create an empty (invalid) molecule
@@ -453,6 +482,7 @@ class TestOEFingerprintAligner:
 class TestCreateAligner:
     """Test the create_aligner function - logic only"""
 
+    @requires_openeye
     @patch('cnotebook.core.align.OESubSearchAligner')
     def test_create_aligner_subsearch(self, mock_aligner_class):
         """Test creating aligner with OESubSearch"""
@@ -465,6 +495,7 @@ class TestCreateAligner:
         mock_aligner_class.assert_called_once_with(mock_ss)
         assert result == mock_aligner
 
+    @requires_openeye
     @patch('cnotebook.core.align.OEMCSSearchAligner')
     def test_create_aligner_mcssearch(self, mock_aligner_class):
         """Test creating aligner with OEMCSSearch"""
@@ -488,6 +519,7 @@ class TestCreateAligner:
         mock_aligner_class.assert_called_once_with("c1ccccc1")
         assert result == mock_aligner
 
+    @requires_openeye
     @patch('cnotebook.core.align.OEFingerprintAligner')
     def test_create_aligner_molbase_default(self, mock_aligner_class):
         """Test creating aligner with OEMolBase (default method)"""
@@ -502,6 +534,7 @@ class TestCreateAligner:
         assert result == mock_aligner
         mock_aligner_class.assert_called_once_with(mock_mol)
 
+    @requires_openeye
     @patch('cnotebook.core.align.OESubSearchAligner')
     def test_create_aligner_molbase_substructure(self, mock_aligner_class):
         """Test creating aligner with OEMolBase and substructure method"""
@@ -514,6 +547,7 @@ class TestCreateAligner:
         mock_aligner_class.assert_called_once_with(mock_mol)
         assert result == mock_aligner
 
+    @requires_openeye
     @patch('cnotebook.core.align.OEMCSSearchAligner')
     def test_create_aligner_molbase_mcss(self, mock_aligner_class):
         """Test creating aligner with OEMolBase and mcss method"""
@@ -526,6 +560,7 @@ class TestCreateAligner:
         mock_aligner_class.assert_called_once_with(mock_mol)
         assert result == mock_aligner
 
+    @requires_openeye
     def test_create_aligner_unknown_method(self):
         """Test error for unknown alignment method"""
         mock_mol = MagicMock(spec=oechem.OEMolBase)
@@ -543,6 +578,7 @@ class TestCreateAligner:
 class TestOESubSearchAlignerInit:
     """Test the OESubSearchAligner initialization and validate method."""
 
+    @requires_openeye
     def test_init_with_smarts_string(self):
         """A SMARTS string reference should validate matching molecules."""
         aligner = OESubSearchAligner("c1ccccc1")
@@ -552,6 +588,7 @@ class TestOESubSearchAlignerInit:
         assert aligner.refmol is None
         assert aligner.validate(mol) is True
 
+    @requires_openeye
     def test_init_with_oesubsearch(self):
         """An OESubSearch reference should validate matching molecules."""
         ss = oechem.OESubSearch("c1ccccc1")
@@ -562,6 +599,7 @@ class TestOESubSearchAlignerInit:
         assert aligner.refmol is None
         assert aligner.validate(mol) is True
 
+    @requires_openeye
     def test_init_with_molecule(self):
         """A molecule reference should be copied and used as the substructure."""
         mol = oechem.OEGraphMol()
@@ -574,6 +612,7 @@ class TestOESubSearchAlignerInit:
         assert aligner.refmol is not mol
         assert aligner.validate(target) is True
 
+    @requires_openeye
     def test_validate_with_match(self):
         """Test validate returns True for a matching molecule (phenol contains benzene)."""
         aligner = OESubSearchAligner("c1ccccc1")
@@ -581,6 +620,7 @@ class TestOESubSearchAlignerInit:
         oechem.OESmilesToMol(mol, "c1ccc(O)cc1")  # phenol
         assert aligner.validate(mol) is True
 
+    @requires_openeye
     def test_validate_without_match(self):
         """Test validate returns False for a non-matching molecule (ethane has no ring)."""
         aligner = OESubSearchAligner("c1ccccc1")
@@ -589,6 +629,7 @@ class TestOESubSearchAlignerInit:
         assert aligner.validate(mol) is False
 
 
+    @requires_openeye
     def test_ss_is_assignable_like_mcss(self):
         aligner = OESubSearchAligner("c1ccccc1")
         replacement = oechem.OESubSearch("[#8]")
@@ -600,6 +641,7 @@ class TestOESubSearchAlignerInit:
 class TestOEMCSSearchAlignerInit:
     """Test the OEMCSSearchAligner initialization and validate method."""
 
+    @requires_openeye
     def test_init_with_molecule_default_func(self):
         """The default MCS function should be wired during initialization."""
         mol = oechem.OEGraphMol()
@@ -614,6 +656,7 @@ class TestOEMCSSearchAlignerInit:
         assert aligner.mcss.func is func
         assert aligner.mcss.min_atoms == 1
 
+    @requires_openeye
     def test_init_with_molecule_atoms_func(self):
         """The atoms MCS function should be wired during initialization."""
         mol = oechem.OEGraphMol()
@@ -626,6 +669,7 @@ class TestOEMCSSearchAlignerInit:
 
         assert aligner.mcss.func is func
 
+    @requires_openeye
     def test_init_with_molecule_invalid_func_raises(self):
         """Test initialization with an invalid func raises ValueError."""
         mol = oechem.OEGraphMol()
@@ -633,6 +677,7 @@ class TestOEMCSSearchAlignerInit:
         with pytest.raises(ValueError, match="Unknown MCS evaluation function name"):
             OEMCSSearchAligner(mol, func="invalid")
 
+    @requires_openeye
     def test_init_sets_min_atoms(self):
         """The configured minimum atom count should be passed to the MCS search."""
         mol = oechem.OEGraphMol()
@@ -647,6 +692,7 @@ class TestOEMCSSearchAlignerInit:
 class TestOEFingerprintAlignerExtended:
     """Extended tests for the OEFingerprintAligner validate method."""
 
+    @requires_openeye
     def test_validate_above_threshold(self):
         """Test validate returns True for similar molecules with low threshold."""
         ref = oechem.OEGraphMol()
@@ -657,6 +703,7 @@ class TestOEFingerprintAlignerExtended:
         oechem.OESmilesToMol(target, "Cc1ccccc1")  # toluene
         assert aligner.validate(target) is True
 
+    @requires_openeye
     def test_validate_below_threshold(self):
         """Test validate returns False for dissimilar molecules with high threshold."""
         ref = oechem.OEGraphMol()
@@ -667,6 +714,7 @@ class TestOEFingerprintAlignerExtended:
         oechem.OESmilesToMol(target, "C(C)C")  # propane
         assert aligner.validate(target) is False
 
+    @requires_openeye
     def test_call_fingerprints_each_target_once(self, monkeypatch):
         """Validate and align share one fingerprint per target; the reference is not refingerprinted."""
         ref = oechem.OEGraphMol()
@@ -692,6 +740,7 @@ class TestOEFingerprintAlignerExtended:
 class TestFingerprintMakerAdditionalTypes:
     """Test fingerprint_maker with maccs and lingo types."""
 
+    @requires_openeye
     def test_fingerprint_maker_maccs(self):
         """Test MACCS fingerprint creation."""
         mol = oechem.OEGraphMol()
@@ -710,6 +759,7 @@ class TestFingerprintMakerAdditionalTypes:
         assert isinstance(fp, oegraphsim.OEFingerPrint)
         assert fp.IsValid()
 
+    @requires_openeye
     def test_fingerprint_maker_lingo(self):
         """Test Lingo fingerprint creation."""
         mol = oechem.OEGraphMol()
@@ -728,6 +778,7 @@ class TestFingerprintMakerAdditionalTypes:
         assert isinstance(fp, oegraphsim.OEFingerPrint)
         assert fp.IsValid()
 
+    @requires_openeye
     def test_fingerprint_maker_maccs_case_insensitive(self):
         """Test MACCS fingerprint type is case insensitive."""
         mol = oechem.OEGraphMol()
@@ -745,6 +796,7 @@ class TestFingerprintMakerAdditionalTypes:
         assert isinstance(fp, oegraphsim.OEFingerPrint)
         assert fp.IsValid()
 
+    @requires_openeye
     def test_fingerprint_maker_lingo_case_insensitive(self):
         """Test Lingo fingerprint type is case insensitive."""
         mol = oechem.OEGraphMol()
@@ -766,6 +818,7 @@ class TestFingerprintMakerAdditionalTypes:
 class TestOESubSearchAlignerAlign:
     """Test OESubSearchAligner align method."""
 
+    @requires_openeye
     def test_align_matching_molecule(self):
         """Test align returns True for a molecule matching the pattern."""
         ref = oechem.OEGraphMol()
@@ -783,6 +836,7 @@ class TestOESubSearchAlignerAlign:
         result = aligner.align(target)
         assert isinstance(result, bool)
 
+    @requires_openeye
     def test_align_with_smarts(self):
         """Test align using a SMARTS pattern."""
         aligner = OESubSearchAligner("c1ccccc1")
@@ -798,6 +852,7 @@ class TestOESubSearchAlignerAlign:
 class TestOEMCSSearchAlignerFuncVariants:
     """Test OEMCSSearchAligner initialization with different func values."""
 
+    @requires_openeye
     def test_init_with_bonds_func(self):
         """The bonds MCS function should be wired during initialization."""
         mol = oechem.OEGraphMol()
@@ -810,6 +865,7 @@ class TestOEMCSSearchAlignerFuncVariants:
 
         assert aligner.mcss.func is func
 
+    @requires_openeye
     def test_init_with_atoms_and_cycles_func(self):
         """The atoms-and-cycles MCS function should be wired during initialization."""
         mol = oechem.OEGraphMol()
@@ -822,6 +878,7 @@ class TestOEMCSSearchAlignerFuncVariants:
 
         assert aligner.mcss.func is func
 
+    @requires_openeye
     def test_init_with_oemcssearch(self):
         """An OEMCSSearch reference should be copied instead of reused."""
         mol = oechem.OEGraphMol()
@@ -840,6 +897,7 @@ class TestOEMCSSearchAlignerFuncVariants:
 class TestCreateAlignerMethodAliases:
     """Test create_aligner with method aliases."""
 
+    @requires_openeye
     def test_create_aligner_ss_alias(self):
         """Test create_aligner with method='ss' (alias for substructure)."""
         mol = oechem.OEGraphMol()
@@ -849,6 +907,7 @@ class TestCreateAlignerMethodAliases:
         result = create_aligner(mol, method="ss")
         assert isinstance(result, OESubSearchAligner)
 
+    @requires_openeye
     def test_create_aligner_fp_alias(self):
         """Test create_aligner with method='fp' (alias for fingerprint)."""
         mol = oechem.OEGraphMol()
@@ -862,6 +921,7 @@ class TestCreateAlignerMethodAliases:
 class TestOEFingerprintAlignerAlign:
     """Test OEFingerprintAligner align method with real molecules."""
 
+    @requires_openeye
     def test_align_similar_molecules(self):
         """Test align returns True for similar molecules."""
         ref = oechem.OEGraphMol()
@@ -884,6 +944,7 @@ def _mol(smiles):
     return mol
 
 
+@requires_openeye
 def test_mcss_aligner_aligns_real_molecules_without_single_match():
     ref = _mol("c1ccccc1O")
     target = _mol("c1ccccc1OC")
@@ -892,6 +953,7 @@ def test_mcss_aligner_aligns_real_molecules_without_single_match():
     assert target.GetDimension() == 2
 
 
+@requires_openeye
 def test_smarts_aligner_aligns():
     target = _mol("c1ccccc1O")
     aligner = create_aligner("c1ccccc1")
@@ -900,6 +962,7 @@ def test_smarts_aligner_aligns():
     assert target.GetDimension() == 2
 
 
+@requires_openeye
 def test_subsearch_object_reference_gets_coordinates():
     ss = oechem.OESubSearch("c1ccccc1")
     aligner = OESubSearchAligner(ss)
@@ -907,6 +970,7 @@ def test_subsearch_object_reference_gets_coordinates():
     assert aligner(_mol("c1ccccc1N")) is True
 
 
+@requires_openeye
 def test_aligner_does_not_mutate_reference():
     ref = _mol("c1ccccc1O")
     assert ref.GetDimension() == 0
@@ -916,12 +980,14 @@ def test_aligner_does_not_mutate_reference():
     assert ref.GetDimension() == 0
 
 
+@requires_openeye
 def test_aligner_handles_none_and_invalid():
     aligner = create_aligner(_mol("c1ccccc1O"))
     assert aligner(None) is False
     assert aligner(oechem.OEGraphMol()) is False
 
 
+@requires_openeye
 def test_create_aligner_forwards_kwargs():
     fp = create_aligner(_mol("c1ccccc1O"), method="fp", threshold=0.9)
     assert fp.threshold == 0.9
@@ -936,6 +1002,7 @@ def test_report_dataclasses():
     assert result.tanimotos[1] is None
 
 
+@requires_openeye
 def test_mcss_validate_never_calls_single_match():
     """Prove OEMCSSearchAligner.validate uses the Match iterator, never SingleMatch."""
     class FakeMCSSearch:
@@ -959,6 +1026,7 @@ def test_mcss_validate_never_calls_single_match():
 
 
 
+@requires_openeye
 def test_subsearch_reference_immutability():
     """Prove OESubSearchAligner copies OESubSearch references and never mutates them."""
     # Create a reference OESubSearch
@@ -984,6 +1052,7 @@ def test_subsearch_reference_immutability():
     assert aligner.ss.GetPattern().GetDimension() == 2
 
 
+@requires_openeye
 def test_query_reference_immutability():
     """Prove OESubSearchAligner copies OEQMolBase references and never mutates them."""
     # Create a query molecule
@@ -1007,6 +1076,7 @@ def test_query_reference_immutability():
     assert aligner.ss.GetPattern().GetDimension() == 2
 
 
+@requires_openeye
 def test_prebuilt_mcss_configuration():
     """Prove create_aligner copies prebuilt OEMCSSearch and applies configuration."""
     # Create a reference molecule and prebuilt MCS search

@@ -1228,7 +1228,11 @@ import gc
 import sys
 import warnings
 
-oechem = pytest.importorskip("openeye.oechem")
+try:
+    from openeye import oechem
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = None
 
 import cnotebook.polars_ext as pe
 from cnotebook.core import columnops
@@ -1238,6 +1242,7 @@ from cnotebook.core.context import (
     cnotebook_context,
     create_local_context,
 )
+from tests.conftest import requires_openeye
 
 
 def _mols(n, smiles="c1ccccc1O"):
@@ -1259,6 +1264,7 @@ def _pframe(n=3, token=None, **extra):
     return pl.DataFrame(cols)
 
 
+@requires_openeye
 def test_render_polars_truncates_per_config():
     """Truncation follows POLARS_FMT_MAX_ROWS, and max_rows <= 0 or tbl_rows=-1 renders everything."""
     df = pl.DataFrame({"a": list(range(100))})
@@ -1272,6 +1278,7 @@ def test_render_polars_truncates_per_config():
         assert pe.render_polars_dataframe(df).count("<td>") == 100
 
 
+@requires_openeye
 def test_configured_max_rows_handles_unset():
     """configured_max_rows reads the polars option and reports None when it is unset."""
     with pl.Config(tbl_rows=7):
@@ -1289,6 +1296,7 @@ def test_configured_max_rows_handles_unset():
             assert f"<td>{value}</td>" in html
 
 
+@requires_openeye
 def test_render_polars_resolves_context_by_token():
     """A dtype token resolves to the registered column state."""
     token = pe.new_token()
@@ -1302,6 +1310,7 @@ def test_render_polars_resolves_context_by_token():
     assert token not in html  # the registry token is never printed
 
 
+@requires_openeye
 def test_render_polars_escapes_and_honours_formatters():
     """Caller formatter output and column labels are escaped by the writer."""
     df = _pframe(1, note=["a&b<c>"], **{"<h>": ["x"]})
@@ -1309,6 +1318,7 @@ def test_render_polars_escapes_and_honours_formatters():
     assert "[a&amp;b&lt;c&gt;]" in html and "&lt;h&gt;" in html and "<h>" not in html
 
 
+@requires_openeye
 def test_render_polars_none_and_invalid_cells():
     """A None molecule renders as an empty cell; an empty molecule renders the placeholder."""
     df = pl.DataFrame([pl.Series("mol", [None, oechem.OEGraphMol(), *_mols(1)], dtype=oeplr.MoleculeType())])
@@ -1318,6 +1328,7 @@ def test_render_polars_none_and_invalid_cells():
     assert html.count("<td></td>") == 1
 
 
+@requires_openeye
 def test_render_polars_null_ordinary_cells():
     """A missing ordinary cell renders as the polars "null" text."""
     df = pl.DataFrame({"a": [None, "x"]})
@@ -1325,6 +1336,7 @@ def test_render_polars_null_ordinary_cells():
     assert "<td>null</td>" in html and "<td>x</td>" in html
 
 
+@requires_openeye
 def test_render_polars_warns_when_a_formatter_targets_a_depiction_column():
     """A caller formatter aimed at a depiction column is reported and never reaches the document."""
     df = _pframe(1)
@@ -1335,6 +1347,7 @@ def test_render_polars_warns_when_a_formatter_targets_a_depiction_column():
     assert record[0].filename == __file__
 
 
+@requires_openeye
 def test_render_polars_warns_when_col_space_is_ignored():
     """A non-empty col_space is accepted for compatibility but reported as ignored."""
     df = pl.DataFrame({"a": [1]})
@@ -1343,6 +1356,7 @@ def test_render_polars_warns_when_col_space_is_ignored():
     assert "min-width: 200px" not in html
 
 
+@requires_openeye
 def test_registry_is_bounded_and_clearable():
     """The token registry is a bounded LRU that clear_column_contexts empties."""
     pe.clear_column_contexts()
@@ -1370,6 +1384,7 @@ def test_registry_is_bounded_and_clearable():
 # ----------------------------------------------------------------------------------------
 
 
+@requires_openeye
 def test_context_clone_preserves_deferral():
     local = create_local_context()
     local.width = 50
@@ -1384,6 +1399,7 @@ def test_context_clone_preserves_deferral():
         g.image_format = saved
 
 
+@requires_openeye
 def test_highlight_returns_new_frame_and_survives_filter():
     df = _pframe(3, x=[1, 2, 3])
     out = df.chem.highlight("mol", "c1ccccc1")
@@ -1395,6 +1411,7 @@ def test_highlight_returns_new_frame_and_survives_filter():
     assert pe.render_polars_dataframe(filtered).count("<svg") + pe.render_polars_dataframe(filtered).count("<img") == 2
 
 
+@requires_openeye
 def test_context_changes_do_not_leak_to_sibling_frames():
     base = _pframe(2).chem.set_render_options("mol", image_format="svg")
     sibling = base.filter(pl.col("mol").is_not_null())
@@ -1406,6 +1423,7 @@ def test_context_changes_do_not_leak_to_sibling_frames():
     assert pe.context_for_token(changed.schema["mol"].token).width == 321
 
 
+@requires_openeye
 def test_reset_and_clear_return_frames():
     out = _pframe(1).chem.highlight("mol", "[OH]")
     cleared = out.chem.clear_formatting_rules("mol")
@@ -1414,6 +1432,7 @@ def test_reset_and_clear_return_frames():
     assert reset.schema["mol"].token is None
 
 
+@requires_openeye
 def test_align_depictions_accepts_smarts_ref_without_mutation():
     df = _pframe(2)
     originals = df.get_column("mol").to_list()
@@ -1426,6 +1445,7 @@ def test_align_depictions_accepts_smarts_ref_without_mutation():
     assert isinstance(series, pl.Series) and series.dtype.token is not None
 
 
+@requires_openeye
 def test_series_accessors_work_on_an_unnamed_series():
     """polars labels an unnamed Series 'column_0' inside a frame; the name must survive."""
     unnamed = pl.Series(_mols(2), dtype=oeplr.MoleculeType())
@@ -1439,6 +1459,7 @@ def test_series_accessors_work_on_an_unnamed_series():
     assert all(m.GetDimension() == 2 for m in laid_out.to_list())
 
 
+@requires_openeye
 def test_alignment_reports_are_not_shared_between_forks():
     """A report read from one fork is the fork's own; writing to it must not reach a sibling."""
     aligned = _pframe(2).chem.align_depictions("mol", "c1ccccc1")
@@ -1455,6 +1476,7 @@ def test_alignment_reports_are_not_shared_between_forks():
         assert untouched.failed == [] and untouched.aligned == 2
 
 
+@requires_openeye
 def test_copy_molecules_carries_the_alignment_report():
     """B6: the copy starts from the source's whole state, report included, but shares nothing."""
     aligned = _pframe(2).chem.align_depictions("mol", "c1ccccc1")
@@ -1469,6 +1491,7 @@ def test_copy_molecules_carries_the_alignment_report():
     assert aligned.chem.alignment_report("mol").failed == []
 
 
+@requires_openeye
 def test_reset_depictions_keeps_sibling_state():
     base = _pframe(2).chem.highlight("mol", "[OH]")
     sibling = base.filter(pl.col("mol").is_not_null())
@@ -1477,6 +1500,7 @@ def test_reset_depictions_keeps_sibling_state():
     assert len(pe.context_for_token(sibling.schema["mol"].token).callbacks) == 1
 
 
+@requires_openeye
 def test_generated_display_columns_carry_copied_context():
     base = _pframe(1, x=["[OH]"]).chem.set_render_options("mol", image_format="svg", width=133)
     out = base.chem.highlight_using_column("mol", "x")
@@ -1487,6 +1511,7 @@ def test_generated_display_columns_carry_copied_context():
     assert pe.context_for_token(sim.schema["target_similarity"].token).image_format == "svg"
 
 
+@requires_openeye
 def test_copy_molecules_mints_new_token():
     base = _pframe(1).chem.highlight("mol", "[OH]")
     out = base.chem.copy_molecules("mol", "copy")
@@ -1494,6 +1519,7 @@ def test_copy_molecules_mints_new_token():
     assert out.get_column("copy")[0] is not out.get_column("mol")[0]
 
 
+@requires_openeye
 def test_highlight_using_column_and_color_column_keep_owners():
     df = pl.DataFrame([
         pl.Series("mol", _mols(2), dtype=oeplr.MoleculeType()),
@@ -1507,6 +1533,7 @@ def test_highlight_using_column_and_color_column_keep_owners():
     assert html.count("<img") + html.count("<svg") == 2
 
 
+@requires_openeye
 def test_fingerprint_similarity_displays_keep_molecules():
     df = pl.DataFrame([pl.Series("mol", [*_mols(1), None, *_mols(1, "c1ccccc1OC")], dtype=oeplr.MoleculeType())])
     out = df.chem.fingerprint_similarity("mol").drop("mol")
@@ -1517,6 +1544,7 @@ def test_fingerprint_similarity_displays_keep_molecules():
     assert html.count("<img") + html.count("<svg") == 4
 
 
+@requires_openeye
 def test_at_least_without_packaging_rejects_an_unreadable_version(monkeypatch):
     """The fallback parser reports a version it cannot read, like packaging does."""
     from cnotebook.core.versions import at_least
@@ -1526,6 +1554,7 @@ def test_at_least_without_packaging_rejects_an_unreadable_version(monkeypatch):
         at_least("not-a-version", (0, 4, 0))
 
 
+@requires_openeye
 def test_polars_attach_survives_a_failing_marimo_tail(monkeypatch, caplog):
     """A marimo that blows up must cost the caller marimo tables, not polars support.
 
@@ -1566,6 +1595,7 @@ def _spy_on_highlight_column(monkeypatch) -> dict:
     return recorded
 
 
+@requires_openeye
 def test_highlight_using_column_passes_missing_entries_as_none(monkeypatch):
     """Null pattern and colour cells reach the column operation as ``None``."""
     recorded = _spy_on_highlight_column(monkeypatch)
@@ -1581,6 +1611,7 @@ def test_highlight_using_column_passes_missing_entries_as_none(monkeypatch):
     assert recorded["colors"] == [None, "#00FF00"]
 
 
+@requires_openeye
 def test_highlight_using_column_accepts_a_falsy_color_column_name(monkeypatch):
     """The colour column is tested against None, so a column named "" is still used."""
     recorded = _spy_on_highlight_column(monkeypatch)
@@ -1595,6 +1626,7 @@ def test_highlight_using_column_accepts_a_falsy_color_column_name(monkeypatch):
     assert recorded["colors"] == ["#00FF00"]
 
 
+@requires_openeye
 def test_highlight_using_column_inplace_reports_the_ignored_argument():
     """A polars frame cannot be modified in place, so inplace=True is reported once."""
     df = _pframe(1, pat=["c1ccccc1"])
@@ -1605,6 +1637,7 @@ def test_highlight_using_column_inplace_reports_the_ignored_argument():
     assert "highlighted_substructures" not in df.columns
 
 
+@requires_openeye
 def test_fingerprint_similarity_inplace_reports_the_ignored_argument():
     """A polars frame cannot be modified in place, so inplace=True is reported once."""
     df = _pframe(1)
@@ -1615,6 +1648,7 @@ def test_fingerprint_similarity_inplace_reports_the_ignored_argument():
     assert "fingerprint_tanimoto" not in df.columns
 
 
+@requires_openeye
 def test_inplace_false_is_silent():
     """The default path reports nothing."""
     df = _pframe(1, pat=["c1ccccc1"])
@@ -1624,6 +1658,7 @@ def test_inplace_false_is_silent():
         df.chem.fingerprint_similarity("mol", inplace=False)
 
 
+@requires_openeye
 def test_copy_molecules_copies_conformers():
     """The copy is a distinct molecule that keeps the source's conformer ensemble."""
     mol = oechem.OEMol()
@@ -1642,6 +1677,7 @@ def test_copy_molecules_copies_conformers():
     assert copied.NumConfs() == mol.NumConfs() == 3
 
 
+@requires_openeye
 def test_alignment_report_reports_a_missing_column_as_a_value_error():
     """alignment_report validates its column like every other molecule-column accessor."""
     df = _pframe(1)

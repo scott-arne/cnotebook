@@ -11,9 +11,18 @@ import pandas as pd
 import polars as pl
 import pytest
 
-oechem = pytest.importorskip("openeye.oechem")
-oeplr = pytest.importorskip("oepolars")
-from openeye import oedepict
+try:
+    from openeye import oechem, oedepict
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = oedepict = None
+
+from tests.conftest import requires_openeye
+
+try:
+    import oepolars as oeplr
+except ImportError:
+    oeplr = None
 
 # Import the other display functions for testing
 import cnotebook.marimo_ext
@@ -21,12 +30,18 @@ import cnotebook.marimo_ext as me
 import cnotebook.polars_ext as pe
 from cnotebook.core.errors import CNotebookWarning
 from cnotebook.core.types import RenderedImage
-from cnotebook.engines.openeye import notebook as oe_notebook
+
+try:
+    from cnotebook.engines.openeye import notebook as oe_notebook
+except ImportError:
+    oe_notebook = None
 
 NOTEBOOK = "cnotebook.engines.openeye.notebook"
 
 
-_MIME_CLASSES = (oechem.OEMolBase, oedepict.OE2DMolDisplay, oechem.OEDesignUnit, oedepict.OEImage)
+_MIME_CLASSES = (
+    (oechem.OEMolBase, oedepict.OE2DMolDisplay, oechem.OEDesignUnit, oedepict.OEImage) if oechem is not None else ()
+)
 _ABSENT = object()
 
 
@@ -76,6 +91,7 @@ except ImportError:
 class TestDisplayMol:
     """Test the _display_mol function for Marimo integration"""
     
+    @requires_openeye
     @patch(f'{NOTEBOOK}.molecule_to_html')
     @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_display_mol_basic(self, mock_context_var, mock_oemol_to_html):
@@ -104,6 +120,7 @@ class TestDisplayMol:
         # Verify oemol_to_html was called with correct parameters
         mock_oemol_to_html.assert_called_once_with(mock_mol, ctx=mock_ctx)
     
+    @requires_openeye
     @patch(f'{NOTEBOOK}.molecule_to_html')
     @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_display_mol_format_preserved(self, mock_context_var, mock_oemol_to_html):
@@ -126,6 +143,7 @@ class TestDisplayMol:
         assert mock_ctx.image_format == "svg"
         assert mime_type == "text/html"
     
+    @requires_openeye
     @patch(f'{NOTEBOOK}.molecule_to_html')
     @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_display_mol_with_different_context(self, mock_context_var, mock_oemol_to_html):
@@ -161,6 +179,7 @@ class TestDisplayMol:
         assert mime_type == "text/html"
         assert html_content == '<svg>custom_molecule</svg>'
     
+    @requires_openeye
     @patch(f'{NOTEBOOK}.molecule_to_html')
     @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_display_mol_error_handling(self, mock_context_var, mock_oemol_to_html):
@@ -180,6 +199,7 @@ class TestDisplayMol:
         with pytest.raises(Exception, match="Rendering error"):
             _display_mol(mock_mol)
     
+    @requires_openeye
     def test_display_mol_return_format(self):
         """Test that display function returns correct format for Marimo"""
         with (
@@ -210,6 +230,7 @@ class TestDisplayMol:
 class TestMarimoIntegration:
     """Test Marimo integration and monkey patching"""
 
+    @requires_openeye
     def test_attach_marimo_gives_every_openeye_type_a_mime_method(self):
         """attach_marimo patches the four OpenEye classes marimo asks for ``_mime_``."""
         oe_notebook.attach_marimo()
@@ -220,6 +241,7 @@ class TestMarimoIntegration:
 class TestMarimoBehavior:
     """Test Marimo-specific behavior and integration"""
 
+    @requires_openeye
     @patch(f'{NOTEBOOK}.molecule_to_html')
     @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_format_preserved_for_marimo(self, mock_context_var, mock_oemol_to_html):
@@ -241,6 +263,7 @@ class TestMarimoBehavior:
         assert mock_ctx.image_format == "svg"
         assert mime_type == "text/html"
     
+    @requires_openeye
     def test_marimo_mime_format_compatibility(self):
         """Test that the return format is compatible with Marimo's expectations"""
         with (
@@ -266,6 +289,7 @@ class TestMarimoBehavior:
             assert mime_type == "text/html"
             assert isinstance(content, str)
     
+    @requires_openeye
     @patch(f'{NOTEBOOK}.molecule_to_html')
     @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_context_isolation(self, mock_context_var, mock_oemol_to_html):
@@ -297,6 +321,7 @@ class TestMarimoBehavior:
 class TestEdgeCases:
     """Test edge cases and error conditions"""
     
+    @requires_openeye
     @patch(f'{NOTEBOOK}.molecule_to_html')
     @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_none_molecule(self, mock_context_var, mock_oemol_to_html):
@@ -314,6 +339,7 @@ class TestEdgeCases:
         assert mime_type == "text/html"
         mock_oemol_to_html.assert_called_once_with(None, ctx=mock_ctx)
     
+    @requires_openeye
     @patch(f'{NOTEBOOK}.molecule_to_html')
     @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_context_get_fails(self, mock_context_var, mock_oemol_to_html):
@@ -326,6 +352,7 @@ class TestEdgeCases:
         with pytest.raises(Exception, match="Context error"):
             _display_mol(mock_mol)
     
+    @requires_openeye
     @patch(f'{NOTEBOOK}.molecule_to_html')
     @patch(f'{NOTEBOOK}.cnotebook_context') 
     def test_context_copy_fails(self, mock_context_var, mock_oemol_to_html):
@@ -343,6 +370,7 @@ class TestEdgeCases:
 class TestDisplayDisplay:
     """Test the _display_display function for Marimo OE2DMolDisplay rendering"""
 
+    @requires_openeye
     @patch(f'{NOTEBOOK}.display_to_html')
     @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_display_display_basic(self, mock_context_var, mock_oedisp_to_html):
@@ -367,6 +395,7 @@ class TestDisplayDisplay:
 class TestDisplayDu:
     """Test the _display_du function for Marimo OEDesignUnit rendering"""
 
+    @requires_openeye
     @patch(f'{NOTEBOOK}.oedu_to_html')
     @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_display_du_basic(self, mock_context_var, mock_oedu_to_html):
@@ -389,6 +418,7 @@ class TestDisplayDu:
 class TestDisplayImage:
     """Test the _display_image function for Marimo OEImage rendering"""
 
+    @requires_openeye
     @patch(f'{NOTEBOOK}.oeimage_to_html')
     @patch(f'{NOTEBOOK}.cnotebook_context')
     def test_display_image_basic(self, mock_context_var, mock_oeimage_to_html):
@@ -413,6 +443,7 @@ class TestDisplayImage:
 class TestPolarsSupport:
     """Test Polars DataFrame support in Marimo"""
 
+    @requires_openeye
     def test_polars_support_is_decided_by_sys_modules(self):
         """The adapter no longer keeps backend flags: an imported polars gets a formatter."""
         from marimo._output.formatting import OPINIONATED_FORMATTERS
@@ -446,6 +477,7 @@ class TestCreateMoleculeFormatter:
         formatter = _create_molecule_formatter(ctx)
         assert formatter("hello") == "hello"
 
+    @requires_openeye
     def test_valid_molecule_with_callbacks(self):
         """Test that valid molecule with callbacks uses oemol_to_disp and applies callbacks"""
         from cnotebook.context import CNotebookContext
@@ -469,6 +501,7 @@ class TestCreateMoleculeFormatter:
         assert isinstance(result, _CtxBoundImage)
         assert isinstance(result._image, RenderedImage)
 
+    @requires_openeye
     def test_valid_molecule_without_callbacks(self):
         """Test that a valid molecule without callbacks still renders an image"""
         from cnotebook.context import CNotebookContext
@@ -507,6 +540,7 @@ class TestCreateDisplayFormatter:
         formatter = _create_display_formatter(ctx)
         assert formatter("hello") == "hello"
 
+    @requires_openeye
     def test_invalid_display_returns_str(self):
         """Test that formatter returns str() for invalid display object"""
         from cnotebook.context import CNotebookContext
@@ -529,6 +563,7 @@ class TestCreateDisplayFormatter:
             result = formatter(disp)
             assert isinstance(result, str)
 
+    @requires_openeye
     def test_valid_display_with_callbacks(self):
         """Test that valid display with callbacks copies and applies callbacks"""
         from cnotebook.context import CNotebookContext
@@ -575,6 +610,7 @@ class TestCreateDuFormatter:
         formatter = _create_du_formatter(ctx)
         assert formatter("hello") == "hello"
 
+    @requires_openeye
     def test_valid_du(self):
         """Test that valid OEDesignUnit is rendered to a _CtxBoundImage wrapping an OEImage"""
         from cnotebook.context import CNotebookContext
@@ -614,6 +650,7 @@ class TestCtxBoundImage:
         # The critical assertion: the bound ctx, not cnotebook_context.get(), was passed through.
         mock_html.assert_called_once_with(image, ctx=bound_ctx, logical_width=400, logical_height=300)
 
+    @requires_openeye
     def test_molecule_formatter_returns_ctx_bound_image(self):
         """_create_molecule_formatter wraps the OEImage in a _CtxBoundImage bound to the column ctx."""
         from cnotebook.context import CNotebookContext
@@ -639,6 +676,7 @@ class TestCtxBoundImage:
         assert result._image is mock_image
         assert result._ctx is col_ctx
 
+    @requires_openeye
     def test_display_formatter_returns_ctx_bound_image(self):
         """_create_display_formatter wraps its rendered OEImage in a _CtxBoundImage."""
         from cnotebook.context import CNotebookContext
@@ -660,6 +698,7 @@ class TestCtxBoundImage:
         assert isinstance(result._image, RenderedImage)
         assert result._ctx is col_ctx
 
+    @requires_openeye
     def test_du_formatter_returns_ctx_bound_image(self):
         """_create_du_formatter wraps its rendered OEImage in a _CtxBoundImage."""
         from cnotebook.context import CNotebookContext
@@ -681,6 +720,7 @@ class TestCtxBoundImage:
         assert result._image is mock_image
         assert result._ctx is col_ctx
 
+    @requires_openeye
     def test_per_column_width_survives_through_mime(self):
         """End-to-end: a per-column ctx.width propagates into the HTML <img> width attribute."""
         from cnotebook.context import CNotebookContext
@@ -769,6 +809,7 @@ class TestColumnStyleCell:
         assert style_cell("0", "Mol", None)["minWidth"] == "344px"
         assert style_cell("0", "Du", None)["minWidth"] == "210px"
 
+    @requires_openeye
     def test_compute_molecule_column_width_uses_widest_structure(self):
         """_column_width returns the max intrinsic width across a mixed molecule column."""
         from cnotebook.context import CNotebookContext
@@ -805,6 +846,7 @@ class TestColumnStyleCell:
         display = make_depiction(Chem.MolFromSmiles("c1ccccc1CCO"), ctx=ctx).display
         assert me._column_width([display, None], ColumnKind.DISPLAY, ctx) == int(display.width) > 0
 
+    @requires_openeye
     def test_compute_molecule_column_width_honors_heavy_atom_limit(self):
         """Molecules exceeding max_heavy_atoms use ctx.min_width, not their structure width."""
         from cnotebook.context import CNotebookContext
@@ -820,6 +862,7 @@ class TestColumnStyleCell:
 
         assert width == int(ctx.min_width)
 
+    @requires_openeye
     def test_compute_molecule_column_width_handles_empty_and_invalid(self):
         """Empty or invalid molecules contribute ctx.min_width (placeholder size)."""
         from cnotebook.context import CNotebookContext
@@ -843,6 +886,7 @@ class TestColumnStyleCell:
         assert me._column_width([], ColumnKind.MOLECULE, ctx) == 0
         assert me._column_width([None, None], ColumnKind.MOLECULE, ctx) == 0
 
+    @requires_openeye
     def test_compute_display_column_width_uses_max(self):
         """_column_width picks the widest display in a display column."""
         from cnotebook.context import CNotebookContext
@@ -864,6 +908,7 @@ class TestColumnStyleCell:
 
         assert width == max(int(d1.GetWidth()), int(d2.GetWidth()))
 
+    @requires_openeye
     def test_compute_du_column_width_apo_uses_min_width(self):
         """Apo design units (no ligand) contribute ctx.min_width."""
         from cnotebook.context import CNotebookContext
@@ -879,6 +924,7 @@ class TestColumnStyleCell:
 
 
 
+@requires_openeye
 def test_marimo_molecule_cell_hidpi():
     """Marimo molecule cells should honor device_pixel_ratio (Finding B)."""
     import base64
@@ -912,6 +958,7 @@ def test_marimo_molecule_cell_hidpi():
         cnotebook_context.reset(token)
 
 
+@requires_openeye
 def test_marimo_display_cell_hidpi():
     """Marimo display cells should honor device_pixel_ratio (Finding B)."""
     import base64
@@ -945,6 +992,7 @@ def test_marimo_display_cell_hidpi():
         cnotebook_context.reset(token)
 
 
+@requires_openeye
 def test_marimo_svg_unaffected_by_dpr():
     """Marimo SVG cells should ignore device_pixel_ratio (Finding B)."""
     from cnotebook.context import CNotebookContext, cnotebook_context
@@ -980,6 +1028,7 @@ def _mol():
     return mol
 
 
+@requires_openeye
 def test_polars_highlight_visible_in_marimo_formatter(monkeypatch):
     df = pl.DataFrame([pl.Series("mol", [_mol()], dtype=oeplr.MoleculeType())]).chem.highlight("mol", "c1ccccc1")
     captured = {}
@@ -1001,6 +1050,7 @@ def test_polars_highlight_visible_in_marimo_formatter(monkeypatch):
     assert image._mime_()[1] != plain._mime_()[1]
 
 
+@requires_openeye
 def test_attach_is_idempotent_and_registers_both_backends():
     from marimo._output.formatting import OPINIONATED_FORMATTERS
 
@@ -1013,6 +1063,7 @@ def test_attach_is_idempotent_and_registers_both_backends():
     assert not hasattr(pd.DataFrame, "_mime_") or pd.DataFrame._mime_.__name__ != "_display_dataframe"
 
 
+@requires_openeye
 def test_ctx_bound_image_uses_logical_size():
     from cnotebook.core.context import CNotebookContext
     from cnotebook.core.formatters import molecule_cell_image
@@ -1258,6 +1309,7 @@ def _run_in_fresh_process(body: str) -> list[str]:
     return [line for line in finished.stdout.splitlines() if line]
 
 
+@requires_openeye
 def test_marimo_lazy_registration_cannot_displace_the_cnotebook_formatters():
     """Marimo's own lookup returns cnotebook's table formatters, not the ones it installs itself.
 
@@ -1270,6 +1322,7 @@ def test_marimo_lazy_registration_cannot_displace_the_cnotebook_formatters():
     ]
 
 
+@requires_openeye
 def test_a_highlight_survives_the_formatter_marimo_actually_looks_up():
     """A highlighted frame and its reset sibling serialise differently through marimo's lookup."""
     assert _run_in_fresh_process(_HIGHLIGHT_SCRIPT) == ["marimo_polars_formatter", "True"]
@@ -1394,6 +1447,7 @@ def test_attach_leaves_marimo_alone_when_its_registry_is_unusable(monkeypatch, c
     assert dict(getattr(registry, "formatters", {})) == {}
 
 
+@requires_openeye
 def test_attach_does_not_half_register_when_the_registry_refuses_a_write(monkeypatch, caplog):
     """A registry that accepts one write and refuses the next keeps marimo's own entries."""
     import marimo._output.formatting as marimo_formatting

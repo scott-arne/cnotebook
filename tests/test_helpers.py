@@ -1,11 +1,16 @@
+from __future__ import annotations
+
 import contextlib
 import re
 import warnings
 
 import pytest
 
-oechem = pytest.importorskip("openeye.oechem")
-from openeye import oedepict
+try:
+    from openeye import oechem, oedepict
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = oedepict = None
 
 from cnotebook.core.errors import CNotebookWarning
 from cnotebook.core.helpers import (
@@ -25,6 +30,7 @@ from cnotebook.core.types import (
     HighlightStyle,
 )
 from cnotebook.engines import get_engine
+from tests.conftest import requires_openeye
 
 
 def _mol(smiles: str) -> oechem.OEGraphMol:
@@ -165,6 +171,7 @@ class TestRemoveOmegaConformerId:
 class TestCreateStructureHighlighter:
     """create_structure_highlighter builds engine-neutral display rules."""
 
+    @requires_openeye
     def test_string_query_applies_one_highlight_rule(self, applied_rules):
         """A SMARTS string with a single colour becomes one Highlight rule."""
         _mol_ref, display = _prepared_display("c1ccccc1")
@@ -185,6 +192,7 @@ class TestCreateStructureHighlighter:
         assert isinstance(highlighter, StructureHighlighter)
         assert highlighter.cnotebook_engine is None
 
+    @requires_openeye
     def test_openeye_query_objects_restrict_the_highlighter(self):
         """An OpenEye query object can only match OpenEye molecules."""
         qmol = oechem.OEQMol()
@@ -192,6 +200,7 @@ class TestCreateStructureHighlighter:
         for query in (oechem.OESubSearch("c1ccccc1"), qmol):
             assert create_structure_highlighter(query).cnotebook_engine == "openeye"
 
+    @requires_openeye
     def test_overlay_applies_one_overlay_rule(self, applied_rules):
         """The default overlay style cycles the light palette."""
         _mol_ref, display = _prepared_display("c1ccccc1")
@@ -199,6 +208,7 @@ class TestCreateStructureHighlighter:
         [rule] = applied_rules
         assert isinstance(rule, HighlightOverlay) and rule.palette == LIGHT_COLORS
 
+    @requires_openeye
     def test_palette_with_a_plain_style_uses_its_first_colour(self, applied_rules):
         """Plain highlighting takes the first colour of a palette."""
         _mol_ref, display = _prepared_display("c1ccccc1")
@@ -207,6 +217,7 @@ class TestCreateStructureHighlighter:
         )(display)
         assert applied_rules[0].color == LIGHT_COLORS[0]
 
+    @requires_openeye
     def test_overlay_with_a_single_colour_falls_back(self, applied_rules):
         """Overlay needs a palette; a single colour warns and uses ball-and-stick."""
         _mol_ref, display = _prepared_display("c1ccccc1")
@@ -222,6 +233,7 @@ class TestCreateStructureHighlighter:
         with pytest.raises(TypeError, match="Cannot create structure highlighter"):
             create_structure_highlighter(123)
 
+    @requires_openeye
     def test_overlay_output_matches_4x(self):
         """The highlighter draws the same bytes as the 4.x OpenEye overlay callback."""
         _mol_ref, display = _prepared_display("c1ccccc1Cc1ccccc1")
@@ -233,6 +245,7 @@ class TestCreateStructureHighlighter:
         )
         assert _svg(display) == _svg(expected)
 
+    @requires_openeye
     def test_plain_output_matches_4x(self):
         """Plain highlighting draws the same bytes as the 4.x OpenEye callback."""
         _mol_ref, display = _prepared_display("Cc1ccccc1")
@@ -258,6 +271,7 @@ class TestCreateStructureHighlighter:
         monkeypatch.setattr(helpers_module, "default_engine", unavailable)
         assert create_structure_highlighter("c1cc[") is not None  # fails at render time, as now
 
+    @requires_openeye
     def test_pattern_the_render_engine_cannot_compile_warns_once_and_skips(self, monkeypatch):
         Chem = pytest.importorskip("rdkit.Chem")
         from cnotebook.core import errors
@@ -276,6 +290,7 @@ class TestCreateStructureHighlighter:
             warnings.simplefilter("error", CNotebookWarning)
             highlighter(display)  # one warning per pattern
 
+    @requires_openeye
     def test_valid_pattern_compiles_only_on_the_default_engine(self, monkeypatch):
         pytest.importorskip("rdkit.Chem")
         from cnotebook.core import helpers as helpers_module
@@ -283,6 +298,7 @@ class TestCreateStructureHighlighter:
         monkeypatch.setattr(helpers_module, "default_engine", lambda: get_engine("openeye"))
         assert list(create_structure_highlighter("c1ccccc1")._compiled) == ["openeye"]
 
+    @requires_openeye
     def test_other_engine_is_tried_only_after_the_default_rejects(self, monkeypatch):
         pytest.importorskip("rdkit.Chem")
         from cnotebook.core import helpers as helpers_module
@@ -290,6 +306,7 @@ class TestCreateStructureHighlighter:
         monkeypatch.setattr(helpers_module, "default_engine", lambda: get_engine("openeye"))
         assert list(create_structure_highlighter("[C;z2]")._compiled) == ["rdkit"]
 
+    @requires_openeye
     def test_rejected_pattern_is_parsed_once_and_stays_quiet(self, monkeypatch, capfd):
         Chem = pytest.importorskip("rdkit.Chem")
         from cnotebook.core import errors
@@ -313,6 +330,7 @@ class TestCreateStructureHighlighter:
         assert len(calls) == 1
         assert capfd.readouterr().err == ""
 
+    @requires_openeye
     def test_pattern_rejected_at_creation_by_the_render_engine_warns_once(self, monkeypatch):
         pytest.importorskip("rdkit.Chem")
         from cnotebook.core import errors
@@ -371,12 +389,14 @@ class TestCreateStructureHighlighter:
 class TestHighlightSmarts:
     """highlight_smarts works on a copy and keeps the 4.x output."""
 
+    @requires_openeye
     def test_does_not_modify_the_callers_molecule(self):
         """4.x prepared the caller's molecule in place; 5.0 prepares a copy."""
         mol = _mol("Nc1nc2ccccc2[nH]1")
         highlight_smarts(mol, "ncn")
         assert mol.GetDimension() == 0
 
+    @requires_openeye
     def test_matches_4x_output(self):
         """Default options, per-pattern colours and the stick style draw the 4.x bytes."""
         mol = _mol("Nc1nc2ccccc2[nH]1")
@@ -390,17 +410,20 @@ class TestHighlightSmarts:
                 oedepict.OEAddHighlighting(expected, colour, oedepict.OEHighlightStyle_Stick, match)
         assert _svg(display) == _svg(expected)
 
+    @requires_openeye
     def test_honours_openeye_display_options(self):
         """An OE2DMolDisplayOptions argument still sizes the display."""
         opts = oedepict.OE2DMolDisplayOptions(300, 200, oedepict.OEScale_AutoScale)
         display = highlight_smarts(_mol("CCO"), "O", opts=opts)
         assert (display.GetWidth(), display.GetHeight()) == (300, 200)
 
+    @requires_openeye
     def test_colour_sequence_length_must_match(self):
         """A colour list shorter than the pattern list is rejected."""
         with pytest.raises(ValueError, match="Length of color sequence"):
             highlight_smarts(_mol("CCO"), ["C", "O"], color=[oechem.OEColor(oechem.OEPink)])
 
+    @requires_openeye
     def test_style_sequence_length_must_match(self):
         """A style list shorter than the pattern list is rejected."""
         with pytest.raises(ValueError, match="Length of style sequence"):
@@ -412,10 +435,12 @@ class TestHighlightSmarts:
         ({"color": "notacolor"}, r"not a colour: 'notacolor'"),
         ({"color": 99}, r"not a colour: 99"),
     ])
+    @requires_openeye
     def test_a_bad_single_style_or_colour_keeps_its_own_message(self, kwargs, message):
         with pytest.raises(ValueError, match=message):
             highlight_smarts(_mol("CCO"), "C", **kwargs)
 
+    @requires_openeye
     def test_uses_the_configured_style(self):
         """Without opts the display is drawn with the global context's style, not always ``openeye``."""
         from cnotebook.core.context import cnotebook_context

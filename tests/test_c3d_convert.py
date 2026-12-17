@@ -1,11 +1,17 @@
 """Tests for the C3D molecule conversion module."""
 
+from __future__ import annotations
+
 import os
 import warnings
 
 import pytest
 
-oechem = pytest.importorskip("openeye.oechem")
+try:
+    from openeye import oechem
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = None
 
 from cnotebook.c3d.convert import (
     MoleculeData,
@@ -14,6 +20,7 @@ from cnotebook.c3d.convert import (
     convert_molecule,
 )
 from cnotebook.core.errors import CNotebookWarning
+from tests.conftest import requires_openeye
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -102,6 +109,7 @@ class TestMoleculeData:
 class TestConvertMolecule:
     """Tests for convert_molecule."""
 
+    @requires_openeye
     def test_3d_mol_produces_valid_sdf(self, mol_3d):
         """A 3D molecule should produce an SDF string with V2000/V3000 and $$$$."""
         result = convert_molecule(mol_3d)
@@ -111,6 +119,7 @@ class TestConvertMolecule:
         assert "V2000" in result.data or "V3000" in result.data
         assert "$$$$" in result.data
 
+    @requires_openeye
     def test_2d_mol_generates_coords(self, mol_2d):
         """A 2D molecule should trigger Omega and still produce valid SDF."""
         with pytest.warns(CNotebookWarning, match="lacks 3D coordinates"):
@@ -119,17 +128,20 @@ class TestConvertMolecule:
         assert result.format == "sdf"
         assert "$$$$" in result.data
 
+    @requires_openeye
     def test_preserves_custom_name(self, mol_3d):
         """An explicit *name* argument should be used verbatim."""
         result = convert_molecule(mol_3d, name="custom_name")
         assert result.name == "custom_name"
 
+    @requires_openeye
     def test_uses_mol_title_as_default(self, mol_3d):
         """When no name is given, the molecule title should be used."""
         mol_3d.SetTitle("my_title")
         result = convert_molecule(mol_3d)
         assert result.name == "my_title"
 
+    @requires_openeye
     def test_fallback_name_when_no_title(self, mol_3d):
         """When there is no name and no title, fall back to 'molecule'."""
         mol_3d.SetTitle("")
@@ -155,6 +167,7 @@ class TestConvertMolecule:
 class TestConvertDesignUnit:
     """Tests for convert_design_unit."""
 
+    @requires_openeye
     def test_produces_pdb_with_atom_records(self, design_unit):
         """The output should be PDB format containing ATOM records."""
         result = convert_design_unit(design_unit)
@@ -163,11 +176,13 @@ class TestConvertDesignUnit:
         assert result.source_type == "design_unit"
         assert "ATOM" in result.data
 
+    @requires_openeye
     def test_uses_title_as_default_name(self, design_unit):
         """When no name is given, the design unit title should be used."""
         result = convert_design_unit(design_unit)
         assert result.name == design_unit.GetTitle()
 
+    @requires_openeye
     def test_preserves_custom_name(self, design_unit):
         """An explicit *name* argument should be used verbatim."""
         result = convert_design_unit(design_unit, name="my_du")
@@ -192,6 +207,7 @@ class TestConvertDesignUnit:
 class TestEnsure3DCoords:
     """Tests for 3D generation behind convert_molecule (Engine.ensure_3d)."""
 
+    @requires_openeye
     def test_ensure_3d_coords_generates_conformer(self):
         """A SMILES-only molecule (dimension 0) should get 3D coords via Omega."""
         mol = oechem.OEMol()
@@ -203,6 +219,7 @@ class TestEnsure3DCoords:
         assert _has_nonzero_z(data.data)
         assert mol.GetDimension() == 0
 
+    @requires_openeye
     def test_ensure_3d_coords_3d_passthrough(self, mol_3d):
         """A molecule that already has 3D coords should be returned unchanged."""
         from cnotebook.engines import get_engine
@@ -228,6 +245,7 @@ def _has_nonzero_z(sdf: str) -> bool:
     return False
 
 
+@requires_openeye
 def test_2d_molecule_gets_3d_coordinates():
     mol = _two_d_molecule()
     with warnings.catch_warnings(record=True) as caught:
@@ -238,6 +256,7 @@ def test_2d_molecule_gets_3d_coordinates():
     assert mol.GetDimension() == 2
 
 
+@requires_openeye
 def test_generate_3d_false_keeps_2d():
     mol = _two_d_molecule()
     data = convert_molecule(mol, generate_3d=False)
@@ -280,6 +299,7 @@ def _read_sdf_records(sdf: str) -> list[oechem.OEGraphMol]:
     return records
 
 
+@requires_openeye
 def test_convert_conformers_writes_every_conformer_in_order():
     """The frames of the entry are the conformers, so the records the GUI reads back
     have to be those conformers, in that order, with their own coordinates."""
@@ -304,6 +324,7 @@ def test_convert_conformers_writes_every_conformer_in_order():
     assert _coords(records[0]) != pytest.approx(_coords(records[1]), abs=1e-3)
 
 
+@requires_openeye
 def test_convert_conformers_keeps_per_conformer_titles():
     """A conformer that carries its own title keeps it, the way the SDF writer does
     for any molecule; the rest carry the molecule's."""
@@ -315,6 +336,7 @@ def test_convert_conformers_keeps_per_conformer_titles():
     assert [record.GetTitle() for record in records] == ["pose_0", "pose_1", "pose_2"]
 
 
+@requires_openeye
 def test_convert_conformers_names_the_entry_and_leaves_the_molecule_alone():
     mol = _conformer_molecule()
     assert convert_conformers(mol, name="confs").name == "confs"
@@ -326,6 +348,7 @@ def test_convert_conformers_names_the_entry_and_leaves_the_molecule_alone():
     assert mol.NumConfs() == 3  # the conversion reads the molecule, never edits it
 
 
+@requires_openeye
 def test_convert_conformers_refuses_a_single_conformer():
     """A one-model entry has nothing to step through and the GUI rejects `animate` and
     `frame` on it, so the entry is refused here instead of failing on screen."""
@@ -335,6 +358,7 @@ def test_convert_conformers_refuses_a_single_conformer():
         convert_conformers(mol)
 
 
+@requires_openeye
 def test_convert_conformers_rejects_a_single_conformer_type():
     """An OEGraphMol holds no conformers at all, whatever its coordinates."""
     with pytest.raises(TypeError, match="OEMCMolBase"):

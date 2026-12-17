@@ -5,13 +5,17 @@ from pathlib import Path
 
 import pytest
 
-oechem = pytest.importorskip("openeye.oechem")
-from openeye import oedepict
+try:
+    from openeye import oechem, oedepict
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = oedepict = None
 
 import cnotebook.grid.grid as grid_module
 from cnotebook.context import CNotebookContext
 from cnotebook.engines import get_engine
 from cnotebook.grid import BEST_FIT_ORIENTATION, MolGrid
+from tests.conftest import requires_openeye
 
 # ============================================================================
 # Fixtures
@@ -63,6 +67,7 @@ def invalid_mol():
     return oechem.OEGraphMol()
 
 
+@requires_openeye
 def test_cnotebook_molgrid_function():
     """The top-level factory should build a configured MolGrid."""
     from cnotebook import MolGrid, molgrid
@@ -92,6 +97,7 @@ def test_cnotebook_molgrid_function():
     assert grid.name == "factory-test"
 
 
+@requires_openeye
 def test_cnotebook_molgrid_factory_uses_class_render_defaults(simple_mol):
     """The top-level factory should match MolGrid render defaults."""
     from cnotebook import molgrid
@@ -108,6 +114,7 @@ def test_cnotebook_molgrid_factory_uses_class_render_defaults(simple_mol):
 # Initialization Tests
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_stores_molecules(simple_mol):
     """Test that MolGrid stores molecule data."""
     from cnotebook import MolGrid
@@ -123,6 +130,7 @@ def test_molgrid_stores_molecules(simple_mol):
     assert grid._molecules[1].GetTitle() == "Ethane"
 
 
+@requires_openeye
 def test_molgrid_default_parameters(simple_mol):
     """Test MolGrid default parameter values."""
     from cnotebook import MolGrid
@@ -144,6 +152,7 @@ def test_molgrid_default_parameters(simple_mol):
     assert grid.depict_orientation == BEST_FIT_ORIENTATION
 
 
+@requires_openeye
 def test_molgrid_does_not_enlarge_small_molecules_past_grid_scale(simple_mol):
     """Small molecules should keep the grid's baseline depiction scale."""
     from cnotebook import MolGrid
@@ -155,6 +164,7 @@ def test_molgrid_does_not_enlarge_small_molecules_past_grid_scale(simple_mol):
     assert display.GetScale() == pytest.approx(grid._baseline_scale)
 
 
+@requires_openeye
 def test_molgrid_compact_molecule_matches_single_molecule_scale_and_bonds():
     """Compact molecules should match the single-molecule depiction style."""
     from cnotebook import MolGrid
@@ -184,6 +194,7 @@ def test_molgrid_compact_molecule_matches_single_molecule_scale_and_bonds():
     assert max(grid_bond_widths) == pytest.approx(max(single_bond_widths))
 
 
+@requires_openeye
 def test_molgrid_best_fit_orients_elongated_molecules_to_fill_card():
     """Best-fit (the default) should widen elongated molecules to fill the card.
 
@@ -215,6 +226,7 @@ def test_molgrid_best_fit_orients_elongated_molecules_to_fill_card():
     assert grid._fitting_scale(best_fit) >= grid._fitting_scale(natural)
 
 
+@requires_openeye
 def test_molgrid_explicit_orientation_matches_single_molecule():
     """An explicit Default orientation should match single-molecule layout."""
     from cnotebook import MolGrid
@@ -241,6 +253,7 @@ def test_molgrid_explicit_orientation_matches_single_molecule():
     assert max(ys) - min(ys) == pytest.approx(max(single_ys) - min(single_ys))
 
 
+@requires_openeye
 def test_molgrid_can_prepare_wide_depictions_when_requested():
     """Elongated drug-like molecules can still be rendered horizontally."""
     from cnotebook import MolGrid
@@ -260,6 +273,7 @@ def test_molgrid_can_prepare_wide_depictions_when_requested():
     assert max(xs) - min(xs) > max(ys) - min(ys)
 
 
+@requires_openeye
 def test_molgrid_scales_bond_widths_for_larger_molecules_by_default():
     """Larger scaled-down molecules should not keep the unscaled bond pen."""
     from cnotebook import MolGrid
@@ -286,6 +300,7 @@ def test_molgrid_scales_bond_widths_for_larger_molecules_by_default():
     assert max(bond_widths) < oedepict.OE2DMolDisplayOptions().GetDefaultBondPen().GetLineWidth()
 
 
+@requires_openeye
 def test_molgrid_tightens_margin_to_enlarge_large_molecules():
     """Large molecules should render larger than at OpenEye's default margin."""
     from cnotebook import MolGrid
@@ -315,6 +330,7 @@ def test_molgrid_tightens_margin_to_enlarge_large_molecules():
     assert display.GetScale() > default_scale
 
 
+@requires_openeye
 def test_molgrid_margin_does_not_enlarge_small_molecules(simple_mol):
     """Small molecules stay at the baseline scale regardless of margin."""
     from cnotebook import MolGrid
@@ -326,6 +342,7 @@ def test_molgrid_margin_does_not_enlarge_small_molecules(simple_mol):
     assert display.GetScale() == pytest.approx(grid._baseline_scale)
 
 
+@requires_openeye
 def test_molgrid_set_render_options(simple_mol):
     """MolGrid render options should update the grid rendering context."""
     from cnotebook import MolGrid
@@ -366,6 +383,7 @@ def test_molgrid_set_render_options(simple_mol):
     assert grid.max_heavy_atoms is None
 
 
+@requires_openeye
 def test_molgrid_set_render_options_updates_rendered_output(simple_mol):
     """MolGrid should use updated render options for later HTML output."""
     from cnotebook import MolGrid
@@ -381,6 +399,7 @@ def test_molgrid_set_render_options_updates_rendered_output(simple_mol):
     assert "data:image/png" in html
 
 
+@requires_openeye
 def test_molgrid_custom_parameters(simple_mol):
     """Test MolGrid with custom parameters."""
     from cnotebook import MolGrid
@@ -409,6 +428,7 @@ def test_molgrid_custom_parameters(simple_mol):
     assert grid.name == "custom-grid"
 
 
+@requires_openeye
 def test_molgrid_auto_generates_name(simple_mol):
     """Test that MolGrid auto-generates unique names."""
     from cnotebook import MolGrid
@@ -423,6 +443,7 @@ def test_molgrid_auto_generates_name(simple_mol):
     assert grid2.name.startswith("molgrid-")
 
 
+@requires_openeye
 def test_molgrid_construction_creates_no_widget(simple_mol):
     """Construction must not build a front end; the widget is created on demand."""
     from cnotebook import MolGrid
@@ -445,6 +466,7 @@ def test_molgrid_empty_molecules():
     assert "molgrid" in html.lower()
 
 
+@requires_openeye
 def test_molgrid_with_invalid_molecules(simple_mol, invalid_mol):
     """Test MolGrid handles invalid molecules gracefully."""
     from cnotebook import MolGrid
@@ -456,6 +478,7 @@ def test_molgrid_with_invalid_molecules(simple_mol, invalid_mol):
     assert len(grid._molecules) == 2
 
 
+@requires_openeye
 def test_molgrid_search_fields_parameter(simple_mol):
     """Test that explicit search_fields parameter is used."""
     from cnotebook import MolGrid
@@ -469,6 +492,7 @@ def test_molgrid_search_fields_parameter(simple_mol):
 # Data Preparation Tests
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_prepare_data_basic(mol_with_sd_data):
     """Test _prepare_data extracts basic data correctly."""
     from cnotebook import MolGrid
@@ -484,6 +508,7 @@ def test_molgrid_prepare_data_basic(mol_with_sd_data):
     assert "smiles" in data[0]
 
 
+@requires_openeye
 def test_molgrid_prepare_data_smiles(simple_mol):
     """Test that SMILES is correctly extracted."""
     from cnotebook import MolGrid
@@ -494,6 +519,7 @@ def test_molgrid_prepare_data_smiles(simple_mol):
     assert data[0]["smiles"] == "CCO"
 
 
+@requires_openeye
 def test_molgrid_prepare_data_no_title(simple_mol):
     """Test _prepare_data with title=None."""
     from cnotebook import MolGrid
@@ -504,6 +530,7 @@ def test_molgrid_prepare_data_no_title(simple_mol):
     assert data[0]["title"] is None
 
 
+@requires_openeye
 def test_molgrid_prepare_data_missing_sd_data(simple_mol):
     """Test _prepare_data when SD data field doesn't exist."""
     from cnotebook import MolGrid
@@ -514,6 +541,7 @@ def test_molgrid_prepare_data_missing_sd_data(simple_mol):
     assert data[0]["tooltip"]["NonExistentField"] is None
 
 
+@requires_openeye
 def test_molgrid_prepare_data_search_fields(mol_with_sd_data):
     """Test _prepare_data extracts search fields."""
     from cnotebook import MolGrid
@@ -525,6 +553,7 @@ def test_molgrid_prepare_data_search_fields(mol_with_sd_data):
     assert data[0]["search_fields"]["Formula"] == "C2H6O"
 
 
+@requires_openeye
 def test_molgrid_prepare_data_invalid_mol(invalid_mol):
     """Test _prepare_data handles invalid molecules."""
     from cnotebook import MolGrid
@@ -541,6 +570,7 @@ def test_molgrid_prepare_data_invalid_mol(invalid_mol):
 # Export Data Tests
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_prepare_export_data_basic(simple_mol):
     """Test _prepare_export_data basic functionality."""
     from cnotebook import MolGrid
@@ -553,6 +583,7 @@ def test_molgrid_prepare_export_data_basic(simple_mol):
     assert export_data[0]["smiles"] == "CCO"
 
 
+@requires_openeye
 def test_molgrid_prepare_export_data_multiple_mols(sample_molecules):
     """Test _prepare_export_data with multiple molecules."""
     from cnotebook import MolGrid
@@ -565,6 +596,7 @@ def test_molgrid_prepare_export_data_multiple_mols(sample_molecules):
     assert export_data[2]["smiles"] == "c1ccccc1"
 
 
+@requires_openeye
 def test_molgrid_prepare_export_data_invalid_mol(invalid_mol):
     """Test _prepare_export_data with invalid molecule."""
     from cnotebook import MolGrid
@@ -579,6 +611,7 @@ def test_molgrid_prepare_export_data_invalid_mol(invalid_mol):
 # HTML Generation Tests
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_generates_html(simple_mol):
     """Test that MolGrid generates valid HTML output."""
     from cnotebook import MolGrid
@@ -591,6 +624,7 @@ def test_molgrid_generates_html(simple_mol):
     assert "</html>" in html.lower()
 
 
+@requires_openeye
 def test_molgrid_html_contains_grid_elements(simple_mol):
     """Test the document mounts the front end and carries none of the old markup."""
     from cnotebook import MolGrid
@@ -605,6 +639,7 @@ def test_molgrid_html_contains_grid_elements(simple_mol):
     assert "List(" not in html
 
 
+@requires_openeye
 def test_molgrid_html_contains_title(simple_mol):
     """Test HTML contains molecule title."""
     from cnotebook import MolGrid
@@ -615,6 +650,7 @@ def test_molgrid_html_contains_title(simple_mol):
     assert "Ethanol" in html
 
 
+@requires_openeye
 def test_molgrid_html_contains_svg(simple_mol):
     """Test SVG images are embedded, escaped for the script context they travel in."""
     from cnotebook import MolGrid
@@ -626,6 +662,7 @@ def test_molgrid_html_contains_svg(simple_mol):
     assert "<svg" not in html.lower()
 
 
+@requires_openeye
 def test_molgrid_html_contains_search_elements(simple_mol):
     """Test HTML contains search-related elements."""
     from cnotebook import MolGrid
@@ -638,6 +675,7 @@ def test_molgrid_html_contains_search_elements(simple_mol):
     assert "SMARTS" in html
 
 
+@requires_openeye
 def test_molgrid_html_contains_actions_menu(simple_mol):
     """Test the document ships the front end that draws the actions menu."""
     from cnotebook import MolGrid
@@ -652,6 +690,7 @@ def test_molgrid_html_contains_actions_menu(simple_mol):
     assert '"export_columns":' in html
 
 
+@requires_openeye
 def test_molgrid_html_contains_checkbox_when_enabled(simple_mol):
     """Test the document tells the front end that selection is enabled."""
     from cnotebook import MolGrid
@@ -662,6 +701,7 @@ def test_molgrid_html_contains_checkbox_when_enabled(simple_mol):
     assert '"select":true' in html
 
 
+@requires_openeye
 def test_molgrid_html_no_checkbox_when_disabled(simple_mol):
     """Test HTML does not contain checkbox when select=False."""
     from cnotebook import MolGrid
@@ -672,6 +712,7 @@ def test_molgrid_html_no_checkbox_when_disabled(simple_mol):
     assert 'class="molgrid-checkbox"' not in html
 
 
+@requires_openeye
 def test_molgrid_html_pagination_info(sample_molecules):
     """Test the document carries the page size and every molecule to page through."""
     from cnotebook import MolGrid
@@ -683,6 +724,7 @@ def test_molgrid_html_pagination_info(sample_molecules):
     assert f'"i":{len(sample_molecules) - 1}' in html
 
 
+@requires_openeye
 def test_molgrid_html_export_data_embedded(simple_mol):
     """Test the document carries what the front end exports: columns and SMILES."""
     from cnotebook import MolGrid
@@ -698,6 +740,7 @@ def test_molgrid_html_export_data_embedded(simple_mol):
 # SMARTS Search Tests
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_search_smarts_match(sample_molecules):
     """Test _search_smarts finds matching molecules."""
     from cnotebook import MolGrid
@@ -710,6 +753,7 @@ def test_molgrid_search_smarts_match(sample_molecules):
     assert 0 in matches  # Ethanol
 
 
+@requires_openeye
 def test_molgrid_search_smarts_aromatic(sample_molecules):
     """Test _search_smarts for aromatic ring."""
     from cnotebook import MolGrid
@@ -722,6 +766,7 @@ def test_molgrid_search_smarts_aromatic(sample_molecules):
     assert 2 in matches  # Benzene
 
 
+@requires_openeye
 def test_molgrid_search_smarts_no_match(simple_mol):
     """Test _search_smarts with pattern that doesn't match."""
     from cnotebook import MolGrid
@@ -732,6 +777,7 @@ def test_molgrid_search_smarts_no_match(simple_mol):
     assert matches == []
 
 
+@requires_openeye
 def test_molgrid_search_smarts_builds_one_search(sample_molecules, monkeypatch):
     """The pattern is compiled once per search, not once per molecule."""
     from cnotebook import MolGrid
@@ -749,6 +795,7 @@ def test_molgrid_search_smarts_builds_one_search(sample_molecules, monkeypatch):
     assert len(built) == 1   # was 5
 
 
+@requires_openeye
 def test_molgrid_search_smarts_invalid_pattern(simple_mol):
     """Test _search_smarts handles invalid SMARTS gracefully."""
     from cnotebook import MolGrid
@@ -759,6 +806,7 @@ def test_molgrid_search_smarts_invalid_pattern(simple_mol):
     assert matches == []
 
 
+@requires_openeye
 def test_molgrid_search_smarts_empty_pattern(sample_molecules):
     """Test _search_smarts with empty pattern."""
     from cnotebook import MolGrid
@@ -769,6 +817,7 @@ def test_molgrid_search_smarts_empty_pattern(sample_molecules):
     assert matches == []
 
 
+@requires_openeye
 def test_molgrid_search_smarts_empty_query_reports_error(sample_molecules):
     """Test search_smarts reports an empty query as an invalid pattern."""
     from cnotebook import MolGrid
@@ -780,6 +829,7 @@ def test_molgrid_search_smarts_empty_query_reports_error(sample_molecules):
     assert "Invalid SMARTS" in error
 
 
+@requires_openeye
 def test_molgrid_search_smarts_with_pattern(sample_molecules):
     """Test search_smarts returns matching indices and no error for a valid query."""
     from cnotebook import MolGrid
@@ -795,6 +845,7 @@ def test_molgrid_search_smarts_with_pattern(sample_molecules):
 # Selection Tests
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_selection_indices_sorted(sample_molecules):
     """Test selection indices are reported in ascending order."""
     from cnotebook import MolGrid
@@ -808,6 +859,7 @@ def test_molgrid_selection_indices_sorted(sample_molecules):
     assert indices == [0, 2]
 
 
+@requires_openeye
 def test_molgrid_get_selection_molecules(sample_molecules):
     """Test get_selection returns actual molecules."""
     from cnotebook import MolGrid
@@ -820,6 +872,7 @@ def test_molgrid_get_selection_molecules(sample_molecules):
     assert selected[0].GetTitle() == "Ethanol"
 
 
+@requires_openeye
 def test_molgrid_get_selection_indices_empty(sample_molecules):
     """Test get_selection_indices with no selection."""
     from cnotebook import MolGrid
@@ -830,6 +883,7 @@ def test_molgrid_get_selection_indices_empty(sample_molecules):
     assert indices == []
 
 
+@requires_openeye
 def test_molgrid_get_selection_empty(sample_molecules):
     """Test get_selection with no selection."""
     from cnotebook import MolGrid
@@ -840,6 +894,7 @@ def test_molgrid_get_selection_empty(sample_molecules):
     assert selected == []
 
 
+@requires_openeye
 def test_molgrid_selection_survives_render_option_change(sample_molecules):
     """Test changing render options drops cached images but keeps the selection."""
     from cnotebook import MolGrid
@@ -854,6 +909,7 @@ def test_molgrid_selection_survives_render_option_change(sample_molecules):
     assert grid._images == {}
 
 
+@requires_openeye
 def test_molgrid_selection_isolated_between_grids(sample_molecules):
     """Test that selections are isolated between grid instances."""
     from cnotebook import MolGrid
@@ -872,6 +928,7 @@ def test_molgrid_selection_isolated_between_grids(sample_molecules):
 # Display Tests
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_display_returns_html(simple_mol):
     """display() should return the document in an iframe when no front end can draw."""
     from cnotebook import MolGrid
@@ -889,6 +946,7 @@ def test_molgrid_display_returns_html(simple_mol):
 # Field Value Extraction Tests
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_get_field_value_title(simple_mol):
     """Test _get_field_value extracts Title field."""
     from cnotebook import MolGrid
@@ -899,6 +957,7 @@ def test_molgrid_get_field_value_title(simple_mol):
     assert value == "Ethanol"
 
 
+@requires_openeye
 def test_molgrid_get_field_value_sd_data(mol_with_sd_data):
     """Test _get_field_value extracts SD data."""
     from cnotebook import MolGrid
@@ -909,12 +968,14 @@ def test_molgrid_get_field_value_sd_data(mol_with_sd_data):
     assert value == "46.07"
 
 
+@requires_openeye
 def test_molgrid_field_value_returns_the_first_of_a_repeated_tag(simple_mol):
     oechem.OESetSDData(simple_mol, "A", "1"); oechem.OEAddSDData(simple_mol, "A", "2")
     assert MolGrid([simple_mol])._get_field_value(0, simple_mol, "A") == "1"
     assert get_engine("openeye").sd_data(simple_mol)["A"] == "1"
 
 
+@requires_openeye
 def test_molgrid_draws_search_objects_as_empty_placeholders(simple_mol):
     items = [simple_mol, oechem.OESubSearch("c"), oechem.OEMCSSearch(oechem.OEMCSType_Approximate)]
     grid = MolGrid(items, title=True)
@@ -928,6 +989,7 @@ def test_molgrid_draws_search_objects_as_empty_placeholders(simple_mol):
     grid._prepare_data()   # the static path reads the same fields
 
 
+@requires_openeye
 def test_molgrid_get_field_value_missing(simple_mol):
     """Test _get_field_value returns None for missing field."""
     from cnotebook import MolGrid
@@ -938,6 +1000,7 @@ def test_molgrid_get_field_value_missing(simple_mol):
     assert value is None
 
 
+@requires_openeye
 def test_molgrid_get_field_value_empty_title():
     """Test _get_field_value with molecule without title."""
     from cnotebook import MolGrid
@@ -956,6 +1019,7 @@ def test_molgrid_get_field_value_empty_title():
 # Rendering Settings Tests
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_svg_format(simple_mol):
     """Test MolGrid with SVG image format."""
     from cnotebook import MolGrid
@@ -966,6 +1030,7 @@ def test_molgrid_svg_format(simple_mol):
     assert "<svg" in data[0]["img"].lower() or "data:image/svg" in data[0]["img"]
 
 
+@requires_openeye
 def test_molgrid_png_format(simple_mol):
     """Test MolGrid with PNG image format."""
     from cnotebook import MolGrid
@@ -976,6 +1041,7 @@ def test_molgrid_png_format(simple_mol):
     assert "data:image/png" in data[0]["img"]
 
 
+@requires_openeye
 def test_molgrid_custom_dimensions(simple_mol):
     """Test MolGrid with custom width/height."""
     from cnotebook import MolGrid
@@ -987,6 +1053,7 @@ def test_molgrid_custom_dimensions(simple_mol):
     assert "250px" in html
 
 
+@requires_openeye
 def test_molgrid_atom_label_font_scale(simple_mol):
     """Test MolGrid with custom atom label font scale."""
     from cnotebook import MolGrid
@@ -1000,6 +1067,7 @@ def test_molgrid_atom_label_font_scale(simple_mol):
 # Edge Cases and Error Handling
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_large_molecule_list():
     """Test MolGrid with many molecules."""
     from cnotebook import MolGrid
@@ -1018,6 +1086,7 @@ def test_molgrid_large_molecule_list():
     assert len(grid._molecules) == 100
 
 
+@requires_openeye
 def test_molgrid_single_molecule(simple_mol):
     """Test MolGrid with single molecule."""
     from cnotebook import MolGrid
@@ -1028,6 +1097,7 @@ def test_molgrid_single_molecule(simple_mol):
     assert "molgrid" in html.lower()
 
 
+@requires_openeye
 def test_molgrid_molecules_with_special_characters():
     """Test MolGrid handles molecules with special characters in title."""
     from cnotebook import MolGrid
@@ -1045,6 +1115,7 @@ def test_molgrid_molecules_with_special_characters():
     assert "<script>alert" not in html
 
 
+@requires_openeye
 def test_molgrid_unicode_title():
     """Test MolGrid handles unicode in title."""
     from cnotebook import MolGrid
@@ -1059,6 +1130,7 @@ def test_molgrid_unicode_title():
     assert "molgrid" in html.lower()
 
 
+@requires_openeye
 def test_molgrid_very_long_smiles():
     """Test MolGrid handles very long SMILES."""
     from cnotebook import MolGrid
@@ -1074,6 +1146,7 @@ def test_molgrid_very_long_smiles():
     assert len(data[0]["smiles"]) > 0
 
 
+@requires_openeye
 def test_molgrid_with_none_in_list(simple_mol):
     """Test MolGrid behavior with None values in molecule list."""
     from cnotebook import MolGrid
@@ -1085,6 +1158,7 @@ def test_molgrid_with_none_in_list(simple_mol):
     assert len(grid._molecules) == 1
 
 
+@requires_openeye
 def test_molgrid_smarts_exception_handling():
     """Test SMARTS search handles exceptions gracefully."""
     from cnotebook import MolGrid
@@ -1100,6 +1174,7 @@ def test_molgrid_smarts_exception_handling():
     assert isinstance(matches, list)
 
 
+@requires_openeye
 def test_molgrid_get_marimo_selection_outside_marimo(simple_mol):
     """Test get_marimo_selection raises error outside marimo."""
     from cnotebook import MolGrid
@@ -1123,6 +1198,7 @@ def test_molgrid_is_marimo_check():
 # Information Button Tests
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_information_enabled_by_default(simple_mol):
     """Test that information button is enabled by default."""
     from cnotebook import MolGrid
@@ -1131,6 +1207,7 @@ def test_molgrid_information_enabled_by_default(simple_mol):
     assert grid.information_enabled is True
 
 
+@requires_openeye
 def test_molgrid_information_can_be_disabled(simple_mol):
     """Test that information button can be disabled."""
     from cnotebook import MolGrid
@@ -1139,6 +1216,7 @@ def test_molgrid_information_can_be_disabled(simple_mol):
     assert grid.information_enabled is False
 
 
+@requires_openeye
 def test_molgrid_html_contains_info_button_when_enabled(simple_mol):
     """Test HTML contains info button when information=True."""
     from cnotebook import MolGrid
@@ -1149,6 +1227,7 @@ def test_molgrid_html_contains_info_button_when_enabled(simple_mol):
     assert '"information":true' in html
 
 
+@requires_openeye
 def test_molgrid_html_no_info_button_when_disabled(simple_mol):
     """Test HTML does not contain info button when information=False."""
     from cnotebook import MolGrid
@@ -1159,6 +1238,7 @@ def test_molgrid_html_no_info_button_when_disabled(simple_mol):
     assert '"information":false' in html
 
 
+@requires_openeye
 def test_molgrid_info_tooltip_contains_index(simple_mol):
     """Test every item carries the index the tooltip shows."""
     from cnotebook import MolGrid
@@ -1169,6 +1249,7 @@ def test_molgrid_info_tooltip_contains_index(simple_mol):
     assert '"i":0' in html
 
 
+@requires_openeye
 def test_molgrid_info_tooltip_contains_title_when_set():
     """Test info tooltip contains title when molecule has one."""
     from cnotebook import MolGrid
@@ -1185,6 +1266,7 @@ def test_molgrid_info_tooltip_contains_title_when_set():
     assert "Ethanol" in html
 
 
+@requires_openeye
 def test_molgrid_info_tooltip_no_title_when_empty():
     """Test info tooltip does not show title row when molecule has no title."""
     from cnotebook import MolGrid
@@ -1200,6 +1282,7 @@ def test_molgrid_info_tooltip_no_title_when_empty():
     assert data[0]["mol_title"] == ""
 
 
+@requires_openeye
 def test_molgrid_prepare_data_includes_mol_title(simple_mol):
     """Test _prepare_data includes mol_title field."""
     from cnotebook import MolGrid
@@ -1211,6 +1294,7 @@ def test_molgrid_prepare_data_includes_mol_title(simple_mol):
     assert data[0]["mol_title"] == "Ethanol"
 
 
+@requires_openeye
 def test_molgrid_info_css_present(simple_mol):
     """Test that info button CSS is included in HTML."""
     from cnotebook import MolGrid
@@ -1243,6 +1327,7 @@ def test_molgrid_info_button_overrides_the_generic_button_rule():
     assert "justify-content: center" in declarations and "align-items: center" in declarations
 
 
+@requires_openeye
 def test_molgrid_info_tooltip_pinned_css(simple_mol):
     """Test that pinned tooltip CSS is included."""
     from cnotebook import MolGrid
@@ -1253,6 +1338,7 @@ def test_molgrid_info_tooltip_pinned_css(simple_mol):
     assert ".cn-molgrid-pinned" in html
 
 
+@requires_openeye
 def test_molgrid_data_parameter_string(simple_mol):
     """Test data parameter accepts a single string."""
     from cnotebook import MolGrid
@@ -1262,6 +1348,7 @@ def test_molgrid_data_parameter_string(simple_mol):
     assert grid.information_fields == ["MW"]
 
 
+@requires_openeye
 def test_molgrid_data_parameter_list(simple_mol):
     """Test data parameter accepts a list of strings."""
     from cnotebook import MolGrid
@@ -1271,6 +1358,7 @@ def test_molgrid_data_parameter_list(simple_mol):
     assert grid.information_fields == ["MW", "Formula"]
 
 
+@requires_openeye
 def test_molgrid_data_parameter_none_without_dataframe(simple_mol):
     """Test data=None with no DataFrame results in empty info fields."""
     from cnotebook import MolGrid
@@ -1280,6 +1368,7 @@ def test_molgrid_data_parameter_none_without_dataframe(simple_mol):
     assert grid.information_fields == []
 
 
+@requires_openeye
 def test_molgrid_prepare_data_includes_info_fields(mol_with_sd_data):
     """Test _prepare_data includes info_fields."""
     from cnotebook import MolGrid
@@ -1292,6 +1381,7 @@ def test_molgrid_prepare_data_includes_info_fields(mol_with_sd_data):
     assert data[0]["info_fields"]["MW"] == "46.07"
 
 
+@requires_openeye
 def test_molgrid_info_tooltip_displays_data_fields(mol_with_sd_data):
     """Test info tooltip displays data fields from the data parameter."""
     from cnotebook import MolGrid
@@ -1308,6 +1398,7 @@ def test_molgrid_info_tooltip_displays_data_fields(mol_with_sd_data):
 # Cluster Parameter Tests
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_cluster_parameter_string():
     """Test cluster parameter accepts a column name string."""
     import pandas as pd
@@ -1325,6 +1416,7 @@ def test_molgrid_cluster_parameter_string():
     assert grid.cluster_counts is True  # Default
 
 
+@requires_openeye
 def test_molgrid_cluster_parameter_dict():
     """Test cluster parameter accepts a dict mapping."""
     from openeye import oechem
@@ -1340,6 +1432,7 @@ def test_molgrid_cluster_parameter_dict():
     assert grid.cluster == cluster_map
 
 
+@requires_openeye
 def test_molgrid_cluster_counts_parameter():
     """Test cluster_counts parameter can be set to False."""
     import pandas as pd
@@ -1356,6 +1449,7 @@ def test_molgrid_cluster_counts_parameter():
     assert grid.cluster_counts is False
 
 
+@requires_openeye
 def test_molgrid_cluster_string_requires_dataframe():
     """Test cluster string parameter requires a DataFrame."""
     import pytest
@@ -1370,6 +1464,7 @@ def test_molgrid_cluster_string_requires_dataframe():
         MolGrid([mol], cluster="cluster_id")
 
 
+@requires_openeye
 def test_molgrid_cluster_string_validates_column():
     """Test cluster string parameter validates column exists."""
     import pandas as pd
@@ -1387,6 +1482,7 @@ def test_molgrid_cluster_string_validates_column():
         MolGrid([mol], dataframe=df, mol_col="mol", cluster="nonexistent")
 
 
+@requires_openeye
 def test_molgrid_cluster_invalid_type():
     """Test cluster parameter rejects invalid types."""
     import pytest
@@ -1405,6 +1501,7 @@ def test_molgrid_cluster_invalid_type():
 # Cluster Data Preparation Tests
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_prepare_data_includes_cluster():
     """Test _prepare_data includes cluster value for each item."""
     import pandas as pd
@@ -1431,6 +1528,7 @@ def test_molgrid_prepare_data_includes_cluster():
     assert data[2]["cluster"] == "Active"
 
 
+@requires_openeye
 def test_molgrid_prepare_data_cluster_with_dict():
     """Test _prepare_data uses dict mapping for cluster labels."""
     import pandas as pd
@@ -1458,6 +1556,7 @@ def test_molgrid_prepare_data_cluster_with_dict():
     assert data[1]["cluster"] == "Inactive"
 
 
+@requires_openeye
 def test_molgrid_prepare_data_cluster_none_value():
     """Test _prepare_data handles None/NaN cluster values."""
     import numpy as np
@@ -1484,6 +1583,7 @@ def test_molgrid_prepare_data_cluster_none_value():
     assert data[1]["cluster"] == "Uncategorized"
 
 
+@requires_openeye
 def test_molgrid_no_cluster_field_when_disabled():
     """Test _prepare_data does not include cluster when cluster=None."""
     from openeye import oechem
@@ -1503,6 +1603,7 @@ def test_molgrid_no_cluster_field_when_disabled():
 # Cluster HTML Output Tests
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_html_contains_cluster_data():
     """Test HTML contains cluster metadata when cluster is enabled."""
     import pandas as pd
@@ -1529,6 +1630,7 @@ def test_molgrid_html_contains_cluster_data():
     assert '"cluster":"Inactive"' in html
 
 
+@requires_openeye
 def test_molgrid_html_cluster_counts():
     """Test HTML contains cluster counts when cluster_counts=True."""
     import pandas as pd
@@ -1556,6 +1658,7 @@ def test_molgrid_html_cluster_counts():
     assert '"cluster_labels":["Active","Inactive"]' in html
 
 
+@requires_openeye
 def test_molgrid_html_no_cluster_data_when_disabled():
     """Test HTML does not contain cluster data when cluster=None."""
     from openeye import oechem
@@ -1577,6 +1680,7 @@ def test_molgrid_html_no_cluster_data_when_disabled():
 # Cluster Integration Tests
 # ============================================================================
 
+@requires_openeye
 def test_molgrid_cluster_full_workflow():
     """Integration test for cluster filtering workflow."""
     import pandas as pd
@@ -1628,6 +1732,7 @@ def test_molgrid_cluster_full_workflow():
     assert '"property":"A"' in html
 
 
+@requires_openeye
 def test_molgrid_cluster_dict_mapping():
     """Test cluster with dict value mapping."""
     import pandas as pd
@@ -1659,6 +1764,7 @@ def test_molgrid_cluster_dict_mapping():
     assert "molgrid-cluster" in html
 
 
+@requires_openeye
 def test_molgrid_cluster_without_counts():
     """Test cluster with counts disabled."""
     import pandas as pd
@@ -1704,6 +1810,7 @@ def _mol(smiles="CCO", title=None):
     return mol
 
 
+@requires_openeye
 def test_constructor_has_no_display_side_effect(capsys, monkeypatch):
     """Test construction renders nothing, displays nothing and creates no widget."""
     import cnotebook.grid.grid as grid_module
@@ -1716,6 +1823,7 @@ def test_constructor_has_no_display_side_effect(capsys, monkeypatch):
     assert grid._widget is None
 
 
+@requires_openeye
 def test_grid_module_imports_without_pandas():
     """Test the grid module imports and renders static HTML without pandas, anywidget or IPython."""
     import subprocess
@@ -1738,6 +1846,7 @@ def test_grid_module_imports_without_pandas():
     assert out.stdout.strip().endswith("True")
 
 
+@requires_openeye
 def test_none_molecule_renders_placeholder():
     """Test None and empty molecules produce empty SMILES and a placeholder image."""
     from cnotebook.grid import MolGrid
@@ -1750,6 +1859,7 @@ def test_none_molecule_renders_placeholder():
     assert grid.render_item(2)
 
 
+@requires_openeye
 def test_invalid_smarts_reports_error():
     """Test search_smarts returns matches plus an error message for invalid patterns."""
     from cnotebook.grid import MolGrid
@@ -1760,6 +1870,7 @@ def test_invalid_smarts_reports_error():
     assert matches == [] and "SMARTS" in error
 
 
+@requires_openeye
 def test_search_smarts_does_not_mutate_source_molecules():
     """Test SMARTS searching perceives a copy and leaves the caller's molecule alone."""
     from cnotebook.grid import MolGrid
@@ -1781,6 +1892,7 @@ def test_search_smarts_does_not_mutate_source_molecules():
     assert oechem.OEWriteMolToBytes("oeb", benzene) == bytes_before
 
 
+@requires_openeye
 def test_cluster_mapping_and_sequence_forms():
     """Test cluster labels from a sequence, an index mapping and a DataFrame column."""
     import pandas as pd
@@ -1796,6 +1908,7 @@ def test_cluster_mapping_and_sequence_forms():
         MolGrid(mols, cluster=["only-two", "labels"])
 
 
+@requires_openeye
 def test_non_string_column_labels():
     """Test non-string DataFrame column labels become string field names."""
     import pandas as pd
@@ -1808,6 +1921,7 @@ def test_non_string_column_labels():
     assert grid.to_html()
 
 
+@requires_openeye
 def test_colliding_column_labels_rejected():
     """Test column labels that become the same field name are rejected, not silently merged."""
     import pandas as pd
@@ -1829,6 +1943,7 @@ def test_colliding_column_labels_rejected():
     assert grid.items()[0]["fields"] == {"Name": "a", "7": "1"}
 
 
+@requires_openeye
 def test_field_names_never_resolve_to_the_molecule_column():
     """Test a data column keeps its field when the molecule column stringifies the same."""
     import pandas as pd
@@ -1856,6 +1971,7 @@ def test_field_names_never_resolve_to_the_molecule_column():
         assert grid.search_fields == ["0"] and grid.information_fields == ["0"]
 
 
+@requires_openeye
 def test_render_cache_and_revision_on_set_render_options(monkeypatch):
     """Test the render cache serves repeats, evicts by recency and is cleared by option changes."""
     import cnotebook.grid.grid as grid_module
@@ -1893,6 +2009,7 @@ def test_render_cache_and_revision_on_set_render_options(monkeypatch):
     assert "data:image/png" in grid.render_item(0)
 
 
+@requires_openeye
 def test_set_render_options_applies_atomically():
     """Test a rejected render option leaves attributes, cached images and revision untouched."""
     from cnotebook.grid import MolGrid
@@ -1913,6 +2030,7 @@ def test_set_render_options_applies_atomically():
     assert grid.image_format == "png" and grid.revision == 1 and not grid._images
 
 
+@requires_openeye
 def test_config_defaults_and_theme_validation(monkeypatch):
     """Test configured defaults apply, explicit arguments win and themes are validated."""
     from cnotebook import config as cn_config
@@ -1930,6 +2048,7 @@ def test_config_defaults_and_theme_validation(monkeypatch):
         MolGrid([_mol()], theme="sepia")
 
 
+@requires_openeye
 def test_display_mode_snapshotted_at_construction_molgrid(monkeypatch):
     """Test the display mode is captured at construction, not at display time."""
     from cnotebook import config as cn_config
@@ -1945,6 +2064,7 @@ def test_display_mode_snapshotted_at_construction_molgrid(monkeypatch):
         cn_config.configure(display_mode="widget")
 
 
+@requires_openeye
 def test_badges_sort_and_fields_in_items():
     """Test items carry badge strings, DataFrame fields and the initial sort."""
     import pandas as pd
@@ -1959,6 +2079,7 @@ def test_badges_sort_and_fields_in_items():
     assert grid.sort_by == ("MW", True)
 
 
+@requires_openeye
 def test_grid_is_collectable_after_close():
     """Test a closed grid is garbage collected (no global registry keeps it alive)."""
     import gc
@@ -1974,6 +2095,7 @@ def test_grid_is_collectable_after_close():
     assert ref() is None
 
 
+@requires_openeye
 def test_grid_does_not_mutate_source_molecules():
     """Test rendering leaves the caller's 3D molecule untouched."""
     from openeye import oeomega
@@ -1989,6 +2111,7 @@ def test_grid_does_not_mutate_source_molecules():
     assert mol.GetDimension() == 3
 
 
+@requires_openeye
 def test_widget_config_shape_and_branches():
     """Test widget_config reports the E1 config shape for both populated and bare grids."""
     import pandas as pd
@@ -2062,6 +2185,7 @@ def test_widget_config_shape_and_branches():
 # Widget protocol, display modes and the static document
 # ============================================================================
 
+@requires_openeye
 def test_widget_protocol_visible_images_selection_and_smarts():
     """Test the widget pre-renders two pages, serves images on demand and answers SMARTS."""
     pytest.importorskip("anywidget")
@@ -2127,6 +2251,7 @@ def test_widget_traits_match_the_e1_contract():
     assert suppressed == {"visible", "smarts_request"}
 
 
+@requires_openeye
 def test_browser_written_traits_are_not_echoed_back(monkeypatch):
     """Test the echo reaches selection, which Python writes too, and nothing else."""
     pytest.importorskip("anywidget")
@@ -2168,6 +2293,7 @@ def _failing_render(grid, monkeypatch, *bad):
     monkeypatch.setattr(grid, "render_item", render_item)
 
 
+@requires_openeye
 def test_a_render_failure_is_reported_to_the_front_end_as_text(monkeypatch):
     """Test a depiction failure sets the error trait instead of leaving blank cards."""
     pytest.importorskip("anywidget")
@@ -2183,6 +2309,7 @@ def test_a_render_failure_is_reported_to_the_front_end_as_text(monkeypatch):
     assert "2" not in widget.images
 
 
+@requires_openeye
 def test_one_unrenderable_molecule_does_not_cost_the_page_around_it(monkeypatch):
     """Test the molecules that can be drawn are published even when one cannot."""
     pytest.importorskip("anywidget")
@@ -2198,6 +2325,7 @@ def test_one_unrenderable_molecule_does_not_cost_the_page_around_it(monkeypatch)
     assert widget.error == "Could not render molecules 2: depiction failed"
 
 
+@requires_openeye
 def test_a_failure_in_the_initial_window_still_produces_a_widget(monkeypatch):
     """Test the first render is guarded too, so a bad molecule is reported, not raised."""
     pytest.importorskip("anywidget")
@@ -2222,6 +2350,7 @@ def test_a_failure_in_the_initial_window_still_produces_a_widget(monkeypatch):
     assert set(widget.images) == {"1"}
 
 
+@requires_openeye
 def test_one_view_cannot_clear_another_views_render_failure(monkeypatch):
     """Test the banner follows the outstanding failures, not the last window reported."""
     pytest.importorskip("anywidget")
@@ -2241,6 +2370,7 @@ def test_one_view_cannot_clear_another_views_render_failure(monkeypatch):
     assert widget.error == "Could not render molecules 2: depiction failed"
 
 
+@requires_openeye
 def test_a_failure_that_renders_on_a_retry_takes_its_banner_away(monkeypatch):
     """Test a resolved failure clears the banner and a cached page keeps it clear."""
     pytest.importorskip("anywidget")
@@ -2262,6 +2392,7 @@ def test_a_failure_that_renders_on_a_retry_takes_its_banner_away(monkeypatch):
     assert widget.error == ""
 
 
+@requires_openeye
 def test_a_revision_push_forgets_the_previous_revisions_failures(monkeypatch):
     """Test new render options retry every molecule, so old failures stop being reported."""
     pytest.importorskip("anywidget")
@@ -2280,6 +2411,7 @@ def test_a_revision_push_forgets_the_previous_revisions_failures(monkeypatch):
     assert widget.error == "" and set(widget.images) == {"2"}
 
 
+@requires_openeye
 def test_widget_answers_each_view_with_its_own_token_and_drops_malformed_requests():
     """Test every SMARTS answer echoes the asking view and malformed requests are ignored."""
     pytest.importorskip("anywidget")
@@ -2305,6 +2437,7 @@ def test_widget_answers_each_view_with_its_own_token_and_drops_malformed_request
     assert widget.smarts_result == {"seq": 1, "view": "view-b", "matches": [0], "error": None}
 
 
+@requires_openeye
 def test_revision_push_clears_images_then_republishes_config_and_the_visible_window():
     """Test a render-option change drops stale images, republishes config and re-renders."""
     pytest.importorskip("anywidget")
@@ -2333,6 +2466,7 @@ def test_revision_push_clears_images_then_republishes_config_and_the_visible_win
     assert events[3][1]["image_width"] == 310
 
 
+@requires_openeye
 def test_images_arrive_as_a_new_dict_that_keeps_the_earlier_renders():
     """Test on-demand images are merged into a new dict instead of mutated in place."""
     pytest.importorskip("anywidget")
@@ -2350,6 +2484,7 @@ def test_images_arrive_as_a_new_dict_that_keeps_the_earlier_renders():
     assert widget.images is not first and set(first) == {"0", "1"}
 
 
+@requires_openeye
 def test_a_widget_keeps_its_grid_alive():
     """Test a grid nothing else refers to still renders and searches for its widget."""
     pytest.importorskip("anywidget")
@@ -2370,6 +2505,7 @@ def test_a_widget_keeps_its_grid_alive():
     assert widget.selection == [1]
 
 
+@requires_openeye
 def test_closing_a_grid_releases_it_and_its_widget():
     """Test close() lets a displayed grid and its widget be collected."""
     pytest.importorskip("anywidget")
@@ -2389,6 +2525,7 @@ def test_closing_a_grid_releases_it_and_its_widget():
     assert grid_ref() is None and widget_ref() is None
 
 
+@requires_openeye
 def test_a_closed_widget_releases_its_grid_and_stops_operating_it():
     """Test a widget kept after close() neither holds nor answers for its grid."""
     pytest.importorskip("anywidget")
@@ -2416,6 +2553,7 @@ def test_a_closed_widget_releases_its_grid_and_stops_operating_it():
     assert widget.selection == [2]
 
 
+@requires_openeye
 def test_closing_a_widget_twice_is_harmless():
     """Test close() is idempotent, as a grid closing its own widget already assumes."""
     pytest.importorskip("anywidget")
@@ -2431,6 +2569,7 @@ def test_closing_a_widget_twice_is_harmless():
     assert widget._grid_observers == []
 
 
+@requires_openeye
 def test_selection_assigned_from_python_reaches_the_front_end():
     """Test grid.selection is the displayed selection, not a value only Python reads."""
     pytest.importorskip("anywidget")
@@ -2456,6 +2595,7 @@ def test_selection_assigned_from_python_reaches_the_front_end():
     assert widget.selection == [1]
 
 
+@requires_openeye
 def test_selection_rejects_values_that_are_not_molecule_indices():
     """Test a mistyped selection is refused rather than silently selecting nothing."""
     from cnotebook.grid import MolGrid
@@ -2482,6 +2622,7 @@ def test_selection_rejects_values_that_are_not_molecule_indices():
     assert grid.selection == [0, 1]
 
 
+@requires_openeye
 def test_initial_state_carries_only_two_pages_of_images():
     """Test widget creation renders the first two pages and indexes every molecule."""
     pytest.importorskip("anywidget")
@@ -2492,6 +2633,7 @@ def test_initial_state_carries_only_two_pages_of_images():
     assert len(grid.widget.items) == 200
 
 
+@requires_openeye
 def test_display_modes_and_static_fallback(monkeypatch):
     """Test widget mode returns the widget and falls back to static without anywidget."""
     pytest.importorskip("anywidget")
@@ -2514,6 +2656,7 @@ def test_display_modes_and_static_fallback(monkeypatch):
         assert hasattr(other.display(static=False), "_repr_html_")
 
 
+@requires_openeye
 def test_display_static_creates_no_widget(monkeypatch):
     """Test the static path never imports anywidget and never builds a widget."""
     import sys
@@ -2532,6 +2675,7 @@ def test_display_static_creates_no_widget(monkeypatch):
     assert hasattr(out, "_repr_html_") and grid._widget is None
 
 
+@requires_openeye
 def test_display_without_a_front_end_returns_the_static_output():
     """Test display() falls back to the document when no kernel front end can draw a widget."""
     from cnotebook.grid import MolGrid
@@ -2542,6 +2686,7 @@ def test_display_without_a_front_end_returns_the_static_output():
     assert hasattr(out, "_repr_html_") and grid._widget is None
 
 
+@requires_openeye
 def test_display_is_wrapped_for_marimo():
     """Test marimo gets mo.Html for the document and mo.ui.anywidget for the widget."""
     pytest.importorskip("anywidget")
@@ -2563,6 +2708,7 @@ def test_display_is_wrapped_for_marimo():
     assert live is mock_mo.ui.anywidget.return_value
 
 
+@requires_openeye
 def test_static_html_escapes_script_and_attribute_payloads():
     """Test hostile titles and field values cannot break out of the embedded payload."""
     import pandas as pd
@@ -2583,6 +2729,7 @@ def test_static_html_escapes_script_and_attribute_payloads():
     assert html_doc.count("</script>") == 2
 
 
+@requires_openeye
 def test_static_display_never_interpolates_the_grid_name():
     """Test the grid name never reaches the static output, hostile or not."""
     from cnotebook.grid import MolGrid
@@ -2593,6 +2740,7 @@ def test_static_display_never_interpolates_the_grid_name():
     assert 'onload="alert(1)"' not in html_out and hostile not in html_out
 
 
+@requires_openeye
 def test_to_html_warns_above_static_max_items():
     """Test the static export warns when it embeds more molecules than the threshold."""
     from cnotebook.core.errors import CNotebookWarning
@@ -2603,6 +2751,7 @@ def test_to_html_warns_above_static_max_items():
         grid.to_html()
 
 
+@requires_openeye
 def test_to_html_embeds_the_front_end_module_the_stylesheet_and_every_image():
     """Test the static document is self-contained and boots the front end in static mode."""
     from cnotebook.grid import MolGrid
@@ -2619,6 +2768,7 @@ def test_to_html_embeds_the_front_end_module_the_stylesheet_and_every_image():
     assert '"images":{"0":' in html_doc
 
 
+@requires_openeye
 def test_selection_frame_pandas_and_polars_and_error():
     """Test selection_frame returns the selected rows of either frame kind."""
     pytest.importorskip("anywidget")
@@ -2642,6 +2792,7 @@ def test_selection_frame_pandas_and_polars_and_error():
         MolGrid([_mol()]).selection_frame()
 
 
+@requires_openeye
 def test_save_writes_static_document(tmp_path):
     """Test save writes the static document and returns its path."""
     from cnotebook.grid import MolGrid
@@ -2651,6 +2802,7 @@ def test_save_writes_static_document(tmp_path):
     assert out.read_text().startswith("<!DOCTYPE html>")
 
 
+@requires_openeye
 def test_save_is_durable_and_checks_the_destination(tmp_path, monkeypatch):
     """Test an interrupted save keeps the previous document and leaves nothing behind."""
     import os
@@ -2684,6 +2836,7 @@ def test_save_is_durable_and_checks_the_destination(tmp_path, monkeypatch):
         MolGrid([_mol()]).save(tmp_path / "missing" / "grid.html")
 
 
+@requires_openeye
 def test_search_smarts_skips_query_molecules():
     """Test a query molecule in the grid is skipped instead of aborting the interpreter."""
     from cnotebook.grid import MolGrid
@@ -2699,6 +2852,7 @@ def test_search_smarts_skips_query_molecules():
     assert matches == [0] and error is None
 
 
+@requires_openeye
 def test_static_path_runs_with_anywidget_blocked():
     """Test the grid module, the item index, the document and save need no anywidget."""
     import subprocess
@@ -2730,6 +2884,7 @@ def test_static_path_runs_with_anywidget_blocked():
     assert out.stdout.strip().endswith("OK")
 
 
+@requires_openeye
 def test_static_document_has_no_legacy_assets(simple_mol):
     """Test neither the document nor the module keeps anything of the List.js front end."""
     from cnotebook import MolGrid
@@ -2757,10 +2912,12 @@ class TestMolGridEngine:
         roots |= {(node.module or "").split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
         assert not roots & {"openeye", "rdkit"}
 
+    @requires_openeye
     def test_reference_scale_is_openeye_default(self):
         """structure_scale multiplies OpenEye's default bond length."""
         assert grid_module._REFERENCE_SCALE == oedepict.OEScale_Default
 
+    @requires_openeye
     def test_fitting_scale_matches_4x(self):
         """The fit is measured on default options, the card size, a 3% margin and no title."""
         grid = MolGrid([_long_mol()], width=200, height=150)
@@ -2774,6 +2931,7 @@ class TestMolGridEngine:
         expected = min(grid._baseline_scale, oedepict.OE2DMolDisplay(prepared, opts).GetScale())
         assert grid._fitting_scale(prepared) == pytest.approx(expected)
 
+    @requires_openeye
     def test_shrunk_molecules_get_thinner_bonds(self):
         """A molecule shrunk to fit draws bonds thinner than the default, never below 1."""
         grid = MolGrid([_long_mol()], width=200, height=150, bond_width_scaling=True)
@@ -2782,6 +2940,7 @@ class TestMolGridEngine:
         widths = {bond.GetBgnPen().GetLineWidth() for bond in display.GetBondDisplays()}
         assert widths and all(1.0 <= width < 2.0 for width in widths)
 
+    @requires_openeye
     def test_has_substructure_leaves_the_molecule_unchanged(self):
         """The search runs on a copy, so perception on the caller's molecule is untouched."""
         engine = get_engine("openeye")
@@ -2791,12 +2950,14 @@ class TestMolGridEngine:
         assert engine.has_substructure(mol, engine.from_smarts("c1ccccc1"))
         assert not any(atom.IsAromatic() for atom in mol.GetAtoms())
 
+    @requires_openeye
     def test_search_reports_invalid_smarts(self):
         """An unparsable pattern returns no indices and a message."""
         grid = MolGrid([_long_mol()])
         assert grid.search_smarts("C(((") == ([], "Invalid SMARTS pattern: C(((")
 
 
+@requires_openeye
 def test_molgrid_follows_the_global_style(simple_mol):
     """A style set on the global context reaches the grid's molecules, as it reaches every other render."""
     from cnotebook.context import cnotebook_context

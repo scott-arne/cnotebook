@@ -4,8 +4,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-oechem = pytest.importorskip("openeye.oechem")
-from openeye import oedepict
+try:
+    from openeye import oechem, oedepict
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = oedepict = None
 
 from cnotebook.context import CNotebookContext
 from cnotebook.render import (
@@ -23,6 +26,7 @@ from cnotebook.render import (
     render_exceeds_max_heavy_atoms,
     render_invalid_molecule,
 )
+from tests.conftest import requires_openeye
 
 
 class TestCreateImgTag:
@@ -97,6 +101,7 @@ class TestCreateImgTag:
 class TestOedispToHtml:
     """Test the oedisp_to_html function"""
 
+    @requires_openeye
     @patch('openeye.oedepict.OEWriteImageToString')
     @patch('openeye.oedepict.OERenderMolecule')
     @patch('openeye.oedepict.OEImage')
@@ -127,6 +132,7 @@ class TestOedispToHtml:
         mock_create_img.assert_called_once()
         assert result == '<img>test</img>'
 
+    @requires_openeye
     @patch('openeye.oedepict.OEWriteImageToString')
     @patch('openeye.oedepict.OERenderMolecule')
     @patch('openeye.oedepict.OEImage')
@@ -153,6 +159,7 @@ class TestOedispToHtml:
         assert call_args[0][0] == 150  # display width
         assert call_args[0][1] == 150  # display height
 
+    @requires_openeye
     @patch('openeye.oedepict.OEWriteImageToString')
     @patch('openeye.oedepict.OERenderMolecule')
     @patch('openeye.oedepict.OEImage')
@@ -175,6 +182,7 @@ class TestOedispToHtml:
         assert call_args[0][0] == 150   # display width = ctx.width
         assert call_args[0][1] == 75.0  # display height = 300 * (150/600)
 
+    @requires_openeye
     @patch('openeye.oedepict.OEWriteImageToString')
     @patch('openeye.oedepict.OERenderMolecule')
     @patch('openeye.oedepict.OEImage')
@@ -197,6 +205,7 @@ class TestOedispToHtml:
         assert call_args[0][0] == 300.0  # display width = 600 * (150/300)
         assert call_args[0][1] == 150    # display height = ctx.height
 
+    @requires_openeye
     @patch('openeye.oedepict.OEWriteImageToString')
     @patch('openeye.oedepict.OERenderMolecule')
     @patch('openeye.oedepict.OEImage')
@@ -223,6 +232,7 @@ class TestOedispToHtml:
 class TestRenderEmptyMessage:
     """Test render_empty_molecule and render_invalid_molecule functions"""
     
+    @requires_openeye
     @patch('cnotebook.core.render.create_img_tag')
     def test_render_empty_molecule_basic(self, mock_create_img):
         """Test rendering empty molecule message"""
@@ -240,6 +250,7 @@ class TestRenderEmptyMessage:
         assert call_args.kwargs["explicit_height"] is True
         assert result == '<img>empty</img>'
     
+    @requires_openeye
     @patch('cnotebook.core.render.create_img_tag')
     def test_render_invalid_molecule_basic(self, mock_create_img):
         """Test rendering invalid molecule message"""
@@ -261,6 +272,7 @@ class TestRenderEmptyMessage:
 class TestRenderExceedsMaxHeavyAtoms:
     """Test render_exceeds_max_heavy_atoms and _create_exceeds_heavy_atoms_image functions"""
 
+    @requires_openeye
     @patch('openeye.oedepict.OEImage')
     def test_create_image_draws_two_lines(self, mock_oeimage):
         """Test that the helper draws error text on two lines"""
@@ -282,6 +294,7 @@ class TestRenderExceedsMaxHeavyAtoms:
         assert draw_calls[0][0][1] == "Exceeds Max Heavy Atoms"
         assert draw_calls[1][0][1] == "for Rendering"
 
+    @requires_openeye
     @patch('openeye.oedepict.OEImage')
     def test_create_image_with_title(self, mock_oeimage):
         """Test that the helper draws the molecule title when ctx.title is True"""
@@ -301,6 +314,7 @@ class TestRenderExceedsMaxHeavyAtoms:
         assert draw_calls[1][0][1] == "for Rendering"
         assert draw_calls[2][0][1] == "MyMolecule"
 
+    @requires_openeye
     @patch('openeye.oedepict.OEImage')
     def test_create_image_title_enabled_but_empty(self, mock_oeimage):
         """Test that no title is drawn when molecule title is empty"""
@@ -316,6 +330,7 @@ class TestRenderExceedsMaxHeavyAtoms:
 
         assert mock_image.DrawText.call_count == 2
 
+    @requires_openeye
     @patch('cnotebook.core.render.oeimage_to_html')
     @patch('cnotebook.core.render._create_exceeds_heavy_atoms_image')
     def test_render_exceeds_max_heavy_atoms(self, mock_create_image, mock_image_to_html):
@@ -339,6 +354,7 @@ class TestRenderExceedsMaxHeavyAtoms:
 class TestOemolToDisp:
     """Test the oemol_to_disp function - basic functionality"""
 
+    @requires_openeye
     def test_oemol_to_disp_2d_molecule(self):
         """A 2D molecule keeps its coordinates on the copy; the source is untouched."""
         mol = oechem.OEGraphMol()
@@ -353,6 +369,7 @@ class TestOemolToDisp:
         assert [tuple(mol.GetCoords(atom)) for atom in mol.GetAtoms()] == before
         assert disp._cnotebook_owner is not mol
 
+    @requires_openeye
     def test_oemol_to_disp_3d_molecule(self):
         """A 3D molecule is depicted from a 2D copy; the source keeps its 3D coordinates."""
         mol = oechem.OEGraphMol()
@@ -370,6 +387,7 @@ class TestOemolToDisp:
 class TestOemolToImage:
     """Test the oemol_to_image function"""
 
+    @requires_openeye
     @patch('openeye.oechem.OECount')
     @patch('openeye.oedepict.OERenderMolecule')
     @patch('openeye.oedepict.OEImage')
@@ -397,6 +415,7 @@ class TestOemolToImage:
         mock_render.assert_called_once_with(mock_image, mock_disp)
         assert result == mock_image
 
+    @requires_openeye
     @patch('openeye.oedepict.OEImage')
     def test_empty_molecule(self, mock_oeimage):
         """Test converting empty molecule to OEImage with placeholder text"""
@@ -417,6 +436,7 @@ class TestOemolToImage:
         assert draw_text_args[1] == "Empty Molecule"
         assert result == mock_image
 
+    @requires_openeye
     @patch('openeye.oedepict.OEImage')
     def test_invalid_molecule(self, mock_oeimage):
         """Test converting invalid molecule (with atoms) to OEImage"""
@@ -437,6 +457,7 @@ class TestOemolToImage:
         assert draw_text_args[1] == "Invalid Molecule"
         assert result == mock_image
 
+    @requires_openeye
     @patch('cnotebook.core.render._create_exceeds_heavy_atoms_image')
     @patch('openeye.oechem.OECount')
     def test_exceeds_max_heavy_atoms(self, mock_oecount, mock_create_image):
@@ -455,6 +476,7 @@ class TestOemolToImage:
         mock_create_image.assert_called_once_with(mock_mol, ctx=ctx)
         assert result == mock_image
 
+    @requires_openeye
     @patch('openeye.oedepict.OERenderMolecule')
     @patch('openeye.oedepict.OEImage')
     @patch('cnotebook.core.render.oemol_to_disp')
@@ -480,6 +502,7 @@ class TestOemolToImage:
         mock_to_disp.assert_called_once_with(mock_mol, ctx=ctx)
         assert result == mock_image
 
+    @requires_openeye
     @patch('openeye.oedepict.OERenderMolecule')
     @patch('openeye.oedepict.OEImage')
     @patch('cnotebook.core.render.oemol_to_disp')
@@ -507,6 +530,7 @@ class TestOemolToImage:
 class TestOemolToHtml:
     """Test the oemol_to_html function"""
 
+    @requires_openeye
     @patch('cnotebook.core.render._depiction_on')
     def test_oemol_to_html_delegates(self, mock_make_depiction):
         """Test that oemol_to_html builds the depiction on the OpenEye engine for valid molecules"""
@@ -534,6 +558,7 @@ class TestOemolToHtml:
 class TestOeduToImage:
     """Test the oedu_to_image function"""
 
+    @requires_openeye
     @patch('cnotebook.engines.openeye.design_units._draw_label')
     @patch('openeye.oedepict.OERenderMolecule')
     @patch('openeye.oedepict.OEImage')
@@ -566,6 +591,7 @@ class TestOeduToImage:
         mock_draw_label.assert_called_once_with(mock_image, scale=1.0)
         assert result == mock_image
 
+    @requires_openeye
     @patch('openeye.oedepict.OEImage')
     @patch('cnotebook.core.render.oedu_to_disp')
     def test_apo_no_ligand(self, mock_oedu_to_disp, mock_oeimage):
@@ -584,6 +610,7 @@ class TestOeduToImage:
         assert texts == ["OEDesignUnit", "Apo DesignUnit"]
         assert result == mock_image
 
+    @requires_openeye
     @patch('openeye.oedepict.OEImage')
     @patch('cnotebook.core.render.oedu_to_disp')
     def test_apo_uses_context_dimensions(self, mock_oedu_to_disp, mock_oeimage):
@@ -603,6 +630,7 @@ class TestOeduToImage:
 class TestOeduToHtml:
     """Test the oedu_to_html function"""
 
+    @requires_openeye
     @patch('cnotebook.core.render.oeimage_to_html')
     @patch('cnotebook.core.render.oedu_to_image')
     @patch('cnotebook.core.render.oedu_to_disp')
@@ -632,6 +660,7 @@ class TestOeduToHtml:
 class TestOeimageToHtml:
     """Test the oeimage_to_html function"""
 
+    @requires_openeye
     @patch('openeye.oedepict.OEWriteImageToString')
     @patch('cnotebook.core.render.create_img_tag')
     def test_oeimage_to_html_basic(self, mock_create_img, mock_write_image):
@@ -656,6 +685,7 @@ class TestOeimageToHtml:
         assert call_args[0][1] == 300  # height
         assert result == '<img>image</img>'
 
+    @requires_openeye
     @patch('openeye.oedepict.OEWriteImageToString')
     @patch('cnotebook.core.render.create_img_tag')
     def test_oeimage_to_html_uses_ctx_dimensions(self, mock_create_img, mock_write_image):
@@ -675,6 +705,7 @@ class TestOeimageToHtml:
         assert call_args[0][0] == 200  # display width
         assert call_args[0][1] == 200  # display height
 
+    @requires_openeye
     @patch('openeye.oedepict.OEWriteImageToString')
     @patch('cnotebook.core.render.create_img_tag')
     def test_oeimage_to_html_width_only_scales_height(self, mock_create_img, mock_write_image):
@@ -694,6 +725,7 @@ class TestOeimageToHtml:
         assert call_args[0][0] == 200    # display width = ctx.width
         assert call_args[0][1] == 100.0  # display height = 200 * (200/400)
 
+    @requires_openeye
     @patch('openeye.oedepict.OEWriteImageToString')
     @patch('cnotebook.core.render.create_img_tag')
     def test_oeimage_to_html_height_only_scales_width(self, mock_create_img, mock_write_image):
@@ -713,6 +745,7 @@ class TestOeimageToHtml:
         assert call_args[0][0] == 200.0  # display width = 400 * (100/200)
         assert call_args[0][1] == 100    # display height = ctx.height
 
+    @requires_openeye
     @patch('openeye.oedepict.OEWriteImageToString')
     @patch('cnotebook.core.render.create_img_tag')
     def test_oeimage_to_html_default_uses_intrinsic(self, mock_create_img, mock_write_image):
@@ -757,6 +790,7 @@ def _omega_3d(smiles="CCO"):
     return mol
 
 
+@requires_openeye
 def test_oemol_to_html_does_not_mutate_input():
     mol = _omega_3d()
     atoms = mol.NumAtoms()
@@ -765,6 +799,7 @@ def test_oemol_to_html_does_not_mutate_input():
     assert mol.NumAtoms() == atoms
 
 
+@requires_openeye
 def test_prepare_depiction_copy_returns_copy_with_2d_coords():
     from cnotebook.core.render import prepare_depiction_copy
     mol = _omega_3d()
@@ -774,6 +809,7 @@ def test_prepare_depiction_copy_returns_copy_with_2d_coords():
     assert mol.GetDimension() == 3
 
 
+@requires_openeye
 def test_prepare_depiction_copy_keeps_existing_2d_coordinates():
     from cnotebook.core.render import prepare_depiction_copy
     mol = oechem.OEGraphMol()
@@ -785,6 +821,7 @@ def test_prepare_depiction_copy_keeps_existing_2d_coordinates():
     assert [tuple(round(v, 3) for v in c) for c in before] == [tuple(round(v, 3) for v in c) for c in after]
 
 
+@requires_openeye
 def test_make_depiction_attaches_owner():
     from cnotebook.core.render import Depiction, make_depiction
     mol = oechem.OEGraphMol()
@@ -795,6 +832,7 @@ def test_make_depiction_attaches_owner():
     assert dep.mol is not mol
 
 
+@requires_openeye
 def test_oemol_to_disp_keeps_owner_alive():
     import gc
     mol = oechem.OEGraphMol()
@@ -807,6 +845,7 @@ def test_oemol_to_disp_keeps_owner_alive():
     assert len(oedepict.OEWriteImageToString("png", image)) > 0
 
 
+@requires_openeye
 def test_oedu_to_disp_returns_depiction():
     import os
 
@@ -827,6 +866,7 @@ def test_oedu_to_disp_returns_depiction():
     assert image.GetWidth() > 0
 
 
+@requires_openeye
 def test_oedu_to_disp_apo_returns_none():
     class ApoDU:
         def GetLigand(self, lig):
@@ -860,6 +900,7 @@ def test_placeholder_size_falls_back_to_defaults():
     assert placeholder_size(ctx) == (120, 200)
 
 
+@requires_openeye
 def test_placeholders_with_none_or_zero_min_sizes():
     from cnotebook.core.render import (
         render_empty_molecule,
@@ -879,6 +920,7 @@ def test_placeholders_with_none_or_zero_min_sizes():
         ctx.min_width = 0
 
 
+@requires_openeye
 def test_png_rendered_at_device_pixel_ratio():
     from cnotebook.core.render import oemol_to_html
     mol = oechem.OEGraphMol()
@@ -889,6 +931,7 @@ def test_png_rendered_at_device_pixel_ratio():
     assert width_px == 2 * _css_width(html)
 
 
+@requires_openeye
 def test_svg_ignores_device_pixel_ratio():
     from cnotebook.core.render import oemol_to_html
     mol = oechem.OEGraphMol()
@@ -898,6 +941,7 @@ def test_svg_ignores_device_pixel_ratio():
     assert "<svg" in html
 
 
+@requires_openeye
 def test_html_wrapper_respects_max_dimensions():
     from cnotebook.core.render import oeimage_to_html
     image = oedepict.OEImage(800, 600)
@@ -906,6 +950,7 @@ def test_html_wrapper_respects_max_dimensions():
     assert _css_width(html) == 300
 
 
+@requires_openeye
 def test_oeimage_to_html_uses_logical_size():
     from cnotebook.core.render import oeimage_to_html
     image = oedepict.OEImage(400, 400)
@@ -915,6 +960,7 @@ def test_oeimage_to_html_uses_logical_size():
 
 
 # Finding 2: Design unit DPR tests
+@requires_openeye
 def test_design_unit_honors_device_pixel_ratio():
     """Design unit PNGs should be oversampled at device_pixel_ratio."""
     import os
@@ -938,6 +984,7 @@ def test_design_unit_honors_device_pixel_ratio():
 
 
 # Finding 3: Placeholder max-size clamp tests
+@requires_openeye
 def test_empty_molecule_respects_max_width():
     """Empty molecule placeholders should be clamped by max_width."""
     from cnotebook.core.render import render_empty_molecule
@@ -946,6 +993,7 @@ def test_empty_molecule_respects_max_width():
     assert _css_width(html) == 200
 
 
+@requires_openeye
 def test_invalid_molecule_respects_max_height():
     """Invalid molecule placeholders should be clamped by max_height."""
     from cnotebook.core.render import render_invalid_molecule
@@ -955,6 +1003,7 @@ def test_invalid_molecule_respects_max_height():
     assert _css_width(html) <= 400  # Should be clamped
 
 
+@requires_openeye
 def test_exceeds_heavy_atoms_respects_max_dimensions():
     """Heavy-atom-limit placeholders should be clamped."""
     from cnotebook.core.render import render_exceeds_max_heavy_atoms
@@ -966,6 +1015,7 @@ def test_exceeds_heavy_atoms_respects_max_dimensions():
 
 
 # Finding 4: SVG clamp and height enforcement tests
+@requires_openeye
 def test_svg_respects_max_width():
     """SVG output should be clamped by max_width."""
     mol = oechem.OEGraphMol()
@@ -975,6 +1025,7 @@ def test_svg_respects_max_width():
     assert _css_width(html) == 300
 
 
+@requires_openeye
 def test_svg_respects_max_height():
     """SVG output should be clamped by max_height."""
     mol = oechem.OEGraphMol()
@@ -985,6 +1036,7 @@ def test_svg_respects_max_height():
     assert "width" in html.lower() or "height" in html.lower()
 
 
+@requires_openeye
 def test_png_respects_both_max_dimensions():
     """PNG output should be clamped by both max_width and max_height."""
     mol = oechem.OEGraphMol()
@@ -995,6 +1047,7 @@ def test_png_respects_both_max_dimensions():
 
 
 # Finding 5: SVG DPR test
+@requires_openeye
 def test_svg_unaffected_by_device_pixel_ratio():
     """SVG should produce identical output at DPR 1 and DPR 2."""
     mol = oechem.OEGraphMol()
@@ -1010,6 +1063,7 @@ def test_svg_unaffected_by_device_pixel_ratio():
     assert html1 == html2
 
 
+@requires_openeye
 def test_auto_scaled_svg_respects_max_dimensions():
     """Auto-scaled SVG should be clamped by max_width and max_height (Finding C)."""
     import re
@@ -1066,6 +1120,7 @@ def _phenol():
     return mol
 
 
+@requires_openeye
 def test_render_molecule_png_and_svg_bytes():
     png = render_molecule(_phenol())
     assert png[:8] == b"\x89PNG\r\n\x1a\n"
@@ -1073,6 +1128,7 @@ def test_render_molecule_png_and_svg_bytes():
     assert b"<svg" in svg
 
 
+@requires_openeye
 def test_render_molecule_options_do_not_touch_global_context():
     from cnotebook.core.context import cnotebook_context
 
@@ -1081,6 +1137,7 @@ def test_render_molecule_options_do_not_touch_global_context():
     assert cnotebook_context.get().width == before
 
 
+@requires_openeye
 def test_render_molecule_rejects_bad_format_and_option():
     with pytest.raises(ValueError, match="format"):
         render_molecule(_phenol(), format="gif")
@@ -1088,11 +1145,13 @@ def test_render_molecule_rejects_bad_format_and_option():
         render_molecule(_phenol(), no_such=1)
 
 
+@requires_openeye
 def test_render_display_bytes():
     dep = make_depiction(_phenol(), ctx=CNotebookContext())
     assert render_display(dep.display, format="svg").startswith(b"<?xml") or b"<svg" in render_display(dep.display, format="svg")
 
 
+@requires_openeye
 def test_save_image_infers_format_from_suffix(tmp_path: Path):
     out = save_image(_phenol(), tmp_path / "phenol.svg")
     assert out.exists() and b"<svg" in out.read_bytes()
@@ -1107,6 +1166,7 @@ def test_save_image_infers_format_from_suffix(tmp_path: Path):
 
 # Fix Round 1: Additional tests for review findings
 
+@requires_openeye
 def test_render_molecule_applies_callbacks():
     """Callbacks from the context should be applied to the display before rendering."""
     invoked = []
@@ -1123,6 +1183,7 @@ def test_render_molecule_applies_callbacks():
 
 
 
+@requires_openeye
 def test_render_design_unit_applies_callbacks_to_ligand():
     """Callbacks should be applied to design unit ligand displays."""
     du_path = Path("examples/assets/spruce_9Q03_ABC__DU__A1CM7_C-502.oedu")
@@ -1144,6 +1205,7 @@ def test_render_design_unit_applies_callbacks_to_ligand():
     assert isinstance(invoked[0], oedepict.OE2DMolDisplay), "Callback should receive a display"
 
 
+@requires_openeye
 def test_render_design_unit_respects_heavy_atom_limit():
     """Design units with over-limit ligands should yield placeholder."""
     du_path = Path("examples/assets/spruce_9Q03_ABC__DU__A1CM7_C-502.oedu")
@@ -1161,6 +1223,7 @@ def test_render_design_unit_respects_heavy_atom_limit():
     assert b"exceeds" in result.lower() or b"too large" in result.lower() or b"heavy" in result.lower()
 
 
+@requires_openeye
 def test_render_design_unit_apo():
     """Apo design units (no ligand) should render placeholder."""
     # Create a minimal apo design unit
@@ -1171,6 +1234,7 @@ def test_render_design_unit_apo():
     assert b"<svg" in result or b"Apo" in result
 
 
+@requires_openeye
 def test_save_image_design_unit_ligand(tmp_path: Path):
     """save_image should handle design units with ligands."""
     du_path = Path("examples/assets/spruce_9Q03_ABC__DU__A1CM7_C-502.oedu")
@@ -1184,6 +1248,7 @@ def test_save_image_design_unit_ligand(tmp_path: Path):
     assert out.exists() and out.read_bytes()[:4] == b"\x89PNG"
 
 
+@requires_openeye
 def test_save_image_design_unit_apo(tmp_path: Path):
     """save_image should handle apo design units."""
     du = oechem.OEDesignUnit()
@@ -1191,6 +1256,7 @@ def test_save_image_design_unit_apo(tmp_path: Path):
     assert out.exists() and b"<svg" in out.read_bytes()
 
 
+@requires_openeye
 def test_render_functions_png_and_svg():
     """All render functions should support both PNG and SVG."""
     mol = _phenol()
@@ -1209,6 +1275,7 @@ def test_render_functions_png_and_svg():
     assert b"<svg" in svg_disp
 
 
+@requires_openeye
 def test_render_molecule_option_changes_output():
     """Render options like width should change the output."""
     mol = _phenol()
@@ -1220,6 +1287,7 @@ def test_render_molecule_option_changes_output():
     assert len(default) != len(custom_width)
 
 
+@requires_openeye
 def test_save_image_all_dispatch_types(tmp_path: Path):
     """save_image should dispatch correctly for molecule, display, and design unit."""
     mol = _phenol()
@@ -1236,6 +1304,7 @@ def test_save_image_all_dispatch_types(tmp_path: Path):
     # Design unit tested in other tests
 
 
+@requires_openeye
 def test_save_image_explicit_format_override(tmp_path: Path):
     """Explicit format parameter should override suffix."""
     mol = _phenol()
@@ -1245,6 +1314,7 @@ def test_save_image_explicit_format_override(tmp_path: Path):
     assert out.exists() and b"<svg" in out.read_bytes()
 
 
+@requires_openeye
 def test_save_image_empty_format_raises(tmp_path: Path):
     """Empty format string should raise ValueError (Finding 3)."""
     mol = _phenol()
@@ -1253,6 +1323,7 @@ def test_save_image_empty_format_raises(tmp_path: Path):
         save_image(mol, tmp_path / "test.png", format="")
 
 
+@requires_openeye
 def test_save_image_undeterminable_suffix_raises(tmp_path: Path):
     """Files with no/unknown suffix and no format should raise ValueError."""
     mol = _phenol()
@@ -1272,6 +1343,7 @@ def test_save_image_wrong_object_type_raises(tmp_path: Path):
         save_image("not a molecule", tmp_path / "test.png")
 
 
+@requires_openeye
 def test_render_molecule_dpr_doubles_png_pixels():
     """PNG at device_pixel_ratio=2.0 should be twice the logical size."""
     mol = _phenol()
@@ -1335,6 +1407,7 @@ def test_public_api_imports_from_cnotebook_core():
 
 # Fix Round 2: Finding A - Short writes and fault injection tests
 
+@requires_openeye
 def test_save_image_handles_write_failure_preserves_original(tmp_path: Path):
     """Write failure should leave original destination untouched (Finding A)."""
     import io
@@ -1364,6 +1437,7 @@ def test_save_image_handles_write_failure_preserves_original(tmp_path: Path):
     assert len(list(tmp_path.glob("*.tmp"))) == 0
 
 
+@requires_openeye
 def test_save_image_handles_replace_failure_preserves_original(tmp_path: Path):
     """Replace failure should leave original destination untouched (Finding A)."""
     from unittest.mock import patch
@@ -1391,6 +1465,7 @@ def test_save_image_handles_replace_failure_preserves_original(tmp_path: Path):
     assert len(list(tmp_path.glob("*.tmp"))) == 0
 
 
+@requires_openeye
 def test_save_image_writes_complete_file(tmp_path: Path):
     """Successful save should write complete file matching rendered bytes (Finding A)."""
     mol = _phenol()
@@ -1411,6 +1486,7 @@ def test_save_image_writes_complete_file(tmp_path: Path):
 
 # Fix Round 2: Finding B - Callback invocation count tests
 
+@requires_openeye
 def test_render_molecule_invokes_callback_exactly_once():
     """render_molecule should invoke callbacks exactly once (Finding B)."""
     invocations = []
@@ -1424,6 +1500,7 @@ def test_render_molecule_invokes_callback_exactly_once():
     assert len(invocations) == 1, f"Expected 1 callback invocation, got {len(invocations)}"
 
 
+@requires_openeye
 def test_oemol_to_html_invokes_callback_exactly_once():
     """oemol_to_html should invoke callbacks exactly once (Finding B)."""
     from cnotebook.core.render import oemol_to_html
@@ -1439,6 +1516,7 @@ def test_oemol_to_html_invokes_callback_exactly_once():
     assert len(invocations) == 1, f"Expected 1 callback invocation, got {len(invocations)}"
 
 
+@requires_openeye
 def test_oedu_to_html_invokes_callback_exactly_once():
     """oedu_to_html should invoke callbacks exactly once for ligand DU (Finding B)."""
     from cnotebook.core.render import oedu_to_html

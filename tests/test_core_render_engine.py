@@ -7,8 +7,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-oechem = pytest.importorskip("openeye.oechem")
-from openeye import oedepict
+try:
+    from openeye import oechem, oedepict
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = oedepict = None
 
 from cnotebook.core.context import CNotebookContext
 from cnotebook.core.render import (
@@ -35,13 +38,19 @@ from cnotebook.core.render import (
 )
 from cnotebook.core.types import Color, Highlight, HighlightStyle, Match, RenderedImage
 from cnotebook.engines import get_engine
-from cnotebook.engines.openeye import OpenEyeEngine
+from tests.conftest import requires_openeye
+
+try:
+    from cnotebook.engines.openeye import OpenEyeEngine
+except ImportError:
+    OpenEyeEngine = None
 
 ROOT = Path(__file__).resolve().parent.parent
 DESIGN_UNIT = ROOT / "examples" / "assets" / "spruce_9Q03_ABC__DU__A1CM7_C-502.oedu"
 ASPIRIN = "CC(=O)Oc1ccccc1C(=O)O"
-NORMAL, BOLD = oedepict.OEFontStyle_Normal, oedepict.OEFontStyle_Bold
-CENTER, RIGHT = oedepict.OEAlignment_Center, oedepict.OEAlignment_Right
+if oedepict is not None:
+    NORMAL, BOLD = oedepict.OEFontStyle_Normal, oedepict.OEFontStyle_Bold
+    CENTER, RIGHT = oedepict.OEAlignment_Center, oedepict.OEAlignment_Right
 
 
 def _mol(smiles, title=""):
@@ -108,11 +117,13 @@ class TestNoToolkitImports:
 class TestDepiction:
     """Depiction builds its display once, applies rules, then the engine's callbacks."""
 
+    @requires_openeye
     def test_display_built_once_and_cached(self):
         dep = make_depiction(_mol(ASPIRIN), ctx=CNotebookContext())
         assert dep.display is dep.display
         assert dep.display._cnotebook_owner is dep.mol
 
+    @requires_openeye
     def test_input_not_modified(self):
         mol = _mol(ASPIRIN)
         dep = make_depiction(mol, ctx=CNotebookContext())
@@ -120,6 +131,7 @@ class TestDepiction:
         assert mol.GetDimension() == 0
         assert dep.mol is not mol
 
+    @requires_openeye
     def test_rules_then_filtered_callbacks(self):
         seen = []
 
@@ -143,6 +155,7 @@ class TestDepiction:
         assert all(disp is display for _, disp in seen)
         assert dep.rules == (rule,)
 
+    @requires_openeye
     def test_apply_callbacks_false(self):
         calls = []
         ctx = CNotebookContext()
@@ -150,6 +163,7 @@ class TestDepiction:
         _ = make_depiction(_mol(ASPIRIN), ctx=ctx, apply_callbacks=False).display
         assert calls == []
 
+    @requires_openeye
     @pytest.mark.parametrize("fmt", ["png", "svg"])
     def test_render_matches_engine(self, fmt):
         ctx = CNotebookContext(image_format=fmt, device_pixel_ratio=2.0)
@@ -158,6 +172,7 @@ class TestDepiction:
             get_engine("openeye").render_display(dep.display, ctx).data)
         assert Depiction.render_image is Depiction.render
 
+    @requires_openeye
     def test_to_html_uses_logical_size(self):
         ctx = CNotebookContext(image_format="png")
         dep = make_depiction(_mol(ASPIRIN), ctx=ctx)
@@ -165,6 +180,7 @@ class TestDepiction:
         assert dep.to_html() == image_to_html(image, ctx=ctx, logical_width=image.logical_width,
                                               logical_height=image.logical_height)
 
+    @requires_openeye
     def test_from_display_sets_owner(self):
         engine = get_engine("openeye")
         mol = engine.prepare_2d(_mol(ASPIRIN))
@@ -177,6 +193,7 @@ class TestDepiction:
 class TestPlaceholders:
     """Placeholders are drawn through the Canvas with the 4.x text, size and colours."""
 
+    @requires_openeye
     @pytest.mark.parametrize("fmt", ["png", "svg"])
     def test_empty_and_invalid(self, fmt):
         ctx = CNotebookContext(min_width=200, min_height=150, image_format=fmt)
@@ -185,6 +202,7 @@ class TestPlaceholders:
         assert _strip_date(placeholder_image("invalid", ctx=ctx).data) == _strip_date(_expected(
             fmt, 200, 150, [(100.0, 75.0, "Invalid Molecule", NORMAL, CENTER, oechem.OERed)]))
 
+    @requires_openeye
     @pytest.mark.parametrize("title", [True, False])
     def test_exceeds(self, title):
         ctx = CNotebookContext(min_width=200, min_height=150, image_format="svg", title=title)
@@ -195,6 +213,7 @@ class TestPlaceholders:
         assert _strip_date(placeholder_image("exceeds", ctx=ctx, title="big one").data) == _strip_date(
             _expected("svg", 200, 150, lines))
 
+    @requires_openeye
     def test_apo(self):
         ctx = CNotebookContext(min_width=200, min_height=150, image_format="svg")
         assert _strip_date(placeholder_image("apo", ctx=ctx).data) == _strip_date(_expected("svg", 200, 150, [
@@ -214,10 +233,12 @@ class TestPlaceholders:
 class TestMoleculeImage:
     """molecule_image picks the placeholder or the oversampled depiction."""
 
+    @requires_openeye
     def test_valid(self):
         ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
         assert molecule_image(_mol(ASPIRIN), ctx=ctx).data == make_depiction(_mol(ASPIRIN), ctx=ctx).render().data
 
+    @requires_openeye
     def test_placeholders(self):
         ctx = CNotebookContext(image_format="svg", max_heavy_atoms=3, title=True)
         assert _strip_date(molecule_image(oechem.OEGraphMol(), ctx=ctx).data) == _strip_date(
@@ -256,11 +277,13 @@ class TestImageToHtml:
 class TestLegacyNames:
     """The 4.x names give the same output as the neutral functions."""
 
-    @pytest.mark.parametrize("make", [lambda: _mol(ASPIRIN), oechem.OEGraphMol, _invalid])
+    @requires_openeye
+    @pytest.mark.parametrize("make", [lambda: _mol(ASPIRIN), lambda: oechem.OEGraphMol(), _invalid])
     def test_oemol_to_html(self, make):
         ctx = CNotebookContext(image_format="svg")
         assert _strip_date(oemol_to_html(make(), ctx=ctx)) == _strip_date(molecule_to_html(make(), ctx=ctx))
 
+    @requires_openeye
     def test_display_html_paths_agree(self):
         ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
         disp = make_depiction(_mol(ASPIRIN), ctx=ctx).display
@@ -268,6 +291,7 @@ class TestLegacyNames:
         assert oedisp_to_html(disp, ctx=ctx) == expected
         assert oeimage_to_html(_render_display_image(disp, ctx), ctx=ctx) == expected
 
+    @requires_openeye
     def test_oemol_to_image_returns_oeimage(self):
         ctx = CNotebookContext()
         image = oemol_to_image(_mol(ASPIRIN), ctx=ctx)
@@ -275,6 +299,7 @@ class TestLegacyNames:
         assert isinstance(image, oedepict.OEImageBase)
         assert (image.GetWidth(), image.GetHeight()) == (int(disp.GetWidth()), int(disp.GetHeight()))
 
+    @requires_openeye
     def test_render_empty_molecule(self):
         ctx = CNotebookContext(min_width=200, min_height=150, image_format="svg")
         image = placeholder_image("empty", ctx=ctx)
@@ -303,12 +328,14 @@ class TestLegacyDuckTyping:
             prepare.side_effect = lambda self, mol, *args: mol
             yield prepare, display
 
+    @requires_openeye
     def test_oemol_to_disp(self, boundary):
         prepare, display = boundary
         mol = MagicMock(spec=oechem.OEMolBase)
         assert oemol_to_disp(mol, ctx=CNotebookContext()) is display
         assert prepare.call_args[0][1] is mol
 
+    @requires_openeye
     def test_oemol_to_html(self, boundary):
         prepare, _ = boundary
         mol = MagicMock(spec=oechem.OEMolBase)
@@ -317,6 +344,7 @@ class TestLegacyDuckTyping:
         assert html.startswith("<img")
         assert prepare.call_args[0][1] is mol
 
+    @requires_openeye
     def test_oemol_to_image(self, boundary):
         prepare, display = boundary
         mol = MagicMock(spec=oechem.OEMolBase)
@@ -330,6 +358,7 @@ class TestLegacyDuckTyping:
 class TestDesignUnits:
     """design_unit_image keeps the 4.x ligand, label and apo output."""
 
+    @requires_openeye
     @pytest.mark.parametrize("fmt", ["png", "svg"])
     def test_holo(self, fmt):
         from cnotebook.engines.openeye.canvas import encode_oeimage
@@ -340,11 +369,13 @@ class TestDesignUnits:
             encode_oeimage(fmt, oedu_to_image(_holo(), ctx=ctx)))
         assert _strip_date(image.data) == _strip_date(render_design_unit(_holo(), format=fmt, ctx=ctx))
 
+    @requires_openeye
     def test_apo(self):
         ctx = CNotebookContext(image_format="svg")
         assert _strip_date(design_unit_image(oechem.OEDesignUnit(), ctx=ctx).data) == _strip_date(
             placeholder_image("apo", ctx=ctx).data)
 
+    @requires_openeye
     def test_rejects_molecules(self):
         with pytest.raises(TypeError):
             design_unit_image(_mol(ASPIRIN), ctx=CNotebookContext())
@@ -353,11 +384,13 @@ class TestDesignUnits:
 class TestBytesAndSave:
     """render_* and save_image dispatch through the engine."""
 
+    @requires_openeye
     def test_render_display_matches_engine(self):
         ctx = CNotebookContext(image_format="png")
         disp = make_depiction(_mol(ASPIRIN), ctx=ctx).display
         assert render_display(disp, format="png", ctx=ctx) == get_engine("openeye").render_display(disp, ctx).data
 
+    @requires_openeye
     def test_save_image_each_kind(self, tmp_path):
         ctx = CNotebookContext()
         disp = make_depiction(_mol(ASPIRIN), ctx=ctx).display

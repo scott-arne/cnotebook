@@ -8,8 +8,11 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 import pytest
 
-oechem = pytest.importorskip("openeye.oechem")
-from openeye import oedepict
+try:
+    from openeye import oechem, oedepict
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = oedepict = None
 
 import cnotebook.pandas_ext as pe
 from cnotebook.context import CNotebookContext
@@ -17,7 +20,12 @@ from cnotebook.core.columnops import AlignmentReport
 from cnotebook.core.errors import CNotebookWarning
 from cnotebook.core.types import Color
 from cnotebook.engines import get_engine
-from cnotebook.engines.openeye.glyphs import BondColorGlyph
+from tests.conftest import requires_openeye
+
+try:
+    from cnotebook.engines.openeye.glyphs import BondColorGlyph
+except ImportError:
+    BondColorGlyph = None
 from cnotebook.pandas_ext import (
     SMARTS_DELIMITER_RE,
     PandasFrameAdapter,
@@ -146,6 +154,7 @@ class TestRenderDataframe:
 class TestCreateMolFormatter:
     """Test the create_mol_formatter function"""
     
+    @requires_openeye
     def test_create_mol_formatter_valid_molecule(self):
         """Test formatter with valid molecule"""
         ctx = CNotebookContext()
@@ -161,6 +170,7 @@ class TestCreateMolFormatter:
             assert result == '<img>valid_mol</img>'
             mock_html.assert_called_once_with(mol, ctx=ctx)
 
+    @requires_openeye
     def test_create_mol_formatter_empty_molecule(self):
         """Test formatter with empty molecule"""
         ctx = CNotebookContext(image_format="svg")
@@ -170,6 +180,7 @@ class TestCreateMolFormatter:
 
         assert "Empty Molecule" in result
 
+    @requires_openeye
     def test_create_mol_formatter_invalid_molecule(self):
         """Test formatter with invalid molecule"""
         ctx = CNotebookContext(image_format="svg")
@@ -191,6 +202,7 @@ class TestCreateMolFormatter:
         
         assert result == "not a molecule"
     
+    @requires_openeye
     def test_create_mol_formatter_with_callbacks(self):
         """Test formatter with context callbacks (callbacks applied by make_depiction)"""
         ctx = CNotebookContext()
@@ -227,6 +239,7 @@ class TestCreateDispFormatter:
         result = formatter("not_a_display_object")
         assert result == "not_a_display_object"  # Should return unchanged
     
+    @requires_openeye
     def test_create_disp_formatter_with_callbacks(self):
         """Test formatter with callbacks using real OpenEye objects"""
         ctx = CNotebookContext()
@@ -250,6 +263,7 @@ class TestCreateDispFormatter:
         assert isinstance(result, str)
         assert len(result) > 0
     
+    @requires_openeye
     def test_create_disp_formatter_invalid_display(self):
         """Test formatter with invalid display object"""
         ctx = CNotebookContext()
@@ -331,6 +345,7 @@ class TestBondColorGlyph:
         bond.GetEndIdx.return_value = end
         return bond
 
+    @requires_openeye
     def test_render_glyph_with_color(self):
         """A bond with a colour (looked up as (low, high)) is drawn on the layer below"""
         glyph = BondColorGlyph({(0, 1): Color(10, 20, 30)})
@@ -343,6 +358,7 @@ class TestBondColorGlyph:
         mock_disp.GetLayer.assert_called_once_with(oedepict.OELayerPosition_Below)
         mock_layer.DrawLine.assert_called_once()
 
+    @requires_openeye
     def test_render_glyph_no_bond_display(self):
         """Test rendering when bond display is None"""
         glyph = BondColorGlyph({(0, 1): Color(10, 20, 30)})
@@ -350,6 +366,7 @@ class TestBondColorGlyph:
         mock_disp.GetBondDisplay.return_value = None
         assert glyph.RenderGlyph(mock_disp, self._bond()) is False
 
+    @requires_openeye
     def test_render_glyph_bond_not_visible(self):
         """Test rendering when bond is not visible"""
         glyph = BondColorGlyph({(0, 1): Color(10, 20, 30)})
@@ -357,6 +374,7 @@ class TestBondColorGlyph:
         mock_disp.GetBondDisplay.return_value.IsVisible.return_value = False
         assert glyph.RenderGlyph(mock_disp, self._bond()) is False
 
+    @requires_openeye
     def test_render_glyph_no_color(self):
         """Test rendering when the bond has no colour"""
         glyph = BondColorGlyph({(2, 3): Color(10, 20, 30)})
@@ -1699,6 +1717,7 @@ class TestDataFrameFingerprintSimilarity:
 
 
 
+@requires_openeye
 def test_highlight_using_column_overlay_produces_different_svg():
     """Test that overlay highlighting actually modifies the rendered output."""
     import pandas as pd
@@ -1739,6 +1758,7 @@ def test_highlight_using_column_overlay_produces_different_svg():
     assert "svg" in highlighted_svg.lower()
 
 
+@requires_openeye
 def test_highlight_using_column_traditional_produces_different_svg():
     """Test that traditional highlighting actually modifies the rendered output."""
     import pandas as pd
@@ -1779,6 +1799,7 @@ def test_highlight_using_column_traditional_produces_different_svg():
     assert "svg" in highlighted_svg.lower()
 
 
+@requires_openeye
 def test_pandas_honors_column_context_dpr():
     """Regression test for Finding 1: pandas must honor column-specific device_pixel_ratio."""
     import base64
@@ -1806,6 +1827,7 @@ def test_pandas_honors_column_context_dpr():
     assert 100 <= width_px <= 105
 
 
+@requires_openeye
 def test_pandas_explicit_context_beats_column_context():
     """Explicit ctx parameter should override column context (Finding A)."""
     import base64
@@ -1863,6 +1885,7 @@ def test_render_dataframe_truncates_like_pandas():
     assert render_dataframe(df, max_rows=4).count("<tr") == 1 + 4 + 1
 
 
+@requires_openeye
 def test_render_dataframe_copies_only_window(monkeypatch):
     df = _frame(200)
     calls = []
@@ -1880,6 +1903,7 @@ def test_render_dataframe_copies_only_window(monkeypatch):
     assert len(calls) == 10
 
 
+@requires_openeye
 def test_column_render_options_affect_html():
     df = _frame(1)
     df["mol"].chem.set_render_options(image_format="svg", width=123)
@@ -1889,6 +1913,7 @@ def test_column_render_options_affect_html():
     assert "data:image/png" in render_dataframe(df, ctx=ctx)
 
 
+@requires_openeye
 def test_render_dataframe_does_not_mutate_caller_dicts():
     df = _frame(1, x=[1])
     formatters = {"x": lambda v: f"[{v}]"}
@@ -1898,6 +1923,7 @@ def test_render_dataframe_does_not_mutate_caller_dicts():
     assert "[1]" in html
 
 
+@requires_openeye
 def test_render_dataframe_does_not_mutate_frame_or_molecules():
     df = _frame(1)
     array_before = df["mol"].array
@@ -1913,6 +1939,7 @@ def test_render_dataframe_does_not_mutate_frame_or_molecules():
     assert list(coords_after) == list(coords_before)
 
 
+@requires_openeye
 def test_render_dataframe_ignores_escape_kwarg_with_warning():
     df = _frame(1, s=["a&b"])
     with pytest.warns(CNotebookWarning, match="escape"):
@@ -1920,18 +1947,21 @@ def test_render_dataframe_ignores_escape_kwarg_with_warning():
     assert "a&amp;b" in html
 
 
+@requires_openeye
 def test_other_cells_escaped():
     df = _frame(1, s=["a&b<c"], f=[1 / 3])
     html = render_dataframe(df)
     assert "a&amp;b&lt;c" in html and "0.333333" in html and "0.3333333333" not in html
 
 
+@requires_openeye
 def test_all_none_display_column_renders():
     df = pd.DataFrame({"d": pd.Series([None, None], dtype=oepd.DisplayDtype())})
     html = render_dataframe(df)
     assert html.count("<tr") == 3
 
 
+@requires_openeye
 def test_token_like_values_survive_in_ordinary_cells():
     df = _frame(1, note=["@@CN-0000000000000000-1@@"], **{"@@CN-x@@": ["h"]})
     df.index = ["@@CN-idx@@"]
@@ -1939,6 +1969,7 @@ def test_token_like_values_survive_in_ordinary_cells():
     assert html.count("@@CN-0000000000000000-1@@") == 1 and "@@CN-x@@" in html and "@@CN-idx@@" in html
 
 
+@requires_openeye
 def test_render_dataframe_survives_a_small_display_max_colwidth():
     """Cell tokens are longer than a narrow ``display.max_colwidth``; pandas must not trim them."""
     df = _frame(1)
@@ -1947,6 +1978,7 @@ def test_render_dataframe_survives_a_small_display_max_colwidth():
     assert "data:image/png" in html and "@@CN-" not in html
 
 
+@requires_openeye
 def test_render_dataframe_survives_a_small_display_max_colwidth_in_notebook_mode():
     """NotebookFormatter does not lift the width limit itself, so render_dataframe must."""
     df = _frame(2)
@@ -1970,6 +2002,7 @@ def test_caller_formatter_output_is_escaped():
     assert "&lt;b&gt;" in html and "<b>b</b>" not in html
 
 
+@requires_openeye
 def test_columns_kwarg_selects_columns():
     df = _frame(1, keep=["k"], drop=["d"])
     for columns in (["mol", "keep"], ("mol", "keep")):
@@ -1977,6 +2010,7 @@ def test_columns_kwarg_selects_columns():
         assert ">keep<" in html and ">drop<" not in html and "data:image/png" in html
 
 
+@requires_openeye
 def test_buf_kwarg_is_rejected():
     buf = io.StringIO()
     with pytest.raises(TypeError, match="buf is not supported"):
@@ -1986,13 +2020,15 @@ def test_buf_kwarg_is_rejected():
     assert "<table" in render_dataframe(_frame(1), buf=None)
 
 
-class _InvalidMolecule(oechem.OEGraphMol):
+# The base is only OpenEye-specific at run time, so the module still imports without OpenEye.
+class _InvalidMolecule(oechem.OEGraphMol if oechem is not None else object):
     """A molecule with atoms that reports itself invalid; OEChem parses even broken SMILES into valid mols."""
 
     def IsValid(self):
         return False
 
 
+@requires_openeye
 def test_none_and_invalid_molecule_cells():
     invalid = _InvalidMolecule()
     oechem.OESmilesToMol(invalid, "CCO")
@@ -2003,6 +2039,7 @@ def test_none_and_invalid_molecule_cells():
     assert html.count("<td></td>") == 1 and ">None<" not in html
 
 
+@requires_openeye
 def test_frame_adapter_classification():
     df = _frame(1, x=[1])
     adapter = PandasFrameAdapter(df)
@@ -2010,6 +2047,7 @@ def test_frame_adapter_classification():
     assert adapter.columns() == ["mol", "x"]
 
 
+@requires_openeye
 def test_frame_adapter_rows_and_window():
     df = _frame(2, x=["a", "b"])
     df.index = ["first", "second"]
@@ -2024,6 +2062,7 @@ def test_frame_adapter_rows_and_window():
     assert (truncated.head, truncated.tail, truncated.total) == ([0, 1], [4], 5)
 
 
+@requires_openeye
 def test_duplicate_column_labels_keep_their_own_kinds_and_contexts():
     left = pd.DataFrame({"mol": pd.Series(_mols(1), dtype=oepd.MoleculeDtype())})
     right = pd.DataFrame({"mol": ["plain text"]})
@@ -2075,6 +2114,7 @@ def test_attribute_valued_kwargs_keep_legitimate_values():
     assert "border=" not in render_dataframe(df, border=0)
 
 
+@requires_openeye
 def test_notebook_max_colwidth_guard_is_serialised(monkeypatch):
     """The notebook writer needs the process-global width option lifted, so renders take turns."""
     recorded = []
@@ -2125,6 +2165,7 @@ def test_notebook_mode_does_not_truncate_ordinary_strings():
     assert text in html
 
 
+@requires_openeye
 def test_none_cells_render_empty_for_every_depiction_kind():
     df = pd.DataFrame({
         "mol": pd.Series([None], dtype=oepd.MoleculeDtype()),
@@ -2135,6 +2176,7 @@ def test_none_cells_render_empty_for_every_depiction_kind():
     assert html.count("<td></td>") == 3 and "None" not in html
 
 
+@requires_openeye
 def test_render_dataframe_leaves_none_cells_in_the_caller_frame():
     mols = _mols(1)
     df = pd.DataFrame({"mol": pd.Series([None, *mols], dtype=oepd.MoleculeDtype()), "x": [1, 2]})
@@ -2147,12 +2189,14 @@ def test_render_dataframe_leaves_none_cells_in_the_caller_frame():
     assert list(df["x"]) == [1, 2]
 
 
+@requires_openeye
 def test_none_cells_in_the_head_and_tail_of_a_truncated_frame():
     df = pd.DataFrame({"mol": pd.Series([None, *_mols(3), None], dtype=oepd.MoleculeDtype())})
     html = render_dataframe(df, max_rows=4)
     assert html.count("<td></td>") == 2 and ">None<" not in html
 
 
+@requires_openeye
 def test_duplicate_labels_with_a_none_cell():
     left = pd.DataFrame({"mol": pd.Series([None], dtype=oepd.MoleculeDtype())})
     right = pd.DataFrame({"mol": pd.Series(_mols(1), dtype=oepd.MoleculeDtype())})
@@ -2171,6 +2215,7 @@ def _omega(smiles="CCO"):
     return mol
 
 
+@requires_openeye
 def test_dataframe_recalculate_depiction_coordinates_works():
     df = _frame(2)
     df.chem.recalculate_depiction_coordinates()
@@ -2205,6 +2250,7 @@ def test_align_depictions_does_not_touch_caller_molecules():
     assert mol3d.GetDimension() == 3 and df["mol"][0].GetDimension() == 2
 
 
+@requires_openeye
 def test_fingerprint_similarity_with_none_rows():
     df = pd.DataFrame({"mol": pd.Series([*_mols(1), None, *_mols(1, "c1ccccc1OC")], dtype=oepd.MoleculeDtype())})
     out = df.chem.fingerprint_similarity("mol")
@@ -2215,6 +2261,7 @@ def test_fingerprint_similarity_with_none_rows():
     assert out2["fingerprint_tanimoto"][1] == pytest.approx(1.0)
 
 
+@requires_openeye
 def test_highlight_using_column_renders_after_source_dropped():
     df = pd.DataFrame({"mol": pd.Series(_mols(2), dtype=oepd.MoleculeDtype()), "pat": ["c1ccccc1", "[OH]"]})
     out = df.chem.highlight_using_column("mol", "pat").drop(columns=["mol"])
@@ -2233,6 +2280,7 @@ def test_highlight_using_column_does_not_mutate_source_and_supports_color_column
     assert "highlighted_substructures" in out.columns and out["highlighted_substructures"][0].IsValid()
 
 
+@requires_openeye
 def test_series_molgrid_frame_argument():
     df = _frame(2, MW=[46.0, 78.0])
     grid = df["mol"].chem.molgrid(frame=df)
@@ -2240,6 +2288,7 @@ def test_series_molgrid_frame_argument():
     assert df["mol"].chem.molgrid().information_fields == []
 
 
+@requires_openeye
 def test_attach_survives_a_failing_marimo_tail(monkeypatch, caplog):
     """A marimo that blows up must cost the caller marimo tables, not pandas support.
 
@@ -2268,6 +2317,7 @@ def test_attach_survives_a_failing_marimo_tail(monkeypatch, caplog):
     assert pe._ATTACHED
 
 
+@requires_openeye
 def test_copy_molecules_preserves_integer_index():
     """copy_molecules should preserve non-default integer index."""
     mol1 = oechem.OEGraphMol()
@@ -2288,6 +2338,7 @@ def test_copy_molecules_preserves_integer_index():
     assert result["copy"][10].NumAtoms() == mol1.NumAtoms()
 
 
+@requires_openeye
 def test_copy_molecules_preserves_string_index():
     """copy_molecules should preserve string index."""
     mol1 = oechem.OEGraphMol()
@@ -2303,6 +2354,7 @@ def test_copy_molecules_preserves_string_index():
     assert result["copy"]["a"] is not None
 
 
+@requires_openeye
 def test_copy_molecules_preserves_duplicate_index():
     """copy_molecules should work with duplicate index labels."""
     mol1 = oechem.OEGraphMol()
@@ -2320,6 +2372,7 @@ def test_copy_molecules_preserves_duplicate_index():
     assert all(m is not None for m in result["copy"])
 
 
+@requires_openeye
 def test_copy_molecules_creates_distinct_objects():
     """Copied molecules should be distinct from source."""
     mol = oechem.OEGraphMol()
@@ -2333,6 +2386,7 @@ def test_copy_molecules_creates_distinct_objects():
     assert result["copy"][0].GetTitle() != "changed"
 
 
+@requires_openeye
 def test_copy_molecules_does_not_share_context():
     """Copied column should have independent rendering context."""
     mol = oechem.OEGraphMol()
@@ -2352,6 +2406,7 @@ def test_copy_molecules_does_not_share_context():
     assert len(original_ctx.callbacks) == original_callback_count
 
 
+@requires_openeye
 def test_copy_molecules_preserves_render_options():
     """Copied column should preserve source's render options at copy time."""
     mol = oechem.OEGraphMol()
@@ -2367,6 +2422,7 @@ def test_copy_molecules_preserves_render_options():
     assert copy_ctx.image_format == "png"
 
 
+@requires_openeye
 def test_copy_molecules_with_duplicate_dest_raises():
     """copy_molecules should raise ValueError if dest_column is duplicated."""
     mol = oechem.OEGraphMol()
@@ -2393,6 +2449,7 @@ def test_copy_molecules_with_duplicate_dest_raises():
     assert df.iloc[0, 0] is original_mol
 
 
+@requires_openeye
 def test_copy_molecules_with_duplicate_dest_and_context_raises():
     """copy_molecules should raise ValueError for duplicated dest even with context."""
     mol = oechem.OEGraphMol()
@@ -2422,6 +2479,7 @@ def test_copy_molecules_with_duplicate_dest_and_context_raises():
     assert df.iloc[:, 0].array.metadata.get("cnotebook") is original_ctx
 
 
+@requires_openeye
 def test_copy_molecules_overwrites_single_existing_dest():
     """copy_molecules should overwrite an existing single destination column."""
     mol1 = oechem.OEGraphMol()
@@ -2442,6 +2500,7 @@ def test_copy_molecules_overwrites_single_existing_dest():
     assert result["dest"][0].NumAtoms() == mol1.NumAtoms()
 
 
+@requires_openeye
 def test_copy_molecules_context_is_distinct_object():
     """Copied column's context should be a distinct object from source."""
     mol = oechem.OEGraphMol()
@@ -2459,6 +2518,7 @@ def test_copy_molecules_context_is_distinct_object():
     assert dest_ctx is not source_ctx
 
 
+@requires_openeye
 def test_bulk_accessor_with_duplicate_labels():
     """Bulk accessors should handle duplicate column labels."""
     mol1 = oechem.OEGraphMol()
@@ -2479,6 +2539,7 @@ def test_bulk_accessor_with_duplicate_labels():
     assert df.iloc[:, 1].array.metadata.get("cnotebook") is not None
 
 
+@requires_openeye
 def test_highlight_using_column_rejects_duplicate_molecule_column():
     """highlight_using_column should reject duplicate molecule column labels."""
     mol = oechem.OEGraphMol()
@@ -2495,6 +2556,7 @@ def test_highlight_using_column_rejects_duplicate_molecule_column():
         df.chem.highlight_using_column("mol", "pat")
 
 
+@requires_openeye
 def test_highlight_using_column_color_column_zero():
     """color_column=0 should work for integer-labeled columns."""
     mol = oechem.OEGraphMol()
@@ -2511,6 +2573,7 @@ def test_highlight_using_column_color_column_zero():
     assert "highlighted_substructures" in result.columns
 
 
+@requires_openeye
 def test_highlight_using_column_handles_na_colors():
     """pd.NA in color column should use default color."""
     mol = oechem.OEGraphMol()
@@ -2527,6 +2590,7 @@ def test_highlight_using_column_handles_na_colors():
     assert "highlighted_substructures" in result.columns
 
 
+@requires_openeye
 def test_highlight_using_column_with_duplicate_output_raises():
     """highlight_using_column should raise ValueError if output column is duplicated."""
     mol = oechem.OEGraphMol()
@@ -2563,6 +2627,7 @@ def _style_cells(html_out):
     return re.findall(r"<td[^>]*>(.*?)</td>", html_out, re.DOTALL)
 
 
+@requires_openeye
 def test_style_formats_each_molecule_column_with_its_own_context():
     df = _frame(1)
     df["png"] = df["mol"].chem.copy_molecules()
@@ -2572,6 +2637,7 @@ def test_style_formats_each_molecule_column_with_its_own_context():
     assert "<svg" in html and "data:image/png" in html
 
 
+@requires_openeye
 def test_style_escapes_ordinary_values_and_labels():
     df = _frame(1, **{"<b>bad</b>": ["<script>alert(1)</script>"]})
     df.index = ["<i>row</i>"]
@@ -2582,6 +2648,7 @@ def test_style_escapes_ordinary_values_and_labels():
     assert "<img" in html or "<svg" in html
 
 
+@requires_openeye
 def test_style_renders_a_missing_molecule_cell_as_an_empty_cell():
     df = pd.DataFrame({
         "mol": pd.Series([None, *_mols(1)], dtype=oepd.MoleculeDtype()),
@@ -2598,6 +2665,7 @@ def test_style_renders_a_missing_molecule_cell_as_an_empty_cell():
     assert "<b>label</b>" not in html and "&lt;b&gt;label&lt;/b&gt;" in html
 
 
+@requires_openeye
 def test_style_applies_column_callbacks_once_per_rendered_cell():
     df = _frame(2)
     seen = []
@@ -2613,6 +2681,7 @@ def test_style_applies_column_callbacks_once_per_rendered_cell():
     assert [mol.GetDimension() for mol in df["mol"]] == [0, 0]
 
 
+@requires_openeye
 def test_style_escapes_axis_names():
     df = _frame(1, x=["v"])
     df.index = pd.Index(["r0"], name="<i>rows</i>")
@@ -2626,6 +2695,7 @@ def test_style_escapes_axis_names():
     assert df.index.name == "<i>rows</i>" and df.columns.name == "<i>cols</i>"
 
 
+@requires_openeye
 def test_style_escapes_multiindex_axis_names_and_keeps_unnamed_levels_unnamed():
     df = _frame(1, x=["v"])
     df.columns = pd.MultiIndex.from_tuples([("a", "mol"), ("a", "x")], names=["<i>top</i>", None])
@@ -2639,6 +2709,7 @@ def test_style_escapes_multiindex_axis_names_and_keeps_unnamed_levels_unnamed():
     assert list(df.columns.names) == ["<i>top</i>", None] and df.index.name == 7
 
 
+@requires_openeye
 def test_style_rejects_duplicate_column_labels():
     """Styler.format resolves a subset by label, so duplicates would share one formatter."""
     df = pd.concat([
@@ -2650,6 +2721,7 @@ def test_style_rejects_duplicate_column_labels():
         df.chem.style()
 
 
+@requires_openeye
 def test_style_with_a_duplicate_index_renders_and_escapes():
     """A duplicate index is fine: Styler addresses rows positionally when it renders."""
     df = _frame(2, s=["<b>a</b>", "<b>b</b>"])
@@ -2662,6 +2734,7 @@ def test_style_with_a_duplicate_index_renders_and_escapes():
     assert "<b>b</b>" not in html and "&lt;b&gt;b&lt;/b&gt;" in html
 
 
+@requires_openeye
 def test_style_escapes_non_string_values_labels_and_axis_names():
     """Pandas' escape="html" only touches values that are already str, so cnotebook escapes the text."""
     hostile = PurePosixPath("<img src=x onerror=owned()>")
@@ -2678,6 +2751,7 @@ def test_style_escapes_non_string_values_labels_and_axis_names():
     assert "<img src='data:" in html  # the molecule column still renders a depiction
 
 
+@requires_openeye
 def test_style_escapes_tuple_labels_and_axis_names():
     """A tuple label is not a str either, so pandas would write its repr raw."""
     df = _frame(1, x=["v"])
@@ -2690,6 +2764,7 @@ def test_style_escapes_tuple_labels_and_axis_names():
     assert "&amp;lt;" not in html
 
 
+@requires_openeye
 def test_style_escapes_multiindex_level_values_that_are_not_strings():
     hostile = PurePosixPath("<img src=x onerror=owned()>")
     df = _frame(1, x=["v"])
@@ -2705,6 +2780,7 @@ def test_style_escapes_multiindex_level_values_that_are_not_strings():
     assert "<img src='data:" in html
 
 
+@requires_openeye
 def test_style_renders_numbers_and_missing_values_like_the_native_styler():
     """Escaping the display text must not change how pandas formats ordinary scalars."""
     df = pd.DataFrame({"i": [1, 2], "f": [1.5, float("nan")], "b": [True, False], "o": [None, "x"]})
@@ -2716,6 +2792,7 @@ def test_style_renders_numbers_and_missing_values_like_the_native_styler():
     assert cells[:3] + cells[4:] == ["1", "1.500000", "True", "2", "nan", "False", "x"]
 
 
+@requires_openeye
 def test_style_captures_the_frame_when_called():
     """style() snapshots the frame; only in-place mutation of a shared cell object shows through."""
     df = _frame(1, x=["before"])
@@ -2733,6 +2810,7 @@ def test_style_captures_the_frame_when_called():
     assert styler.data["mol"].iloc[0].GetTitle() == "renamed"
 
 
+@requires_openeye
 def test_style_escapes_a_column_labelled_false():
     """Pandas reads an all-boolean subset as a positional mask, so a label subset selects nothing."""
     df = pd.DataFrame({False: ["<script>alert(1)</script>"]})
@@ -2743,6 +2821,7 @@ def test_style_escapes_a_column_labelled_false():
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
 
 
+@requires_openeye
 def test_style_handles_boolean_labels_on_both_kinds_of_column():
     df = _frame(1, x=["<b>v</b>"])
     df["mol"].chem.set_render_options(image_format="svg")
@@ -2754,6 +2833,7 @@ def test_style_handles_boolean_labels_on_both_kinds_of_column():
     assert "<b>v</b>" not in html and "&lt;b&gt;v&lt;/b&gt;" in html
 
 
+@requires_openeye
 def test_style_handles_mixed_boolean_and_string_labels():
     df = _frame(1, a=["<b>a</b>"], b=["<b>b</b>"])
     df.columns = pd.Index(["mol", True, "b"], dtype=object)
@@ -2765,6 +2845,7 @@ def test_style_handles_mixed_boolean_and_string_labels():
     assert "<img" in html
 
 
+@requires_openeye
 def test_style_binds_the_float_precision_when_called():
     """Pandas binds styler.format.precision when the Styler is built, so cnotebook must too."""
     df = pd.DataFrame({"f": [1.5]})

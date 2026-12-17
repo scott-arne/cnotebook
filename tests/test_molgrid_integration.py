@@ -1,8 +1,13 @@
 """Integration tests for MolGrid."""
 
-import pytest
 
-oechem = pytest.importorskip("openeye.oechem")
+try:
+    from openeye import oechem
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = None
+
+from tests.conftest import requires_openeye
 
 
 def create_test_molecules():
@@ -27,6 +32,7 @@ def create_test_molecules():
     return mols
 
 
+@requires_openeye
 def test_full_workflow():
     """Test complete MolGrid workflow."""
     from cnotebook import MolGrid
@@ -53,6 +59,7 @@ def test_full_workflow():
     assert len(matches) >= 3  # Benzene, Acetaminophen, Ibuprofen
 
 
+@requires_openeye
 def test_smarts_highlighting_quality():
     """Test that SMARTS search returns valid results."""
     from cnotebook import MolGrid
@@ -76,6 +83,7 @@ def test_empty_grid():
     assert "molgrid" in html.lower()
 
 
+@requires_openeye
 def test_invalid_molecules():
     """Test MolGrid handles invalid molecules gracefully."""
     from cnotebook import MolGrid
@@ -92,6 +100,7 @@ def test_invalid_molecules():
     assert "molgrid" in html.lower()
 
 
+@requires_openeye
 def test_multiple_smarts_searches():
     """Test sequential SMARTS searches work correctly."""
     from cnotebook import MolGrid
@@ -112,6 +121,7 @@ def test_multiple_smarts_searches():
     assert len(results3) >= 2  # Acetic Acid, Ibuprofen
 
 
+@requires_openeye
 def test_selection_workflow():
     """Test complete selection workflow."""
     from cnotebook import MolGrid
@@ -131,6 +141,7 @@ def test_selection_workflow():
     assert indices == [0, 2]
 
 
+@requires_openeye
 def test_custom_rendering_parameters():
     """Test grid with custom rendering parameters."""
     from cnotebook import MolGrid
@@ -155,6 +166,7 @@ def test_custom_rendering_parameters():
     assert "\\u003csvg" in html.lower()
 
 
+@requires_openeye
 def test_tooltip_data_extraction():
     """Test that tooltip fields are correctly extracted."""
     from cnotebook import MolGrid
@@ -172,6 +184,7 @@ def test_tooltip_data_extraction():
     assert data[0]["tooltip"]["Formula"] == "C2H6O"
 
 
+@requires_openeye
 def test_tooltip_fields_reach_the_front_end_separately_from_info_fields():
     """Test the widget payload carries tooltip fields and their values when the lists differ."""
     from cnotebook import MolGrid
@@ -197,6 +210,7 @@ def test_tooltip_fields_reach_the_front_end_separately_from_info_fields():
     assert fields["MW"] == "46.07"
 
 
+@requires_openeye
 def test_grid_unique_naming():
     """Test that grids get unique names when not specified."""
     from cnotebook import MolGrid
@@ -212,6 +226,7 @@ def test_grid_unique_naming():
     assert "molgrid-" in grid2.name
 
 
+@requires_openeye
 def test_export_data_preparation():
     """Test that export data is correctly prepared."""
     from cnotebook import MolGrid
@@ -225,6 +240,7 @@ def test_export_data_preparation():
     assert export_data[0]["index"] == 0
 
 
+@requires_openeye
 def test_html_contains_all_menu_actions():
     """Test that HTML contains all action menu items."""
     from cnotebook import MolGrid
@@ -245,6 +261,7 @@ def test_html_contains_all_menu_actions():
         assert label in html
 
 
+@requires_openeye
 def test_responsive_css_present():
     """Test that responsive CSS is included in HTML."""
     from cnotebook import MolGrid
@@ -260,6 +277,7 @@ def test_responsive_css_present():
     assert "repeat(auto-fill, minmax(" in html
 
 
+@requires_openeye
 def test_search_fields_in_html():
     """Test that search fields are properly embedded in HTML."""
     from cnotebook import MolGrid
@@ -277,6 +295,7 @@ def test_search_fields_in_html():
     assert "Category" in html
 
 
+@requires_openeye
 def test_smarts_query_returns_matching_indices():
     """Test a SMARTS query returns the matching molecule indices."""
     from cnotebook import MolGrid
@@ -291,6 +310,7 @@ def test_smarts_query_returns_matching_indices():
     assert error is None
 
 
+@requires_openeye
 def test_smarts_query_empty_pattern_is_rejected():
     """Test an empty SMARTS query is reported as invalid rather than matching all."""
     from cnotebook import MolGrid
@@ -308,6 +328,7 @@ def test_smarts_query_empty_pattern_is_rejected():
     assert "Invalid SMARTS" in error
 
 
+@requires_openeye
 def test_multiple_grid_instances():
     """Test multiple grid instances don't interfere."""
     from cnotebook import MolGrid
@@ -329,6 +350,7 @@ def test_multiple_grid_instances():
     assert grid2.get_selection()[0].GetTitle() == "Benzene"
 
 
+@requires_openeye
 def test_large_dataset_performance():
     """Test MolGrid handles larger datasets."""
     from cnotebook import MolGrid

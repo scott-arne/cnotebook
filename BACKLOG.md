@@ -82,12 +82,6 @@ discover_shell ignores XDG_CACHE_HOME and PLAYWRIGHT_BROWSERS_PATH=0 (node_modul
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 54
 
-# 2026-12-13: Whole test modules skip without OpenEye
-
-test_c3d_convert, test_pandas_ext, test_marimo_ext, test_polars_ext (and 5 others) skip whole without OpenEye, losing their engine-neutral tests in the RDKit-only CI job.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 54
-
 # 2026-12-13: Parity gallery plain and highlighted pairs drawn at different scales
 
 The parity gallery plain pair is drawn at a different scale from the highlighted pair (highlight_smarts is called without pctx options, scripts/parity_gallery.py:198-201). Regenerating also writes a multi-MB index.html into docs/_static/parity that the page does not say to delete.

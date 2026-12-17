@@ -5,8 +5,11 @@ import warnings
 
 import pytest
 
-oechem = pytest.importorskip("openeye.oechem")
-from openeye import oedepict, oegraphsim
+try:
+    from openeye import oechem, oedepict, oegraphsim
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = oedepict = oegraphsim = None
 
 from cnotebook.core import columnops
 from cnotebook.core.columnops import AlignmentReport, SimilarityResult
@@ -20,6 +23,7 @@ from cnotebook.core.helpers import StructureHighlighter
 from cnotebook.core.render import Depiction, make_depiction
 from cnotebook.core.types import LIGHT_COLORS, BondColors, Color, HighlightOverlay
 from cnotebook.engines import get_engine
+from tests.conftest import requires_openeye
 
 
 class ListColumnAdapter:
@@ -58,6 +62,7 @@ def _mol(smiles):
     return mol
 
 
+@requires_openeye
 def test_highlight_adds_callbacks_and_optionally_aligns():
     col = ListColumnAdapter([_mol("c1ccccc1O"), _mol("c1ccccc1OC")])
     assert columnops.highlight(col, "c1ccccc1") is None
@@ -69,6 +74,7 @@ def test_highlight_adds_callbacks_and_optionally_aligns():
         columnops.highlight(col, 42)
 
 
+@requires_openeye
 def test_align_depictions_copies_skips_and_reports():
     originals = [_mol("c1ccccc1O"), None, oechem.OEGraphMol(), _mol("c1ccccc1OC"), _mol("CCCCCC")]
     col = ListColumnAdapter(originals)
@@ -81,6 +87,7 @@ def test_align_depictions_copies_skips_and_reports():
     assert new[0] is not originals[0] and new[0].GetDimension() == 2 and new[1] is None
 
 
+@requires_openeye
 def test_align_depictions_first_and_kwargs(monkeypatch):
     seen = {}
     real = columnops.create_aligner
@@ -95,6 +102,7 @@ def test_align_depictions_first_and_kwargs(monkeypatch):
     assert seen == {"threshold": 0.1} and report.aligned >= 1
 
 
+@requires_openeye
 def test_align_depictions_without_valid_reference_warns():
     col = ListColumnAdapter([None, oechem.OEGraphMol()])
     with pytest.warns(CNotebookWarning, match="No valid molecule found in column 'mol'"):
@@ -103,6 +111,7 @@ def test_align_depictions_without_valid_reference_warns():
     assert col.report is report and col.replaced == 0
 
 
+@requires_openeye
 def test_align_depictions_rejects_unknown_method():
     col = ListColumnAdapter([_mol("CCO")])
     with pytest.raises(ValueError, match="Unknown depiction alignment method"):
@@ -110,6 +119,7 @@ def test_align_depictions_rejects_unknown_method():
     assert col.replaced == 0 and col.report is None
 
 
+@requires_openeye
 def test_render_options_reset_and_clear():
     col = ListColumnAdapter([_mol("CCO")])
     columnops.set_render_options(col, image_format="svg", width=120)
@@ -124,12 +134,14 @@ def test_render_options_reset_and_clear():
     assert col.get_context(create=False) is None
 
 
+@requires_openeye
 def test_set_render_options_rejects_read_only_options():
     col = ListColumnAdapter([_mol("CCO")])
     with pytest.raises(TypeError, match="read-only"):
         columnops.set_render_options(col, effective_scale=1.0)
 
 
+@requires_openeye
 def test_recalculate_depiction_coordinates_replaces_copies():
     mol = _mol("CCO")
     col = ListColumnAdapter([mol, None])
@@ -150,6 +162,7 @@ def test_recalculate_keeps_an_unsanitizable_rdkit_molecule():
     assert new_invalid.GetNumAtoms() == 6 and new_invalid.GetNumConformers() == 1
 
 
+@requires_openeye
 def test_build_highlight_column_owners_and_colors():
     ctx = CNotebookContext(image_format="svg")
     mols = [_mol("c1ccccc1O"), None, _mol("CCO")]
@@ -163,6 +176,7 @@ def test_build_highlight_column_owners_and_colors():
     assert "<svg" in deps[0].to_html(ctx)
 
 
+@requires_openeye
 def test_build_highlight_column_overlay_and_int_style():
     ctx = CNotebookContext(image_format="svg")
     mols = [_mol("c1ccccc1O")]
@@ -172,6 +186,7 @@ def test_build_highlight_column_overlay_and_int_style():
     assert mols[0].GetDimension() == 0
 
 
+@requires_openeye
 def test_parse_patterns_keeps_commas_inside_smarts():
     engine = get_engine("openeye")
     single = columnops._parse_patterns("[C,N]", engine)
@@ -180,6 +195,7 @@ def test_parse_patterns_keeps_commas_inside_smarts():
     assert len(delimited) == 2 and all(search.IsValid() for search in delimited)
 
 
+@requires_openeye
 def test_build_highlight_column_highlights_bracketed_alternatives():
     ctx = CNotebookContext(image_format="svg")
     with warnings.catch_warnings():
@@ -189,6 +205,7 @@ def test_build_highlight_column_highlights_bracketed_alternatives():
     assert len(highlighted[0].to_html(ctx)) > len(plain[0].to_html(ctx))
 
 
+@requires_openeye
 def test_build_highlight_column_warns_for_unsupported_pattern():
     ctx = CNotebookContext(image_format="svg")
     with pytest.warns(CNotebookWarning, match="Do not know how to highlight"):
@@ -196,6 +213,7 @@ def test_build_highlight_column_warns_for_unsupported_pattern():
     assert isinstance(deps[0], Depiction)
 
 
+@requires_openeye
 def test_build_highlight_column_raises_for_a_query_of_the_other_toolkit():
     Chem = pytest.importorskip("rdkit.Chem")
     ctx = create_local_context(image_format="svg")
@@ -203,12 +221,14 @@ def test_build_highlight_column_raises_for_a_query_of_the_other_toolkit():
         columnops.build_highlight_column([Chem.MolFromSmiles("CCO")], [oechem.OESubSearch("CO")], ctx=ctx)
 
 
+@requires_openeye
 def test_build_highlight_column_still_drops_an_invalid_query_of_its_own_toolkit():
     ctx = create_local_context(image_format="svg")
     deps = columnops.build_highlight_column([_mol("CCO")], [oechem.OESubSearch("c1cc[")], ctx=ctx)
     assert deps[0].rules == ()
 
 
+@requires_openeye
 def test_build_highlight_column_skips_callbacks_of_the_source_context():
     ctx = CNotebookContext(image_format="svg")
     calls = []
@@ -217,6 +237,7 @@ def test_build_highlight_column_skips_callbacks_of_the_source_context():
     assert calls == []
 
 
+@requires_openeye
 def test_parse_color():
     assert columnops.parse_color("#00ff00") == Color(0, 255, 0)
     assert columnops.parse_color(oechem.OEColor(1, 2, 3)) == Color(1, 2, 3)
@@ -230,6 +251,7 @@ def test_parse_color_rejects_unsupported_type():
         columnops.parse_color(42)
 
 
+@requires_openeye
 def test_highlight_stores_engine_neutral_highlighters_for_smarts():
     col = ListColumnAdapter([_mol("c1ccccc1O")])
     columnops.highlight(col, "c1ccccc1")
@@ -237,6 +259,7 @@ def test_highlight_stores_engine_neutral_highlighters_for_smarts():
     assert isinstance(entry.func, StructureHighlighter) and entry.engine is None
 
 
+@requires_openeye
 def test_highlight_with_an_openeye_query_object_is_openeye_only():
     col = ListColumnAdapter([_mol("c1ccccc1O")])
     columnops.highlight(col, oechem.OESubSearch("c1ccccc1"))
@@ -250,6 +273,7 @@ def _mcs_query(smiles):
     return search
 
 
+@requires_openeye
 def test_highlight_accepts_an_initialized_mcs_search():
     mol = _mol("c1ccccc1O")
     col = ListColumnAdapter([mol])
@@ -261,6 +285,7 @@ def test_highlight_accepts_an_initialized_mcs_search():
     assert "#3a6ec8" in highlighted.lower() and "#3a6ec8" not in control.lower()
 
 
+@requires_openeye
 def test_build_highlight_column_highlights_with_an_initialized_mcs_search():
     ctx = CNotebookContext(image_format="svg")
     [depiction] = columnops.build_highlight_column(
@@ -269,12 +294,14 @@ def test_build_highlight_column_highlights_with_an_initialized_mcs_search():
     assert "#3a6ec8" in depiction.to_html(ctx).lower()
 
 
+@requires_openeye
 def test_build_highlight_column_records_one_rule_per_pattern():
     ctx = CNotebookContext(image_format="svg")
     [depiction] = columnops.build_highlight_column([_mol("c1ccccc1CO")], ["c1ccccc1|CO"], ctx=ctx)
     assert [type(rule) for rule in depiction.rules] == [HighlightOverlay, HighlightOverlay]
 
 
+@requires_openeye
 def test_fingerprint_similarity_colours_every_bond_of_both_molecules():
     ctx = CNotebookContext(image_format="svg")
     result = columnops.fingerprint_similarity([_mol("c1ccccc1OC")], _mol("c1ccccc1O"), ctx=ctx)
@@ -283,6 +310,7 @@ def test_fingerprint_similarity_colours_every_bond_of_both_molecules():
         assert len(rule.colors) == depiction.mol.NumBonds()
 
 
+@requires_openeye
 def test_recalculate_keeps_the_molecule_type_and_the_source():
     mol = oechem.OEMol()
     oechem.OESmilesToMol(mol, "CCO")
@@ -293,6 +321,7 @@ def test_recalculate_keeps_the_molecule_type_and_the_source():
     assert copy.GetDimension() == 2 and mol.GetDimension() == 0
 
 
+@requires_openeye
 def test_fingerprint_similarity_pads_none_rows():
     ctx = CNotebookContext(image_format="svg")
     mols = [_mol("c1ccccc1O"), None, oechem.OEGraphMol(), _mol("c1ccccc1OC")]
@@ -304,6 +333,7 @@ def test_fingerprint_similarity_pads_none_rows():
     assert mols[0].GetDimension() == 0
 
 
+@requires_openeye
 def test_fingerprint_similarity_depictions_outlive_their_molecules():
     ctx = CNotebookContext(image_format="svg")
     mols = [_mol("c1ccccc1O"), _mol("c1ccccc1OC")]
@@ -313,6 +343,7 @@ def test_fingerprint_similarity_depictions_outlive_their_molecules():
     assert "<svg" in result.reference[1].to_html(ctx) and "<svg" in result.target[1].to_html(ctx)
 
 
+@requires_openeye
 def test_fingerprint_similarity_warns_without_valid_reference():
     ctx = CNotebookContext(image_format="svg")
     with pytest.warns(CNotebookWarning, match="No valid reference molecule"):
@@ -352,6 +383,7 @@ def _unglyphed_html(depiction, ctx):
     return Depiction(depiction.engine, depiction.mol, ctx, rules=(), apply_callbacks=False).to_html(ctx)
 
 
+@requires_openeye
 def test_align_depictions_preserves_conformer_ensembles():
     mol = _multiconformer("c1ccccc1O")
     col = ListColumnAdapter([mol])
@@ -363,6 +395,7 @@ def test_align_depictions_preserves_conformer_ensembles():
     assert mol.NumConfs() == 3 and mol.GetDimension() == 0
 
 
+@requires_openeye
 def test_recalculate_depiction_coordinates_preserves_conformer_ensembles():
     mol = _multiconformer("c1ccccc1O")
     col = ListColumnAdapter([mol])
@@ -373,6 +406,7 @@ def test_recalculate_depiction_coordinates_preserves_conformer_ensembles():
     assert mol.NumConfs() == 3 and mol.GetDimension() == 0
 
 
+@requires_openeye
 def test_align_depictions_copies_invalid_rows_too():
     valid, invalid = _mol("c1ccccc1O"), oechem.OEGraphMol()
     col = ListColumnAdapter([valid, invalid])
@@ -382,6 +416,7 @@ def test_align_depictions_copies_invalid_rows_too():
     assert new[0] is not valid and new[1] is not invalid and not new[1].IsValid()
 
 
+@requires_openeye
 def test_highlight_failures_leave_the_column_context_unchanged():
     col = ListColumnAdapter([_mol("c1ccccc1O")])
     columnops.highlight(col, "c1ccccc1")
@@ -405,6 +440,7 @@ def test_highlight_failures_leave_the_column_context_unchanged():
     assert col.replaced == 0
 
 
+@requires_openeye
 def test_highlight_failure_does_not_create_a_column_context():
     col = ListColumnAdapter([_mol("CCO")])
     with _captured_toolkit_output(), pytest.raises(ValueError, match="Invalid SMARTS"):
@@ -412,6 +448,7 @@ def test_highlight_failure_does_not_create_a_column_context():
     assert col.get_context(create=False) is None
 
 
+@requires_openeye
 def test_highlight_callback_applies_the_requested_color_and_style():
     mol = _mol("c1ccccc1O")
     col = ListColumnAdapter([mol])
@@ -434,6 +471,7 @@ def test_highlight_callback_applies_the_requested_color_and_style():
     assert "#3a6ec8" in ball_html.lower() and "<circle" in ball_html
 
 
+@requires_openeye
 def test_set_render_options_is_atomic_on_failure():
     col = ListColumnAdapter([_mol("CCO")])
     columnops.set_render_options(col, image_format="svg", width=120)
@@ -443,6 +481,7 @@ def test_set_render_options_is_atomic_on_failure():
     assert ctx.image_format == "svg" and ctx.width == 120
 
 
+@requires_openeye
 def test_set_render_options_does_not_create_a_context_on_failure():
     col = ListColumnAdapter([_mol("CCO")])
     with pytest.raises(ValueError, match="image_format"):
@@ -450,6 +489,7 @@ def test_set_render_options_does_not_create_a_context_on_failure():
     assert col.get_context(create=False) is None
 
 
+@requires_openeye
 def test_set_render_options_keeps_untouched_options_deferred():
     col = ListColumnAdapter([_mol("CCO")])
     columnops.set_render_options(col, width=120)
@@ -462,6 +502,7 @@ def test_set_render_options_keeps_untouched_options_deferred():
     assert ctx.width == 120
 
 
+@requires_openeye
 @pytest.mark.parametrize("fptype", ["path", "tree", "circular", "maccs", "lingo"])
 def test_fingerprint_similarity_scores_every_advertised_fingerprint_type(fptype):
     ctx = CNotebookContext(image_format="svg")
@@ -478,6 +519,7 @@ def test_fingerprint_similarity_scores_every_advertised_fingerprint_type(fptype)
     assert all(isinstance(dep, Depiction) for dep in result.target + result.reference)
 
 
+@requires_openeye
 def test_fingerprint_similarity_refuses_to_colour_lingo_overlaps():
     ctx = CNotebookContext(image_format="svg")
     mols = [_mol("c1ccccc1OC")]
@@ -493,6 +535,7 @@ def test_fingerprint_similarity_refuses_to_colour_lingo_overlaps():
     assert _stroke_colors(depiction.to_html(ctx)) == _stroke_colors(_unglyphed_html(depiction, ctx))
 
 
+@requires_openeye
 def test_fingerprint_similarity_warns_once_for_zero_overlap_rows():
     ctx = CNotebookContext(image_format="svg")
     mols = [_mol("c1ccccc1O"), _mol("[Na+]"), _mol("[Xe]")]
@@ -506,6 +549,7 @@ def test_fingerprint_similarity_warns_once_for_zero_overlap_rows():
     assert isinstance(result.target[1], Depiction)
 
 
+@requires_openeye
 def test_fingerprint_similarity_matches_an_independent_tanimoto():
     ctx = CNotebookContext(image_format="svg")
     ref, target = _mol("c1ccccc1O"), _mol("c1ccccc1OC")
@@ -550,6 +594,7 @@ def test_fingerprint_similarity_aligns_by_mcs_without_a_fingerprint_aligner(monk
     assert ring_positions(target) == ring_positions(reference)
 
 
+@requires_openeye
 def test_fingerprint_similarity_glyph_colours_bonds_by_overlap():
     ctx = CNotebookContext(image_format="svg")
     result = columnops.fingerprint_similarity([_mol("c1ccccc1OC")], _mol("c1ccccc1O"), ctx=ctx)
@@ -560,6 +605,7 @@ def test_fingerprint_similarity_glyph_colours_bonds_by_overlap():
     assert len(glyphed) > len(unglyphed)
 
 
+@requires_openeye
 def test_fingerprint_similarity_does_not_glyph_atom_only_fingerprints():
     ctx = CNotebookContext(image_format="svg")
     mol, ref = _mol("c1ccccc1CCO"), _mol("c1ccccc1CCO")
@@ -587,6 +633,7 @@ def test_fingerprint_similarity_does_not_glyph_atom_only_fingerprints():
     assert _stroke_colors(glyphed.to_html(ctx)) > _stroke_colors(_unglyphed_html(glyphed, ctx))
 
 
+@requires_openeye
 def test_highlight_on_an_rdkit_column_does_not_compile_on_the_default_engine(monkeypatch):
     # The column already parsed the pattern with its own engine, so creating the highlighter
     # must not import the default toolkit (OpenEye under auto when both are installed)

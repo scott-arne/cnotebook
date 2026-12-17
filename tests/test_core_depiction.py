@@ -3,14 +3,18 @@ import struct
 
 import pytest
 
-oechem = pytest.importorskip("openeye.oechem")
-from openeye import oedepict
+try:
+    from openeye import oechem, oedepict
+except ImportError:
+    # The RDKit-only CI job runs this module without OpenEye; the tests that need it skip.
+    oechem = oedepict = None
 
 from cnotebook.core import depiction
 from cnotebook.core.context import CNotebookContext
 from cnotebook.core.depiction import highlight_alerts, render_path, render_summary
 from cnotebook.core.types import Match, RenderedImage
 from cnotebook.engines import get_engine
+from tests.conftest import requires_openeye
 
 
 def _mol(smiles):
@@ -19,6 +23,7 @@ def _mol(smiles):
     return mol
 
 
+@requires_openeye
 def test_highlight_alerts_returns_oeimage_with_groups():
     mol = _mol("c1ccccc1CC(=O)O")  # 8 heavy atoms
     groups = [("acid", None, ((6, 7, 8),))]  # auto color, one 3-atom match
@@ -27,17 +32,20 @@ def test_highlight_alerts_returns_oeimage_with_groups():
     assert len(image.data) > 0
 
 
+@requires_openeye
 def test_highlight_alerts_empty_groups_renders_bare_molecule():
     mol = _mol("c1ccccc1")
     image = highlight_alerts(mol, [])
     assert isinstance(image, RenderedImage)
 
 
+@requires_openeye
 def test_highlight_alerts_empty_molecule_returns_image_not_html():
     image = highlight_alerts(oechem.OEGraphMol(), [("x", None, ())])
     assert isinstance(image, RenderedImage)  # NOT an HTML str
 
 
+@requires_openeye
 def test_highlight_alerts_honors_max_heavy_atoms():
     mol = _mol("c1ccccc1CC(=O)O")  # 8 heavy atoms
     groups = [("acid", None, ((6, 7, 8),))]
@@ -151,6 +159,7 @@ def test_render_path_image_honors_context_width_and_height():
     assert "width:500px" in svg_out
 
 
+@requires_openeye
 def test_render_summary_html_includes_paths_and_legend():
     mol = _mol("c1ccccc1CC(=O)O")
     groups = [("Cramer Q3", None, ((7,),)),
@@ -163,6 +172,7 @@ def test_render_summary_html_includes_paths_and_legend():
     assert "not structurally localizable" in html  # empty-match legend entry
 
 
+@requires_openeye
 def test_render_summary_legend_false_omits_legend():
     mol = _mol("c1ccccc1")
     groups = [("Cramer Q22", None, ())]
@@ -171,6 +181,7 @@ def test_render_summary_legend_false_omits_legend():
     assert "not structurally localizable" not in html
 
 
+@requires_openeye
 def test_render_summary_png_returns_embeddable_string():
     mol = _mol("c1ccccc1")
     out = render_summary(mol, [], [("Cramer", _steps(), _terminal())], format="png")
@@ -178,17 +189,20 @@ def test_render_summary_png_returns_embeddable_string():
     assert "img" in out or "svg" in out.lower()
 
 
+@requires_openeye
 def test_render_summary_svg_returns_string():
     mol = _mol("c1ccccc1")
     out = render_summary(mol, [], [("Cramer", _steps(), _terminal())], format="svg")
     assert isinstance(out, str)
 
 
+@requires_openeye
 def test_render_summary_unknown_format_raises():
     with pytest.raises(ValueError):
         render_summary(_mol("c1ccccc1"), [], [], format="pdf")
 
 
+@requires_openeye
 def test_render_summary_png_empty_molecule_does_not_crash():
     # empty molecule -> placeholder cell, still returns an embeddable string
     out = render_summary(oechem.OEGraphMol(), [], [("Cramer", _steps(), _terminal())], format="png")
@@ -196,6 +210,7 @@ def test_render_summary_png_empty_molecule_does_not_crash():
     assert "img" in out or "svg" in out.lower()
 
 
+@requires_openeye
 def test_render_summary_html_escapes_source_label():
     """Source labels in render_summary must be escaped to prevent HTML injection."""
     mol = _mol("c1ccccc1")
@@ -208,6 +223,7 @@ def test_render_summary_html_escapes_source_label():
     assert "&lt;script&gt;" in html
 
 
+@requires_openeye
 def test_render_summary_png_honors_context_width():
     """summary_image/render_summary png honors a context width."""
     mol = _mol("c1ccccc1")
@@ -218,6 +234,7 @@ def test_render_summary_png_honors_context_width():
     assert "width:500px" in out
 
 
+@requires_openeye
 def test_render_summary_png_honors_max_heavy_atoms():
     """Over-limit molecule doesn't render the full structure in summary_image."""
     mol = _mol("c1ccccc1")  # benzene: 6 heavy atoms
@@ -228,6 +245,7 @@ def test_render_summary_png_honors_max_heavy_atoms():
     assert "img" in out or "svg" in out.lower()
 
 
+@requires_openeye
 def test_render_summary_png_honors_context_title_disabled():
     """ctx.title=False is honored in summary png rendering."""
     mol = _mol("c1ccccc1CC(=O)O")
@@ -239,6 +257,7 @@ def test_render_summary_png_honors_context_title_disabled():
     assert "img" in out or "svg" in out.lower()
 
 
+@requires_openeye
 def test_render_summary_png_many_terminal_only_paths_no_crash():
     """Many terminal-only paths don't crash and produce a taller image."""
     mol = _mol("c1ccccc1")
@@ -258,6 +277,7 @@ def test_primitives_exported_from_core():
         assert hasattr(core, name)
 
 
+@requires_openeye
 def test_render_summary_png_honors_terminal_color():
     """summary_image respects terminal color when drawing the terminal line."""
     mol = _mol("c1ccccc1")
@@ -289,6 +309,7 @@ def _abset(mol, atoms):
 class TestMatchFromAtoms:
     """match_from_atoms reproduces the 4.x atom-bond sets."""
 
+    @requires_openeye
     def test_adds_bonds_between_listed_atoms_and_skips_missing_atoms(self):
         """Out-of-range atoms are dropped; bonds join listed atoms only."""
         match = get_engine("openeye").match_from_atoms(_mol("CCO"), (0, 1, 7))
@@ -298,6 +319,7 @@ class TestMatchFromAtoms:
 class TestHighlightAlerts:
     """highlight_alerts keeps the 4.x image."""
 
+    @requires_openeye
     def test_returns_an_image_at_display_size_without_oversampling(self):
         """4.x drew alerts at the display's own pixel size, ignoring device_pixel_ratio."""
         ctx = CNotebookContext(image_format="png", device_pixel_ratio=2.0)
@@ -305,6 +327,7 @@ class TestHighlightAlerts:
         assert isinstance(image, RenderedImage)
         assert struct.unpack(">II", image.data[16:24]) == (int(image.logical_width), int(image.logical_height))
 
+    @requires_openeye
     def test_matches_4x_bytes(self):
         """Auto-assigned and explicit colours draw what 4.x drew."""
         mol = _mol("c1ccccc1CC(=O)O")
@@ -327,6 +350,7 @@ class TestHighlightAlerts:
 class TestSummaryImage:
     """summary_image composes through Canvas."""
 
+    @requires_openeye
     def test_returns_the_requested_format_and_4x_size(self):
         """Default size is 720 wide and at least 300 high."""
         steps = [("step one", True, ""), ("step two", False, "detail")]
@@ -336,6 +360,7 @@ class TestSummaryImage:
         assert image.mime_type == "image/svg+xml"
         assert (image.logical_width, image.logical_height) == (720, 300)
 
+    @requires_openeye
     def test_accepts_neutral_colours(self):
         """Group and terminal colours may be hex strings."""
         html = depiction.render_summary(
