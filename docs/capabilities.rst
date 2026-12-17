@@ -84,6 +84,44 @@ These differences follow rule 1 and run without a warning:
 - RDKit SVG output draws placeholder and title text as glyph outlines. It looks the same as the
   OpenEye output, but the label text cannot be searched or selected in RDKit SVG.
 
+Where the engines draw differently
+----------------------------------
+
+These differences are known and measured; none is a bug, and each paragraph says what to do about it.
+
+Aligning an existing display re-lays out the picture on RDKit and leaves it unchanged on OpenEye. When an aligner
+moves the atoms of a display that already exists, RDKit redraws the canvas and bond length for the moved molecule,
+while OpenEye keeps the atom positions the display was built with, as in 4.x. When both engines must show the same
+picture, align the molecule or column first, then display it.
+
+With an unreadable first SDF record, OpenEye ``load_molecule`` returns a later record, because its reader skips
+records it cannot parse without saying so. RDKit raises instead, so a caller reading the first record never gets a
+later one in its place. Make the first record readable, or read the file record by record.
+
+With ``bond_width_scaling`` on, RDKit halos keep the unscaled stroke width and can be up to about 20% off OpenEye,
+and the lasso band does not follow the scaled stroke. Under ``auto_scale``, strokes can differ by 1 px because RDKit
+draws a slightly shorter bond. Turn ``bond_width_scaling`` off for highlighted output when the halo width matters.
+
+The choice between a square minimum canvas and the 50 px minimum is hand-fitted on RDKit, so near OpenEye's switch
+point at non-default scales the canvas differs. OCCO and CC(C)O are affected, and n-methylpyridinium at structure
+scale 0.6 is -10.7%. Give an explicit width and height when the exact size matters.
+
+Title gaps widened as RDKit canvases grew toward OpenEye's. Capsaicin ``title_bottom`` went from +2.00 to +2.10 px,
+and the gaps of atp, atorvastatin and penicillin-g widened too. The gaps are sub-pixel to two pixels, so no action
+is needed.
+
+With one or both sides set under ``auto_scale``, the boxed extent changes the fitted RDKit bond length, so the
+drawing is unchanged only on the default-scale path; with a side set, the result moves toward OpenEye. Leave width and
+height unset, or set both, to compare the engines.
+
+A callback that swaps in a much larger labelled molecule can put ink past the canvas through RDKit's own fit, which
+uses a fixed font and shrinking bonds, as the fallback for a canvas that is too small does. Size the canvas for the
+molecule the callback produces, or have the callback annotate the molecule rather than replace it.
+
+Any highlight shrinks the RDKit structure by 6-17%, where OpenEye keeps its scale, because RDKit fits the highlight
+circles into the panel as well. Compare plain and highlighted drawings only on the same engine.
+
+
 What the errors mean
 --------------------
 

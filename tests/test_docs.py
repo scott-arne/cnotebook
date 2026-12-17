@@ -254,3 +254,16 @@ def test_installation_license_heading_is_neutral_and_keeps_the_old_anchor():
     text = (_REPO_ROOT / "docs/installation.rst").read_text()
     assert ".. _openeye-toolkits-license:\n\n" in text
     assert "OpenEye Toolkits License\n---" not in text
+
+
+def test_capabilities_lists_where_the_engines_draw_differently():
+    text = (_REPO_ROOT / "docs/capabilities.rst").read_text()
+    head = "Where the engines draw differently\n"
+    assert head in text
+    section = text.split(head, 1)[1].split("\n\n\n", 1)[0].split("\n---", 1)[-1]
+    paragraphs = [p for p in section.split("\n\n") if p.strip() and not p.startswith("---")]
+    assert len(paragraphs) >= 8
+    for phrase in ("existing display", "unreadable first", "bond_width_scaling", "-10.7%", "+2.10", "auto_scale",
+                   "past the canvas", "6-17%"):
+        assert phrase in section, phrase
+    assert "``rdkit``" not in section

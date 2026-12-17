@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Docs: the capabilities page lists where the two engines draw differently, with the measured size of each difference and what to do about it
+
 ### Changed
 - `Style` is hashable (by name); a `Style` rejects unknown `placeholder_colors` keys and non-colour `placeholder_colors` or `atom_colors` values on construction
 - Fractional RDKit highlight width multipliers and unknown `engine_overrides["rdkit"]` keys warn once
