@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - RDKit structures no longer come out slightly rotated relative to OpenEye: aligning the principal axis turns a ring system only in 60-degree steps, which keeps bonds on the layout's 30-degree grid
 - A style's `atom_label_font_size` had no effect on OpenEye, which ignores the label font's own size; it now scales OpenEye's labels as it does RDKit's
 - Bottom titles on the RDKit engine lost their descenders ("g", "p", "y") off the bottom of the image; they now sit where OpenEye puts them
+- MolGrid ignored a style set on the global context (`set_style`, `configure(style=...)`) and always drew in `openeye`; it now follows the global style like every other render
 - Under the default style the RDKit engine now stops bonds as far from atom labels as OpenEye does; RDKit's own gap was about a quarter as wide
 
 ## [5.1.0] - 2026-12-16

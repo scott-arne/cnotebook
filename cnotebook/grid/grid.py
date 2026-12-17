@@ -22,7 +22,7 @@ from cnotebook._display_support import is_marimo as _is_marimo
 from cnotebook._display_support import prepare_target as _prepare_target
 from cnotebook._display_support import write_atomically as _write_atomically
 from cnotebook.config import UNSET
-from cnotebook.core.context import CNotebookContext
+from cnotebook.core.context import DEFERRED, CNotebookContext
 from cnotebook.core.errors import CNotebookError, warn
 from cnotebook.core.render import (
     Depiction,
@@ -673,6 +673,9 @@ class MolGrid:
             bond_width_scaling=False,
             title=values.pop("render_title"),
             scope="local",
+            # The grid has no style of its own, so the global context's style applies,
+            # as it does to every other render.
+            style=DEFERRED,
             **values,
         )
 

@@ -2759,3 +2759,19 @@ class TestMolGridEngine:
         """An unparsable pattern returns no indices and a message."""
         grid = MolGrid([_long_mol()])
         assert grid.search_smarts("C(((") == ([], "Invalid SMARTS pattern: C(((")
+
+
+def test_molgrid_follows_the_global_style(simple_mol):
+    """A style set on the global context reaches the grid's molecules, as it reaches every other render."""
+    from cnotebook.context import cnotebook_context
+    from cnotebook.styles import get_style
+
+    global_ctx = cnotebook_context.get()
+    previous = global_ctx.style
+    grid = MolGrid([simple_mol])
+    try:
+        global_ctx.set_style("acs1996")
+        assert grid._create_render_context().resolved_style is get_style("acs1996")
+    finally:
+        global_ctx.style = previous
+    assert grid._create_render_context().resolved_style is get_style(previous)
