@@ -95,7 +95,7 @@ while OpenEye keeps the atom positions the display was built with, as in 4.x. Wh
 picture, align the molecule or column first, then display it.
 
 With an unreadable first SDF record, OpenEye ``load_molecule`` returns a later record, because its reader skips
-records it cannot parse without saying so. RDKit raises instead, so a caller reading the first record never gets a
+records it cannot parse with only a printed warning. RDKit raises instead, so a caller reading the first record never gets a
 later one in its place. Make the first record readable.
 
 With ``bond_width_scaling`` on, RDKit halos scale with the drawing by RDKit's own rule rather than OpenEye's, so
