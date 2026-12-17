@@ -126,6 +126,11 @@ class TestEnums:
     def test_highlight_style(self, value, expected):
         assert HighlightStyle.parse(value) is expected
 
+    def test_overlay_default_and_overlay_ball_and_stick_are_one_style(self):
+        """The two names parse to the same style, so one golden pins both."""
+        assert HighlightStyle.parse("overlay_default") is HighlightStyle.parse("overlay_ball_and_stick")
+        assert HighlightStyle.parse("overlay_default") is HighlightStyle.OVERLAY_BALL_AND_STICK
+
     @pytest.mark.parametrize("value", [0, 6, "glow", True, None])
     def test_highlight_style_rejects(self, value):
         with pytest.raises(ValueError):

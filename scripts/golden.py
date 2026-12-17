@@ -193,7 +193,7 @@ def _raw_artefacts() -> Iterator[tuple[str, bytes]]:
                 for fmt in ("svg", "png"):
                     yield (f"highlight/{slug(title)}-style{style}.{fmt}",
                            render_molecule(mol, format=fmt, ctx=highlight_ctx))
-            for overlay in ("overlay_default", "overlay_ball_and_stick"):
+            for overlay in ("overlay_default",):
                 highlight_ctx = ctx()
                 highlight_ctx.add_callback(create_structure_highlighter("[#6]~[#8]", None, overlay))
                 for fmt in ("svg", "png"):

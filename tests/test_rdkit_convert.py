@@ -9,6 +9,7 @@ pytest.importorskip("rdkit")
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
+from cnotebook import engines
 from cnotebook.core.convert import convert_conformers, convert_map, convert_molecule
 from cnotebook.core.errors import CNotebookWarning
 
@@ -111,8 +112,6 @@ class TestUnsanitizedMolecules:
 
     def test_unkekulizable_molecule_is_written_without_embedding(self):
         """SDF and PDB writing do not fail on aromatic flags that cannot be kekulized."""
-        from cnotebook import engines
-
         engine = engines.get_engine("rdkit")
         mol = Chem.MolFromSmiles("c1cccc1", sanitize=False)
         data = convert_molecule(mol, generate_3d=False)

@@ -117,22 +117,51 @@ _ALLOWED_TOOLKIT_IMPORTS: dict[str, str] = {}
 
 def _toolkit_imports(path: Path) -> list[tuple[int, str]]:
     """Every absolute import of a toolkit in *path*, including lazy ones inside functions."""
+    return _toolkit_imports_in(path.read_text(encoding="utf-8"))
+
+
+def _toolkit_imports_in(source: str) -> list[tuple[int, str]]:
+    """Toolkit imports in *source*: statements, plus literal ``__import__``/``import_module`` calls."""
     found = []
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+    for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
             names = [alias.name for alias in node.names]
         elif isinstance(node, ast.ImportFrom) and node.level == 0:
             names = [node.module or ""]
+        elif isinstance(node, ast.Call) and _is_dynamic_import(node.func) and node.args:
+            first = node.args[0]
+            names = [first.value] if isinstance(first, ast.Constant) and isinstance(first.value, str) else []
         else:
             continue
         found += [(node.lineno, name) for name in names if name.split(".")[0] in _TOOLKIT_ROOTS]
-    return found
+    return sorted(found)
+
+
+def _is_dynamic_import(func: ast.expr) -> bool:
+    """Whether *func* is ``__import__`` or an attribute named ``import_module``."""
+    if isinstance(func, ast.Name):
+        return func.id == "__import__"
+    return isinstance(func, ast.Attribute) and func.attr == "import_module"
 
 
 def _package_root() -> Path:
     import cnotebook
 
     return Path(cnotebook.__path__[0])
+
+
+def test_toolkit_scan_sees_literal_dynamic_imports():
+    source = ('import importlib\n'
+              'def f():\n'
+              '    importlib.import_module("openeye.oechem")\n'
+              '    __import__("rdkit")\n'
+              '    importlib.import_module(name)\n')
+    assert _toolkit_imports_in(source) == [(3, "openeye.oechem"), (4, "rdkit")]
+
+
+def test_docstring_examples_are_not_imports():
+    """The git grep the brief used matches c3d.py's docstring; the AST scan does not."""
+    assert _toolkit_imports(_package_root() / "c3d" / "c3d.py") == []
 
 
 def test_only_the_engine_packages_import_a_toolkit():

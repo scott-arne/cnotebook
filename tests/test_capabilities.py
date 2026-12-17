@@ -14,10 +14,11 @@ import pytest
 from cnotebook import engines
 from cnotebook.core import errors
 from cnotebook.core import io as cio
-from cnotebook.core.align import create_aligner
+from cnotebook.core.align import OEMCSSearchAligner, create_aligner
 from cnotebook.core.context import create_local_context
 from cnotebook.core.convert import convert_map, convert_molecule
 from cnotebook.core.errors import CNotebookWarning, EngineCapabilityError, EngineUnavailableError
+from cnotebook.core.io import MoleculeParseError
 from cnotebook.core.render import make_depiction, molecule_image, placeholder_image, render_molecule
 from cnotebook.core.types import (
     LIGHT_BLUE,
@@ -93,6 +94,14 @@ class TestDepictionRow:
         for kind in ("empty", "invalid", "exceeds"):
             assert placeholder_image(kind, ctx=create_local_context(), engine=engine).data
 
+    def test_title_and_sizing(self, engine):
+        mol = engine.from_smiles(TOLUENE)
+        with_title = molecule_image(mol, ctx=create_local_context(title=True, image_format="svg"))
+        without = molecule_image(mol, ctx=create_local_context(title=False, image_format="svg"))
+        assert with_title.logical_height > without.logical_height          # 63 against 56
+        sized = molecule_image(mol, ctx=create_local_context(width=300, height=200, image_format="svg"))
+        assert (sized.logical_width, sized.logical_height) == (300, 200)
+
 
 class TestHighlightRow:
     """SMARTS highlighting: stick, ball-and-stick, color, overlay ball-and-stick, lasso: equivalent."""
@@ -124,6 +133,10 @@ class TestCogwheelRow:
             warnings.simplefilter("error", CNotebookWarning)
             _render(rd, mol, rule)
         assert Capability.COGWHEEL_HIGHLIGHT not in rd.capabilities
+        cog = _render(rd, mol, rule, image_format="svg").data
+        ball = _render(rd, mol, Highlight(_ring_matches(rd, mol), LIGHT_BLUE, HighlightStyle.BALL_AND_STICK),
+                       image_format="svg").data
+        assert cog == ball                                                     # the documented fallback
 
     def test_openeye_draws_cogwheel(self, oe, fresh_warnings):
         mol = oe.from_smiles(TOLUENE)
@@ -185,6 +198,8 @@ class TestFingerprintAlignerRow:
         with pytest.raises(EngineCapabilityError):
             create_aligner(rd.from_smiles(ASPIRIN), method="fingerprint")
         assert create_aligner(rd.from_smiles(ASPIRIN))(rd.from_smiles(SALICYLIC)) is True
+        assert isinstance(create_aligner(rd.from_smiles(ASPIRIN)), OEMCSSearchAligner)
+        assert create_aligner(rd.from_smiles(ASPIRIN), min_atoms=100)(rd.from_smiles(SALICYLIC)) is False   # options are honoured
 
     def test_openeye(self, oe):
         assert Capability.FINGERPRINT_ALIGNER in oe.capabilities
@@ -214,13 +229,15 @@ class TestOpenEyeOnlyFingerprintsRow:
     """Fingerprints tree, lingo; OpenEye atom/bond type masks: EngineCapabilityError on RDKit."""
 
     @pytest.mark.parametrize("spec", [FingerprintSpec(type="tree"), FingerprintSpec(type="lingo"),
-                                      FingerprintSpec(type="path", atom_type="Aromaticity|AtomicNumber")])
+                                      FingerprintSpec(type="path", atom_type="Aromaticity|AtomicNumber"),
+                                      FingerprintSpec(type="path", bond_type="BondOrder")])
     def test_rdkit(self, rd, spec):
         with pytest.raises(EngineCapabilityError):
             rd.fingerprint(rd.from_smiles(ASPIRIN), spec)
 
     @pytest.mark.parametrize("spec", [FingerprintSpec(type="tree"), FingerprintSpec(type="lingo"),
-                                      FingerprintSpec(type="path", atom_type="Aromaticity|AtomicNumber")])
+                                      FingerprintSpec(type="path", atom_type="Aromaticity|AtomicNumber"),
+                                      FingerprintSpec(type="path", bond_type="BondOrder")])
     def test_openeye(self, oe, spec):
         assert oe.fingerprint(oe.from_smiles(ASPIRIN), spec) is not None
 
@@ -279,6 +296,24 @@ class TestRecalculateCoordinatesRow:
         prepared = engine.prepare_2d(engine.from_smiles("C[C@H](N)C(=O)O"), options)
         assert engine.heavy_atom_count(prepared) == 6
 
+    def test_clear_coords_recomputes_and_false_keeps(self, engine):
+        prepared = engine.prepare_2d(engine.from_smiles("CCCO"))
+        lines = engine.to_sdf(prepared).splitlines()
+        lines[4] = f"{50.0:10.4f}" + lines[4][10:]
+        moved = cio.load_molecules("\n".join(lines) + "\n", "sdf", engine=engine.name)[0]
+
+        def widest_x(mol):
+            sdf = engine.to_sdf(mol).splitlines()
+            return max(float(line[0:10]) for line in sdf[4:4 + int(sdf[3][:3])])
+
+        assert widest_x(engine.prepare_2d(moved, PrepareOptions(clear_coords=False))) == 50.0
+        assert widest_x(engine.prepare_2d(moved, PrepareOptions(clear_coords=True))) < 10.0   # measured 2.5 and 1.3
+
+    def test_suppress_hydrogens_flag_decides_the_atom_count(self, engine):
+        mol = engine.from_smiles("[H]C([H])([H])C([H])([H])O")
+        assert engine.num_atoms(engine.prepare_2d(mol, PrepareOptions(suppress_hydrogens=True))) == 3
+        assert engine.num_atoms(engine.prepare_2d(mol, PrepareOptions(suppress_hydrogens=False))) == 8
+
 
 class TestLoadingRow:
     """Loading SMILES, InChI, SDF, MOL, PDB: available."""
@@ -315,6 +350,11 @@ class TestMol2Row:
         loaded = cio.load_molecules(self.MOL2, "mol2", engine=engine.name)
         assert engine.heavy_atom_count(loaded[0]) == 3
 
+    def test_rdkit_rejects_an_element_it_cannot_parse(self, rd):
+        bad = self.MOL2.replace("C.3       1 UNL1", "Zz.9      1 UNL1", 1)
+        with pytest.raises(MoleculeParseError, match="No molecules found in mol2 input"):
+            cio.load_molecules(bad, "mol2", engine="rdkit")
+
 
 class TestOpenEyeFormatsRow:
     """Loading OEB; reading or writing OEDB, OEDU: EngineCapabilityError on RDKit."""
@@ -323,7 +363,7 @@ class TestOpenEyeFormatsRow:
         data = base64.b64encode(b"x").decode("ascii")
         with pytest.raises(EngineCapabilityError):
             cio.load_molecules(data, "oeb", encoding="base64", engine="rdkit")
-        for fmt in ("oedb", "oedu"):
+        for fmt in ("oeb", "oedb", "oedu"):
             with pytest.raises(EngineCapabilityError):
                 rd.read(b"", fmt)
         assert Capability.OEB_FORMAT not in rd.capabilities
@@ -347,6 +387,18 @@ class TestDesignUnitsRow:
         with pytest.raises(EngineCapabilityError):
             rd.read_design_unit(b"x")
 
+    def test_rdkit_display_and_c3d(self, rd, monkeypatch):
+        from cnotebook.core import render
+        from cnotebook.core.convert import convert_design_unit
+
+        monkeypatch.setattr(render, "engine_for", lambda obj: (rd, ObjectKind.DESIGN_UNIT))
+        with pytest.raises(EngineCapabilityError):
+            render.design_unit_image(object(), ctx=create_local_context())
+        with pytest.raises(EngineCapabilityError):
+            rd.design_unit_to_pdb(object())
+        with pytest.raises(TypeError):
+            convert_design_unit(object())
+
     def test_openeye(self, oe):
         assert Capability.DESIGN_UNITS in oe.capabilities
 
@@ -357,6 +409,19 @@ class TestC3DMoleculesRow:
     def test_rdkit(self, rd):
         with pytest.warns(CNotebookWarning, match="ETKDG"):
             assert convert_molecule(rd.from_smiles(SALICYLIC)).format == "sdf"
+
+    def test_rdkit_conformers_become_frames(self, rd):
+        from rdkit import Chem
+        from rdkit.Chem import AllChem
+
+        from cnotebook.core.convert import convert_conformers
+
+        mol = Chem.AddHs(Chem.MolFromSmiles("CCCC"))
+        AllChem.EmbedMultipleConfs(mol, 3, randomSeed=7)
+        data = convert_conformers(mol)
+        assert data.frames is True and data.data.count("$$$$") == 3
+        with pytest.raises(ValueError, match="more than one conformer"):
+            convert_conformers(Chem.MolFromSmiles("CC"))
 
     def test_openeye(self, oe):
         with pytest.warns(CNotebookWarning, match="OEOmega"):
@@ -374,6 +439,10 @@ class TestC3DMapsRow:
     def test_scalar_grid_capability(self, engine):
         assert (Capability.SCALAR_GRIDS in engine.capabilities) is (engine.name == "openeye")
 
+    def test_rdkit_scalar_grid_raises(self, rd):
+        with pytest.raises(EngineCapabilityError):
+            rd.scalar_grid_to_ccp4(object())
+
 
 class TestMolGridRow:
     """MolGrid (render, search, selection, export, clusters): available."""
@@ -382,11 +451,14 @@ class TestMolGridRow:
         pytest.importorskip("anywidget")
         from cnotebook.grid import MolGrid
 
-        grid = MolGrid([engine.from_smiles(SALICYLIC), engine.from_smiles("CCO")], cluster=["a", "b"])
+        grid = MolGrid([engine.from_smiles(SALICYLIC), engine.from_smiles("CCO")], cluster=["a", "b"], select=True)
         assert grid.render_item(0)
         assert grid.search_smarts("c1ccccc1") == ([0], None)
         assert grid._prepare_export_data()[1]["smiles"] == "CCO"
         assert grid.cluster_labels is not None
+        grid.selection = [1]
+        assert grid.get_selection_indices() == [1]
+        assert len(grid.get_selection()) == 1
 
 
 class TestCallbacksRow:

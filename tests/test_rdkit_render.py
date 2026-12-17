@@ -590,6 +590,23 @@ class TestCanvas:
         assert Image.open(io.BytesIO(image.data)).size == (800, 600)
         assert (image.logical_width, image.logical_height) == (400, 300)
 
+    def test_png_canvas_composites_display_and_text(self):
+        """The display's ink and the drawn text both reach the PNG pixels."""
+        disp, _ = _display()
+
+        def dark_pixels(with_text, box):
+            canvas = RDKitCanvas(400, 300, "png", scale=2.0)
+            canvas.draw_display(disp, 10, 10, disp.width, disp.height)
+            if with_text:
+                canvas.draw_text(200, 290, "label", size=12, color=Color(0, 0, 0), align="center", bold=True)
+            image = Image.open(io.BytesIO(canvas.finish().data)).convert("L")
+            return sum(image.crop(box).histogram()[:96])
+
+        text_box = (300, 540, 500, 600)
+        assert dark_pixels(False, text_box) == 0
+        assert dark_pixels(True, text_box) > 100                           # measured 376
+        assert dark_pixels(False, (20, 20, int(20 + disp.width * 2), int(20 + disp.height * 2))) > 1000   # measured 2047
+
     def test_svg_with_display(self):
         """An SVG canvas nests the display's SVG at the requested position."""
         disp, _ = _display()
@@ -718,7 +735,7 @@ class TestMinimumCanvas:
         oemol, rdmol = shared_pair(smiles)
         ctx = CNotebookContext(image_format="svg", title=title)
         rd_disp = make_depiction(rdmol, ctx=ctx).display
-        assert (rd_disp.width, rd_disp.height) > (50, 50)
+        assert rd_disp.width > 50 and rd_disp.height > 50
         band = rd_disp.title_band()
         rd_svg = ENGINE.render_display(rd_disp, ctx).data.decode()
         x0, y0, x1, y1 = _ink_box(rd_svg, -1.0, band - 0.5 if band else -1.0)

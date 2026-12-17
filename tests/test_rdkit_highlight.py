@@ -230,14 +230,20 @@ class TestRendering:
     """Every style renders to PNG and SVG."""
 
     @pytest.mark.parametrize("style", [s for s in HighlightStyle if s is not HighlightStyle.COGWHEEL])
-    def test_each_style_renders_png(self, style):
-        """PNG output for every style that needs no fallback."""
+    def test_each_style_draws_its_colour_in_png(self, style):
         image = _depiction(Highlight((RING,), RED, style)).render()
         assert image.data.startswith(b"\x89PNG")
+        pixels = Image.open(io.BytesIO(image.data)).convert("RGB")
+        red = sum(1 for p in pixels.get_flattened_data() if p[0] > 200 and p[1] < 80 and p[2] < 80)
+        assert red > 500                                                   # measured 2079 to 3454
 
-    def test_stick_svg_contains_the_highlight_colour(self):
-        """The SVG carries the highlight colour."""
-        image = _depiction(Highlight((RING,), RED, HighlightStyle.STICK), image_format="svg").render()
+    def test_no_highlight_draws_no_red(self):
+        pixels = Image.open(io.BytesIO(_depiction().render().data)).convert("RGB")
+        assert not any(p[0] > 200 and p[1] < 80 and p[2] < 80 for p in pixels.get_flattened_data())
+
+    @pytest.mark.parametrize("style", [s for s in HighlightStyle if s is not HighlightStyle.COGWHEEL])
+    def test_each_style_carries_its_colour_in_svg(self, style):
+        image = _depiction(Highlight((RING,), RED, style), image_format="svg").render()
         assert "#FF0000" in image.data.decode("utf-8").upper()
 
     def test_lasso_and_single_colour_rules_combine(self):

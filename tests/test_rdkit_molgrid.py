@@ -49,6 +49,32 @@ class TestScaleBondWidths:
         rd.scale_bond_widths(disp, 0.1)
         assert disp.draw_options["bondLineWidth"] == 1.0
 
+    def test_thinning_after_widening_scales_from_the_original_width(self):
+        from cnotebook.core.context import CNotebookContext
+        from cnotebook.core.render import make_depiction
+
+        rd = engines.get_engine("rdkit")
+        disp = make_depiction(Chem.MolFromSmiles("c1ccccc1O"), ctx=CNotebookContext()).display
+        rd.scale_bond_widths(disp, 3.0)
+        assert disp.draw_options["bondLineWidth"] == 6.0
+        rd.scale_bond_widths(disp, 0.5)
+        assert disp.draw_options["bondLineWidth"] == 1.0                   # 0.5 * the original 2.0, not 0.5 * 6.0
+        rd.scale_bond_widths(disp, 1.0)
+        assert disp.draw_options["bondLineWidth"] == 2.0
+        assert disp._ink_fits(disp.width, disp.height - disp.title_band())  # the measurement matches again
+
+    def test_default_width_below_one_is_floored_and_drops_the_measurement(self):
+        from cnotebook.core.context import CNotebookContext
+        from cnotebook.core.render import make_depiction
+        from cnotebook.styles import OPENEYE
+
+        rd = engines.get_engine("rdkit")
+        ctx = CNotebookContext(style=OPENEYE.derive("thin", bond_width=0.5))
+        disp = make_depiction(Chem.MolFromSmiles("c1ccccc1O"), ctx=ctx).display
+        rd.scale_bond_widths(disp, 0.5)
+        assert disp.draw_options["bondLineWidth"] == 1.0                   # the 1 px floor is wider than the default 0.5
+        assert not disp._ink_fits(disp.width, disp.height - disp.title_band())
+
     def test_thinner_bonds_keep_the_measured_layout(self):
         """Thinning cannot grow the measured ink, so the display still draws at its own scale."""
         from cnotebook.core.context import CNotebookContext

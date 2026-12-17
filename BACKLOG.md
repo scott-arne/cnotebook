@@ -1,9 +1,3 @@
-# 2026-12-13: overlay_default and overlay_ball_and_stick goldens are identical
-
-The overlay_default and overlay_ball_and_stick golden files are byte-identical. This is accurate 4.x behaviour, but the two goldens then pin nothing distinct.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 1
-
 # 2026-12-13: test_invalid_engine_in_config_warns does not check the resulting preference
 
 test_invalid_engine_in_config_warns asserts cfg.engine is None but not that the resulting engine preference is "auto".
@@ -28,41 +22,11 @@ The grid.py depict_orientation docstring still names oedepict.OEDepictOrientatio
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 10
 
-# 2026-12-13: marimo mock tests exercise the factory, not the installed methods
-
-The marimo mock tests build oe_notebook._mime(renderer) per call, so they exercise the factory rather than the installed methods (tests/test_marimo_ext.py:1065-1079). The installed path has one in-process and one subprocess test.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 11
-
-# 2026-12-13: Boundary test misses dynamic toolkit imports; grep step matches a docstring
-
-The toolkit boundary test misses literal dynamic imports (importlib.import_module("rdkit") or __import__("openeye") inside functions); none exist today. The brief's Step 3 git grep also matches a docstring line (cnotebook/c3d/c3d.py:96) on some greps; the AST test is the authoritative check.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 12
-
-# 2026-12-13: Margin test does not assert the margin reaches SetMargins
-
-test_margin_and_background checks only the background; nothing asserts margin=20.0 reached SetMargins (tests/test_openeye_style.py:424-427, cnotebook/engines/openeye/style.py:329-330).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 15
-
 # 2026-12-13: prepare_2d docstring breaks the reST field list
 
 The prepare_2d docstring places the sanitization/AddCoords paragraph between the :param fields and :returns:, breaking the reST field list (cnotebook/engines/rdkit/depict.py:78-83). Fix is a 6-line move.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 17
-
-# 2026-12-13: RDKit render tests are weak on highlights and PNG text
-
-test_highlight_fields_render accepts either colour and skips the red atom highlight; test_png_with_display checks only size, so PNG text-layer compositing is untested (tests/test_rdkit_render.py:1121,1170).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
-
-# 2026-12-13: Phenol margin subprocess test skips only when OpenEye is missing
-
-The subprocess phenol margin test (tests/test_openeye_style.py test_large_margin_renders_phenol_without_crashing) skips only when OpenEye is missing, not when it is unlicensed.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
 
 # 2026-12-13: KNOWN_GAPS table in tests/parity.py is loosely validated
 
@@ -75,18 +39,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 In tests/parity.py: wrong_colours keeps only the first glyph path per atom label, so a wrong later glyph passes (line 181); the RDKit parser takes only two-point bond paths, so wedge polygons are not colour-checked (penicillin-g has 54 bond paths and 52 parse; line 175); and colour, bond and label parity pass vacuously if the SVG parser captures nothing, with no coverage invariants (line 170).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 19
-
-# 2026-12-13: marimo _mime_ test asserts only max-width:none
-
-The marimo _mime_ test asserts only "max-width:none" (tests/test_rdkit_notebook.py:208-217).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 20
-
-# 2026-12-13: RDKit highlight style tests are shallow
-
-test_each_style_renders_png checks only the PNG magic, and the SVG colour tests cover STICK and LASSO only (tests/test_rdkit_highlight.py).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 23
 
 # 2026-12-13: Aligning an existing display changes the picture on RDKit only
 
@@ -106,47 +58,17 @@ SMARTS query molecules now fingerprint to None unless a copy sanitizes; this aff
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 25
 
-# 2026-12-13: Test imports engines inside the body
-
-test_unkekulizable_molecule_is_written_without_embedding imports engines inside the test body (tests/test_rdkit_convert.py:572).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 26
-
 # 2026-12-13: Engines differ on an unreadable first SDF record
 
 OpenEye load_molecule still returns a later record when the first SDF record is unreadable, whereas RDKit now raises (cnotebook/engines/openeye/__init__.py:46, documented in Engine.read).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 26
 
-# 2026-12-13: TestScaleBondWidths coverage gaps
-
-TestScaleBondWidths lacks thinning-after-widening and default-below-1.0 cases (tests/test_rdkit_molgrid.py).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 27
-
 # 2026-12-13: _coerce_item docstring lacks :param: and :returns:
 
 The _coerce_item docstring has no :param: or :returns: fields (cnotebook/grid/grid.py:206).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 27
-
-# 2026-12-13: Summary-image tests are shallow
-
-The summary-image tests assert only non-empty bytes, MIME types and generic markup, not highlights or path text (tests/test_rdkit_summary.py:20).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 27
-
-# 2026-12-13: Capability tests are smoke checks
-
-In tests/test_capabilities.py the fingerprint-aligner default (MCS) and recalculate-options tests check only success, not the strategy or effect, and cannot detect ignored options (line 274). The rendering capability rows are smoke checks (truthy data); cogwheel fallback, titles and sizing are not asserted, and the golden and parity suites carry the evidence.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 28
-
-# 2026-12-13: Capability table has partial row coverage
-
-tests/test_capabilities.py lacks rows for design-unit display, columns and C3D on RDKit, OEB/OEDB/OEDU writing, the bond_type mask, MOL2 limits, convert_conformers, an RDKit scalar grid raising, and MolGrid selection.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 28
 
 # 2026-12-13: RDKit halos ignore bond_width_scaling
 
@@ -157,12 +79,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 # 2026-12-13: Parity bond_length metric cancels the median
 
 The parity bond_length metric multiplies both sides by the same median, so the median cancels and the metric is weaker than it looks (tests/parity.py:860-861).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
-
-# 2026-12-13: Lexicographic tuple comparison in a render test
-
-`(w, h) > (50, 50)` is a lexicographic tuple comparison and passes on width alone (tests/test_rdkit_render.py:1089).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
 

@@ -36,6 +36,17 @@ class TestSummaryImages:
         """Each output format renders for an RDKit molecule."""
         assert marker in render_summary(PHENOL, GROUPS, PATHS, format=fmt)
 
+    def test_svg_summary_carries_the_group_and_path_colours(self):
+        from cnotebook.core.context import create_local_context
+
+        svg = summary_image(PHENOL, GROUPS, PATHS, ctx=create_local_context(image_format="svg")).data.decode().upper()
+        assert "#FF0000" in svg and "#C00000" in svg      # the phenol OH highlight and the terminal's colour
+
+    def test_html_summary_names_every_path_step_and_group(self):
+        html = render_summary(PHENOL, GROUPS, PATHS, format="html")
+        for text in ("tree A", "has ring", "1 match", "contains a phenol", "phenol OH"):
+            assert text in html
+
     def test_input_molecule_is_not_modified(self):
         """Summary rendering works on a copy."""
         before = Chem.MolToMolBlock(PHENOL)

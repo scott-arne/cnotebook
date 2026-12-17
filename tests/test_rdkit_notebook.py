@@ -84,7 +84,8 @@ class TestMarimo:
             {second}
             from rdkit import Chem
             mime, html = Chem.MolFromSmiles("CCO")._mime_()
-            print(mime, "max-width:none" in html)
+            import re
+            print(mime, re.fullmatch(r"<img src='data:image/png;base64,[A-Za-z0-9+/=]+' style='width:\\d+px;height:\\d+px;max-width:none' />", html) is not None)
         """)
         assert out == "text/html True"
 
@@ -97,7 +98,8 @@ class TestMarimo:
             from cnotebook.core.render import make_depiction
             disp = make_depiction(Chem.MolFromSmiles("CCO"), ctx=CNotebookContext()).display
             mime, html = disp._mime_()
-            print(mime, "max-width:none" in html)
+            import re
+            print(mime, re.fullmatch(r"<img src='data:image/png;base64,[A-Za-z0-9+/=]+' style='width:\\d+px;height:\\d+px;max-width:none' />", html) is not None)
         """)
         assert out == "text/html True"
 

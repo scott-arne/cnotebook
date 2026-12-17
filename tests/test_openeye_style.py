@@ -107,6 +107,12 @@ class TestStyledOutput:
         svg = _svg(_mol(), OPENEYE.derive("roomy", margin=20.0, background="#EEEEEE"))
         assert re.search(r'<rect[^>]*fill="(#eee|#eeeeee)"', svg, re.IGNORECASE)
 
+    def test_margin_reaches_set_margins(self):
+        opts = oedepict.OE2DMolDisplayOptions()
+        apply_style(opts, OPENEYE.derive("roomy", margin=20.0))
+        sides = (oedepict.OEMargin_Top, oedepict.OEMargin_Bottom, oedepict.OEMargin_Left, oedepict.OEMargin_Right)
+        assert [opts.GetMargin(side) for side in sides] == [20.0] * 4
+
     def test_sparse_atom_palette_uses_default_atom_color(self):
         """Elements missing from atom_colors take default_atom_color, not OpenEye's own colour."""
         import dataclasses
@@ -169,6 +175,8 @@ class TestStyledOutput:
     @pytest.mark.parametrize("margin", [45.0, 50.0])
     def test_large_margin_renders_phenol_without_crashing(self, margin):
         """OpenEye segfaults on phenol at margins of 45 and 50; the clamp to 40 keeps the process alive."""
+        if not oechem.OEChemIsLicensed():
+            pytest.skip("OpenEye is not licensed")
         code = (
             "import dataclasses\n"
             "from openeye import oechem\n"

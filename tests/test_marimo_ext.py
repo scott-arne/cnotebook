@@ -27,20 +27,24 @@ NOTEBOOK = "cnotebook.engines.openeye.notebook"
 
 
 def _display_mol(mol):
-    """Call the molecule MIME method with the renderer looked up when called, so tests can patch it."""
-    return oe_notebook._mime(oe_notebook.molecule_to_html)(mol)
+    """Call the installed ``_mime_`` method; attach_marimo binds the renderer patched at call time."""
+    oe_notebook.attach_marimo()
+    return oechem.OEMolBase._mime_(mol)
 
 
 def _display_display(disp):
-    return oe_notebook._mime(oe_notebook.display_to_html)(disp)
+    oe_notebook.attach_marimo()
+    return oedepict.OE2DMolDisplay._mime_(disp)
 
 
 def _display_du(du):
-    return oe_notebook._mime(oe_notebook.oedu_to_html)(du)
+    oe_notebook.attach_marimo()
+    return oechem.OEDesignUnit._mime_(du)
 
 
 def _display_image(img):
-    return oe_notebook._mime(oe_notebook.oeimage_to_html)(img)
+    oe_notebook.attach_marimo()
+    return oedepict.OEImage._mime_(img)
 
 try:
     import oepandas as oepd
