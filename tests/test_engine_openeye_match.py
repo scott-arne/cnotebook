@@ -248,6 +248,8 @@ class TestFingerprints:
 
 def test_max_matches_zero_returns_nothing(engine):
     assert engine.substructure_matches(_mol("c1ccccc1"), "c", max_matches=0) == []
+    # Zero is answered before the pattern is parsed, so an invalid SMARTS is never read
+    assert engine.substructure_matches(_mol("c1ccccc1"), "c1cc[", max_matches=0) == []
 
 
 def test_negative_max_matches_raises(engine):

@@ -53,6 +53,17 @@ class TestRead:
             list(get_engine("openeye").read(text, fmt))
         assert capfd.readouterr().err == ""
 
+    def test_malformed_stream_record_is_skipped_with_openeye_warning(self, capfd):
+        """A bad SDF record is skipped, and OpenEye's warning is the only sign of it, so it stays."""
+        engine = get_engine("openeye")
+        good = engine.to_sdf(_mol("CCO"))
+        bad = good.replace("  2  3  1  0  0  0  0", "  2  9  1  0  0  0  0")
+        assert bad != good
+        capfd.readouterr()
+        mols = list(engine.read(good + bad + engine.to_sdf(_mol("CCN")), "sdf"))
+        assert [engine.num_atoms(m) for m in mols] == [3, 3]
+        assert "Error reading molecule" in capfd.readouterr().err
+
 class TestConvert:
     """3D conversion methods."""
 

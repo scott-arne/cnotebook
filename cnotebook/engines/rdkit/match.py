@@ -57,10 +57,11 @@ def substructure_matches(mol: Chem.Mol, query: Chem.Mol | str, *, unique: bool =
     """
     if max_matches is not None and max_matches < 0:
         raise ValueError(f"max_matches must be None or a non-negative integer (got {max_matches})")
-    query = _as_query(query)
-    # RDKit reads maxMatches=0 as "no limit", so zero is answered here
+    # RDKit reads maxMatches=0 as "no limit", so zero is answered here, before the query is
+    # parsed, as the OpenEye engine does
     if max_matches == 0:
         return []
+    query = _as_query(query)
     limit = _ALL_MATCHES if max_matches is None else max_matches
     hits = mol.GetSubstructMatches(query, uniquify=unique, maxMatches=limit)
     return [Match(tuple(hit), _match_bonds(mol, query, tuple(hit))) for hit in hits]

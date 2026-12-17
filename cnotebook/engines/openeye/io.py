@@ -31,9 +31,11 @@ def _text(data: str | bytes) -> str:
 def read(data: str | bytes, fmt: str) -> Iterator[oechem.OEGraphMol]:
     """See :meth:`cnotebook.engines.base.Engine.read`.
 
-    Toolkit calls run inside :func:`quiet_toolkit` (the errors raised here replace OpenEye's
-    diagnostics), but no ``yield`` does: the generator can stay suspended for as long as its
-    consumer pauses, and the helper's lock must not be held meanwhile.
+    SMILES and InChI parsing and opening the stream run inside :func:`quiet_toolkit`, since
+    the errors raised here replace OpenEye's diagnostics for them. Stream records are read
+    without it: OpenEye skips a malformed record, and its warning is the only report of that.
+    No ``yield`` runs inside the helper, because the generator can stay suspended for as long
+    as its consumer pauses, and the helper's lock must not be held meanwhile.
     """
     if fmt == "smiles":
         text = _text(data)
@@ -63,15 +65,8 @@ def read(data: str | bytes, fmt: str) -> Iterator[oechem.OEGraphMol]:
         opened = ims.openstring(raw)
     if not opened:
         raise MoleculeReadError(f"Could not open {fmt} input stream.")
-    mols = iter(ims.GetOEGraphMols())
-    while True:
-        # Each record is read under the helper; the copy is yielded outside it
-        with quiet_toolkit():
-            mol = next(mols, None)
-            copy = None if mol is None else oechem.OEGraphMol(mol)
-        if copy is None:
-            return
-        yield copy
+    for mol in ims.GetOEGraphMols():
+        yield oechem.OEGraphMol(mol)
 
 
 def read_design_unit(data: bytes) -> oechem.OEDesignUnit:

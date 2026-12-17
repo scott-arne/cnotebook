@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - OpenEye's warning suppression is serialised across threads, so overlapping renders can no longer leave OpenEye's warnings turned off
 - `substructure_matches(max_matches=0)` returns no matches and a negative limit raises `ValueError`, on both engines (it used to return one match)
-- OpenEye `read` reports non-UTF-8 bytes as `MoleculeReadError` and no longer prints parse diagnostics
+- OpenEye `read` reports non-UTF-8 bytes as `MoleculeReadError` and no longer prints parse diagnostics for SMILES and InChI input
 - `MolGrid` returns the first value of a repeated SD tag, as 4.x did, and draws `OESubSearch`/`OEMCSSearch` items as empty placeholders instead of raising
 - `OESubSearchAligner.ss` can be assigned again
 

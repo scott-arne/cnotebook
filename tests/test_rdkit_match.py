@@ -104,6 +104,8 @@ class TestSubstructure:
         """A limit of zero returns no matches, as the OpenEye engine does."""
         mol, query = Chem.MolFromSmiles("Cc1ccccc1"), Chem.MolFromSmarts("c1ccccc1")
         assert rd.substructure_matches(mol, query, unique=False, max_matches=0) == []
+        # Zero is answered before the pattern is parsed, so an invalid SMARTS is never read
+        assert rd.substructure_matches(mol, "c1cc[", max_matches=0) == []
 
     def test_negative_max_matches_raises(self, rd):
         """A negative limit is an error on both engines."""

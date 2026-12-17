@@ -904,7 +904,10 @@ def test_molgrid_draws_search_objects_as_empty_placeholders(simple_mol):
     rows = grid.items()
     assert [r["smiles"] for r in rows[1:]] == ["", ""] and rows[1]["title"] is None
     assert grid._get_field_value(1, items[1], "Title") is None
-    assert grid.render_item(1) and grid.render_item(2)
+    # The markup MolGrid draws for a missing molecule, with the same render options
+    empty = MolGrid([None], title=True).render_item(0)
+    assert grid.render_item(1) == empty and grid.render_item(2) == empty
+    assert grid.render_item(0) != empty
     grid._prepare_data()   # the static path reads the same fields
 
 
