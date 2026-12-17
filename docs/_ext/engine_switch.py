@@ -30,8 +30,8 @@ class EngineDirective(SphinxDirective):
             )
         container = nodes.container(classes=["engine-block", f"engine-{name}"])
         container += nodes.paragraph(text=ENGINES[name], classes=["engine-label"])
-        # nested_parse rather than parse_content_to_nodes(), which needs
-        # Sphinx 7.4 while the docs requirements allow 7.0.
+        # nested_parse rather than parse_content_to_nodes() (Sphinx 7.4+), written
+        # when the docs requirements still allowed 7.0; both work on the 9.0.2 floor.
         self.state.nested_parse(self.content, self.content_offset, container)
         return [container]
 

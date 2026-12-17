@@ -49,12 +49,17 @@ jobs:
 
   docs:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The newest release docs/requirements.txt allows, and its floor.
+        sphinx: ["", "==9.0.2"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install -r docs/requirements.txt pytest
+      - run: pip install -r docs/requirements.txt pytest "sphinx${{ matrix.sphinx }}"
       - run: python -m pytest tests/test_docs_engine_switch_build.py
         env:
           CNOTEBOOK_REQUIRE_SPHINX: "1"

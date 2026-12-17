@@ -1,5 +1,7 @@
 # Documentation build requirements
 # docs/conf.py patches a private Sphinx mock hook, verified against 9.x; raise this bound only after re-checking it.
-sphinx>=7.0,<10
+# 9.0.2 is the oldest release whose -W build passes, and CI builds on it as well as the newest:
+# 9.0.0 and 9.0.1 lack sphinx.ext.autodoc.mock, and 7.x and 8.x warn on docs/api/core.rst.
+sphinx>=9.0.2,<10
 sphinx-rtd-theme>=2.0
 sphinx-iframes
