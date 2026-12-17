@@ -825,6 +825,7 @@ Every example exists for both engines, with the same file names under `examples/
 - **[03-clusters/openeye_pandas_clusters_jupyter.ipynb](examples/openeye/03-clusters/openeye_pandas_clusters_jupyter.ipynb)** - Viewing clustering results in molecule grids using Pandas; also needs scikit-learn (`pip install scikit-learn`)
 - **[03-clusters/openeye_polars_clusters_jupyter.ipynb](examples/openeye/03-clusters/openeye_polars_clusters_jupyter.ipynb)** - Viewing clustering results in molecule grids using Polars; also needs scikit-learn (`pip install scikit-learn`)
 - **[04-c3d/openeye_c3d_jupyter.ipynb](examples/openeye/04-c3d/openeye_c3d_jupyter.ipynb)** - The C3D examples from the documentation, including design units
+- **[05-styles/openeye_style_jupyter.ipynb](examples/openeye/05-styles/openeye_style_jupyter.ipynb)** - The built-in styles (`openeye`, `rdkit`, `acs1996`) side by side, a session style with `set_style`, a one-off style, and a custom style from Python or the configuration file
 
 **Marimo applications**
 
@@ -834,6 +835,7 @@ Every example exists for both engines, with the same file names under `examples/
 - **[03-clusters/openeye_pandas_clusters_marimo.py](examples/openeye/03-clusters/openeye_pandas_clusters_marimo.py)** - Cluster viewing with Pandas in reactive Marimo environment; also needs scikit-learn (`pip install scikit-learn`)
 - **[03-clusters/openeye_polars_clusters_marimo.py](examples/openeye/03-clusters/openeye_polars_clusters_marimo.py)** - Cluster viewing with Polars in reactive Marimo environment; also needs scikit-learn (`pip install scikit-learn`)
 - **[04-c3d/openeye_c3d_marimo.py](examples/openeye/04-c3d/openeye_c3d_marimo.py)** - Interactive C3D viewer of a design unit with atom picks, terminal commands, and a saved static copy
+- **[05-styles/openeye_style_marimo.py](examples/openeye/05-styles/openeye_style_marimo.py)** - The built-in styles side by side, with a dropdown that sets the session style for a DataFrame and a MolGrid
 
 </details>
 
@@ -850,6 +852,7 @@ Every example exists for both engines, with the same file names under `examples/
 - **[03-clusters/rdkit_pandas_clusters_jupyter.ipynb](examples/rdkit/03-clusters/rdkit_pandas_clusters_jupyter.ipynb)** - Viewing clustering results in molecule grids using Pandas; also needs scikit-learn (`pip install scikit-learn`)
 - **[03-clusters/rdkit_polars_clusters_jupyter.ipynb](examples/rdkit/03-clusters/rdkit_polars_clusters_jupyter.ipynb)** - Viewing clustering results in molecule grids using Polars; also needs scikit-learn (`pip install scikit-learn`)
 - **[04-c3d/rdkit_c3d_jupyter.ipynb](examples/rdkit/04-c3d/rdkit_c3d_jupyter.ipynb)** - The C3D examples from the documentation; design units are OpenEye only, so the protein and ligand are loaded separately
+- **[05-styles/rdkit_style_jupyter.ipynb](examples/rdkit/05-styles/rdkit_style_jupyter.ipynb)** - The built-in styles (`openeye`, `rdkit`, `acs1996`) side by side, a session style with `set_style`, a one-off style, and a custom style from Python or the configuration file
 
 **Marimo applications**
 
@@ -859,6 +862,7 @@ Every example exists for both engines, with the same file names under `examples/
 - **[03-clusters/rdkit_pandas_clusters_marimo.py](examples/rdkit/03-clusters/rdkit_pandas_clusters_marimo.py)** - Cluster viewing with Pandas in reactive Marimo environment; also needs scikit-learn (`pip install scikit-learn`)
 - **[03-clusters/rdkit_polars_clusters_marimo.py](examples/rdkit/03-clusters/rdkit_polars_clusters_marimo.py)** - Cluster viewing with Polars in reactive Marimo environment; also needs scikit-learn (`pip install scikit-learn`)
 - **[04-c3d/rdkit_c3d_marimo.py](examples/rdkit/04-c3d/rdkit_c3d_marimo.py)** - Interactive C3D viewer with atom picks, terminal commands, and a saved static copy; design units are OpenEye only, so the protein and ligand are loaded separately
+- **[05-styles/rdkit_style_marimo.py](examples/rdkit/05-styles/rdkit_style_marimo.py)** - The built-in styles side by side, with a dropdown that sets the session style for a DataFrame and a MolGrid
 
 </details>
 

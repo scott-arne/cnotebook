@@ -35,6 +35,8 @@ EXAMPLE_PATHS: tuple[str, ...] = (
     "03-clusters/polars_clusters_marimo.py",
     "04-c3d/c3d_jupyter.ipynb",
     "04-c3d/c3d_marimo.py",
+    "05-styles/style_jupyter.ipynb",
+    "05-styles/style_marimo.py",
 )
 
 ENGINE_DIRS = {"openeye": EXAMPLES / "openeye", "rdkit": EXAMPLES / "rdkit"}

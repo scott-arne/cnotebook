@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Built-in `rdkit` style: RDKit's default look (element colours, double bond spacing, label size and label gap, pink highlights, title at the bottom) on either engine
 - Built-in `acs1996` style: ChemDraw's ACS Document 1996 style sheet, with black atoms and bonds, Arial labels and the ACS line width, bond spacing, label size and label margin in proportion to the bond length. The wedge width, hash spacing and caption size are each toolkit's own
 - `atom_label_gap` style field: the white space between a bond's end and its atom label, as a fraction of the label font size
+- Examples: `05-styles` notebooks and marimo apps for both engines draw the same molecules in every built-in style and show session styles, one-off styles and custom styles
 
 ### Changed
 - Example notebooks and apps start with their engine (`openeye_pandas_jupyter.ipynb`, `rdkit_molgrid_marimo.py`), so a notebook open in Jupyter Lab shows which toolkit it uses
