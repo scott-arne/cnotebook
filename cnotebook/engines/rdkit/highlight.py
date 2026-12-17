@@ -133,7 +133,11 @@ _RDKIT_HIGHLIGHT_DEFAULTS: dict[str, Any] = {
 
 
 def _fields_key(display: RDKitDisplay) -> str:
-    """Fingerprint of the combined highlight fields, which callbacks may change after the rules ran."""
+    """Fingerprint of the combined highlight fields, which callbacks may change after the rules ran.
+
+    Kept as a repr fingerprint: it is tested and no cost was measured. Revisit if a callback-edited display
+    shows up in a profile, or if a failing case needs the layers kept after a callback edit.
+    """
     return repr((display.highlight_atoms, display.highlight_bonds, display.atom_radii,
                  display.bond_width_multipliers, display.multi_highlights, display.lasso,
                  [display.draw_options.get(key) for key in HIGHLIGHT_OPTIONS]))

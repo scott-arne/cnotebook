@@ -70,24 +70,6 @@ measure_structure uses a fixed 4000 px scratch canvas, so very large structures 
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
 
-# 2026-12-13: Auto-scale fit can differ by about 1 px from the final drawing
-
-Auto-scale fits at the reference bond length, but the floored label font changes with the final bond_px, so the drawing can differ by about 1 px from the fitted margin box (cnotebook/engines/rdkit/render.py:569-572).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
-
-# 2026-12-13: canvas._text_layer return type and dead branch
-
-canvas._text_layer returns bytes|str|None, has a dead latin-1 branch, and str(layer) would give "b'...'" for bytes; it also has a long single-quoted line (cnotebook/engines/rdkit/canvas.py:125,144).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
-
-# 2026-12-13: canvas_extra_px read twice
-
-engine_overrides["rdkit"] canvas_extra_px is read twice, in layout and in draw_options_for (cnotebook/engines/rdkit/render.py:541, cnotebook/engines/rdkit/style.py:55-56).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
-
 # 2026-12-13: RDKit render tests are weak on highlights and PNG text
 
 test_highlight_fields_render accepts either colour and skips the red atom highlight; test_png_with_display checks only size, so PNG text-layer compositing is untested (tests/test_rdkit_render.py:1121,1170).
@@ -97,12 +79,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 # 2026-12-13: Phenol margin subprocess test skips only when OpenEye is missing
 
 The subprocess phenol margin test (tests/test_openeye_style.py test_large_margin_renders_phenol_without_crashing) skips only when OpenEye is missing, not when it is unlicensed.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
-
-# 2026-12-13: RDKit logs a hydrogen warning for [H]
-
-RDKit logs "not removing hydrogen atom without neighbors" to stderr for [H] under hydrogen suppression; the RDKit logger output is visible in notebooks (cnotebook/engines/rdkit/depict.py prepare_2d).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
 
@@ -130,21 +106,9 @@ test_each_style_renders_png checks only the PNG magic, and the SVG colour tests 
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 23
 
-# 2026-12-13: RDKit highlight fields-key and fallback fragility
-
-_fields_key detects callback edits through repr of the combined fields (fragile, though tested); _drawn_with_label approximates RDKit's labelling rule; mixed displays cost about 3x drawing work. Once a callback changes the highlight fields, the whole display (rules before it too) uses the combined-fields fallback, and the before-first-rule check ignores highlight draw options (cnotebook/engines/rdkit/highlight.py, _check_fields).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 23
-
 # 2026-12-13: Aligning an existing display changes the picture on RDKit only
 
 Aligning an existing display changes the picture on RDKit (the display is re-laid out) but not on OpenEye (display atoms unchanged, 4.x behaviour). This known engine difference should be documented or settled.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 24
-
-# 2026-12-13: RDKit relayout overwrites callback draw options; layout closure holds ctx
-
-relayout_display overwrites the width, height and layout draw options a callback set earlier. The RDKitDisplay layout closure also captures the original ctx by reference, so later context changes affect a re-layout (cnotebook/engines/rdkit/render.py).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 24
 
@@ -175,12 +139,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 # 2026-12-13: Test imports engines inside the body
 
 test_unkekulizable_molecule_is_written_without_embedding imports engines inside the test body (tests/test_rdkit_convert.py:572).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 26
-
-# 2026-12-13: RDKit writers suppress RDKit logging process-wide
-
-RDKit writers enter rdBase.BlockLogs on every call, suppressing RDKit logging process-wide while they run (cnotebook/engines/rdkit/formats.py:112).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 26
 
@@ -232,33 +190,15 @@ A lasso SVG is about 5x larger than other styles (five radius copies; 151 paths 
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 28
 
-# 2026-12-13: Relayout with bond_width_scaling and auto_scale refits
-
-With bond_width_scaling on and auto_scale, relayout (alignment) keeps the pre-relayout stroke and invalidates measuredKey, so RDKit refits (cnotebook/engines/rdkit/render.py relayout, _LAYOUT_OPTIONS).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 28
-
 # 2026-12-13: RDKit halos ignore bond_width_scaling
 
 With bond_width_scaling on, RDKit halos keep the unscaled width (up to about 20% off OpenEye) and the lasso band does not follow the stroke. Under auto_scale, strokes may differ by 1 px from RDKit's shorter drawn bond.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 28
 
-# 2026-12-13: bond_unit_length duplicates median_bond_length
-
-bond_unit_length repeats median_bond_length's list comprehension and filter, median_bond_length is now unused in production, and a third copy exists in tests/parity.py (cnotebook/engines/rdkit/depict.py:94-101, tests/parity.py:756-761).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
-
 # 2026-12-13: Parity bond_length metric cancels the median
 
 The parity bond_length metric multiplies both sides by the same median, so the median cancels and the metric is weaker than it looks (tests/parity.py:860-861).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
-
-# 2026-12-13: Fixed scale with width and height skips the non-finite check
-
-With a fixed scale and both width and height set, rendering returns before _measure, so the non-finite-coordinate ValueError no longer fires from layout on that path (cnotebook/engines/rdkit/render.py:197-199).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
 
@@ -295,12 +235,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 # 2026-12-13: Callback swapping in a larger labelled molecule can put ink past the canvas
 
 A callback that swaps in a much larger labelled molecule can still put ink past the canvas through RDKit's own fit (fixed font, shrinking bonds), as the existing too-small-canvas fallback does (cnotebook/engines/rdkit/display.py).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
-
-# 2026-12-13: Drawn private atom properties list is version-specific
-
-_DRAWN_PRIVATE_ATOM_PROPS (_displayLabel, _displayLabelW) was probed on RDKit 2026.09; a later RDKit drawing another private atom property would need it added (cnotebook/engines/rdkit/display.py).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
 
@@ -379,12 +313,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 # 2026-12-13: mypy reports 11 errors in cnotebook/engines/rdkit with rdkit-stubs
 
 mypy reports 11 errors in cnotebook/engines/rdkit (canvas.py:68-71, match.py:85-86, highlight.py:449,519, threed.py:30,32, fingerprints.py:88) when rdkit-stubs are installed; the stubs are inaccurate. Add a [[tool.mypy.overrides]] or narrow ignores.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
-
-# 2026-12-13: RDKit logs unrecognized bond type for some SMARTS query molecules
-
-RDKit logs "unrecognized bond type" to stderr when rendering some SMARTS query molecules (for example `[#6]-[#7,#8]`). Silence or redirect RDKit's logger around query display.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
 

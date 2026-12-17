@@ -15,7 +15,13 @@ from cnotebook.core.errors import warn_once
 from cnotebook.engines.rdkit.display import RDKitDisplay, measured_key
 from cnotebook.engines.rdkit.fonts import font_path
 from cnotebook.engines.rdkit.molecules import title as mol_title
-from cnotebook.engines.rdkit.style import apply_draw_options, draw_options_for, title_font_px, title_height_percent
+from cnotebook.engines.rdkit.style import (
+    apply_draw_options,
+    canvas_extra_px,
+    draw_options_for,
+    title_font_px,
+    title_height_percent,
+)
 from cnotebook.styles import MARGIN_RANGE, Style
 
 if TYPE_CHECKING:
@@ -409,8 +415,13 @@ def _fill_side(extent: Callable[[float], float], reference: float, room: float) 
     b1 = reference * room / max(e0, 1.0)
     for _ in range(4):
         e1 = extent(b1)
-        if abs(e1 - room) < 0.5 or e1 == e0:
+        if abs(e1 - room) < 0.5:
             break
+        if e1 == e0:
+            # The extent is whole pixels, so two steps can land on one value and give the
+            # secant no slope (ethanol at 179 px of 180); scale from here instead of stopping.
+            b0, e0, b1 = b1, e1, b1 * room / max(e1, 1.0)
+            continue
         b0, e0, b1 = b1, e1, max(1e-3, b1 + (room - e1) * (b1 - b0) / (e1 - e0))
     e1 = extent(b1)
     return b1 * room / e1 if e1 > room else b1
@@ -515,7 +526,7 @@ def _layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: floa
     title_fraction = title_height_percent(style) / 100 if has_title else 0.0
     usable = 1 - 2 * margin_fraction(style, margin)
     font = font_path()
-    extra = float(style.engine_overrides.get("rdkit", {}).get("canvas_extra_px", 0.0))
+    extra = canvas_extra_px(style)
     extents: dict[float, _Extent] = {}
     square = [(False, False)]
 
@@ -552,6 +563,9 @@ def _layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: floa
 
     if bond_px is not None:
         if width and height:
+            # Nothing here needs the measurement, but measuring runs _measure's non-finite
+            # coordinate check, as every other path does; make_display reuses the cached extent.
+            extent(bond_px)
             return width, height, bond_px, extent, (False, False)
         w, h = natural(bond_px, free_w=not width, free_h=not height)
         return (width or w), (height or h), bond_px, extent, square[0]
@@ -577,9 +591,12 @@ def _layout(mol: Chem.Mol, style: Style, ctx: CNotebookContext, *, bond_px: floa
         """
         square[0] = (False, False)
         if set_w and set_h:
-            extent_w, extent_h = extent(reference).fit
+            # Each side is fitted to its own room and the smaller bond length kept, so
+            # neither side overfills and the binding one is filled to the pixel.
             room_w, room_h = inner(set_w, set_h)
-            return set_w, set_h, reference * min(room_w / max(extent_w, 1.0), room_h / max(extent_h, 1.0))
+            bpx = min(_fill_side(lambda b: fit_extent(b, 0), reference, room_w),
+                      _fill_side(lambda b: fit_extent(b, 1), reference, room_h))
+            return set_w, set_h, bpx
         if not set_w and not set_h:
             return (*natural(reference), reference)
         axis = 0 if set_w else 1
@@ -687,15 +704,20 @@ def make_display(depiction: Any, ctx: CNotebookContext, style: Style | None, *,
     values["marginX"] = w * fraction
     values["marginY"] = (h - values["titleBand"]) * fraction
     values["titleFontSize"] = title_font_px(style, ctx, h)
+    laid_out = {"width": w, "height": h, "bond_px": used,
+                **{key: values[key] for key in _LAYOUT_OPTIONS + _STROKE_OPTIONS if key in values}}
+    # A snapshot, so a relayout follows the context as it was when the display was built.
+    frozen = ctx.copy()
 
     def layout_for(moved: Chem.Mol) -> RDKitDisplay:
-        return make_display(SimpleNamespace(mol=moved), ctx, style, width=width, height=height, scale=scale,
+        return make_display(SimpleNamespace(mol=moved), frozen, style, width=width, height=height, scale=scale,
                             hide_title=hide_title, margin=margin)
 
     return RDKitDisplay(
         mol=mol, width=w, height=h, draw_options=values, title=title,
         title_location=style.title_location if band else "hidden",
         style_name=style.name, font_file=font_path(), bond_px=used, layout=layout_for, style=style,
+        laid_out=laid_out,
     )
 
 
@@ -703,21 +725,35 @@ _LAYOUT_OPTIONS = ("fixedBondLength", "fixedFontSize", "inkExtent", "placement",
                    "marginX", "marginY", "titleFontSize")
 """The draw options :func:`make_display` derives from the molecule's coordinates and the canvas."""
 
+_STROKE_OPTIONS = ("bondLineWidth", "unscaledBondLineWidth")
+"""The stroke draw options, which follow the bond length under bond width scaling."""
+
+_LAID_OUT_ATTRIBUTES = ("width", "height", "bond_px")
+"""The :attr:`RDKitDisplay.laid_out` keys that are display attributes; the others are draw options."""
+
 
 def relayout(display: RDKitDisplay) -> None:
     """Redo *display*'s layout after its molecule's coordinates changed in place.
 
     An aligner moves the atoms of the display's own molecule, which can change its shape
     completely (a chain turned upright), so the canvas and measurement made for the old
-    coordinates would make RDKit shrink the structure to fit. The canvas, bond length and
-    measured values become those :func:`make_display` gives the moved molecule with the
-    display's original settings, so a width or height requested through them stays set.
-    Highlights and the other draw options are kept. A display not built by
-    :func:`make_display` is left as it is.
+    coordinates would make RDKit shrink the structure to fit. The canvas, bond length,
+    stroke and measured values become those :func:`make_display` gives the moved molecule
+    with the display's original settings and context, so a width or height requested
+    through them stays set. A value a callback changed since the layout set it
+    (:attr:`RDKitDisplay.laid_out`) is kept instead. Highlights and the other draw
+    options are kept. A display not built by :func:`make_display` is left as it is.
     """
     if display.layout is None:
         return
     fresh = display.layout(display.mol)
-    display.width, display.height, display.bond_px = fresh.width, fresh.height, fresh.bond_px
-    for key in _LAYOUT_OPTIONS:
-        display.draw_options[key] = fresh.draw_options[key]
+    for key, value in fresh.laid_out.items():
+        attribute = key in _LAID_OUT_ATTRIBUTES
+        current = getattr(display, key) if attribute else display.draw_options.get(key)
+        if key in display.laid_out and current != display.laid_out[key]:
+            continue
+        if attribute:
+            setattr(display, key, value)
+        else:
+            display.draw_options[key] = value
+    display.laid_out = fresh.laid_out

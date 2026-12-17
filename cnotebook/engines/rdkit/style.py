@@ -53,6 +53,11 @@ def _overrides(style: Style) -> dict[str, Any]:
     return dict(style.engine_overrides.get("rdkit", {}))
 
 
+def canvas_extra_px(style: Style) -> float:
+    """Pixels the layout adds to the structure's extent on each axis (``engine_overrides["rdkit"]``, default 0)."""
+    return float(_overrides(style).get("canvas_extra_px", 0.0))
+
+
 def label_font_px(style: Style, ctx: CNotebookContext, bond_px: float) -> int:
     """Atom label font size in pixels.
 
@@ -177,7 +182,6 @@ def draw_options_for(style: Style, ctx: CNotebookContext, mol: Chem.Mol, *, bond
         "highlightColour": style.highlight_color.to_floats(),
         "titleColour": style.title_color.to_floats(),
         "titleBaselineShift": float(overrides.get("title_baseline_shift", 0.0)),
-        "canvasExtraPx": float(overrides.get("canvas_extra_px", 0.0)),
         "atomLabels": carbon_labels(mol),
         # Display rules read these instead of looking the style up by name, because a style
         # passed as an object need not be registered (cnotebook.engines.rdkit.highlight).

@@ -122,7 +122,8 @@ def to_sdf(mol: Chem.Mol) -> str:
     that fails it) is written with aromatic bond order 4 rather than raising.
     """
     try:
-        # The kekulization error is handled below, so RDKit's log line for it is noise
+        # BlockLogs is process-wide, but it is held only for the write; it hides RDKit's
+        # known-noise kekulize log line (decision 19).
         with rdBase.BlockLogs():
             return _sdf_record(mol, kekulize=True)
     except Chem.KekulizeException:
@@ -136,6 +137,8 @@ def to_pdb(mol: Chem.Mol) -> str:
     its aromatic bonds as single bonds rather than raising.
     """
     try:
+        # BlockLogs is process-wide, but it is held only for the write; it hides RDKit's
+        # known-noise kekulize log line (decision 19).
         with rdBase.BlockLogs():
             return Chem.MolToPDBBlock(mol)
     except Chem.KekulizeException:

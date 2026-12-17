@@ -20,16 +20,24 @@ from cnotebook.engines.rdkit.molecules import is_query, is_valid
 RDKIT_BOND_LENGTH = 1.5
 
 
-def median_bond_length(mol: Chem.Mol) -> float:
-    """Median bond length in the first conformer's coordinate units."""
+def bond_lengths(mol: Chem.Mol) -> list[float]:
+    """Bond lengths in the first conformer's coordinate units, leaving out zero-length bonds.
+
+    Empty for a molecule without a conformer or bonds.
+    """
     if mol.GetNumConformers() == 0 or mol.GetNumBonds() == 0:
-        return RDKIT_BOND_LENGTH
+        return []
     conf = mol.GetConformer()
     lengths = [
         (conf.GetAtomPosition(b.GetBeginAtomIdx()) - conf.GetAtomPosition(b.GetEndAtomIdx())).Length()
         for b in mol.GetBonds()
     ]
-    lengths = [length for length in lengths if length > 1e-6]
+    return [length for length in lengths if length > 1e-6]
+
+
+def median_bond_length(mol: Chem.Mol) -> float:
+    """Median bond length in the first conformer's coordinate units."""
+    lengths = bond_lengths(mol)
     return statistics.median(lengths) if lengths else RDKIT_BOND_LENGTH
 
 
@@ -47,14 +55,7 @@ def bond_unit_length(mol: Chem.Mol) -> float:
     quinine (mean 1.106, median 1.008) about 10% smaller than the median would.
     Molecules without bonds use :data:`RDKIT_BOND_LENGTH`.
     """
-    if mol.GetNumConformers() == 0 or mol.GetNumBonds() == 0:
-        return RDKIT_BOND_LENGTH
-    conf = mol.GetConformer()
-    lengths = [
-        (conf.GetAtomPosition(b.GetBeginAtomIdx()) - conf.GetAtomPosition(b.GetEndAtomIdx())).Length()
-        for b in mol.GetBonds()
-    ]
-    lengths = [length for length in lengths if length > 1e-6]
+    lengths = bond_lengths(mol)
     if not lengths:
         return RDKIT_BOND_LENGTH
     mean = statistics.fmean(lengths)

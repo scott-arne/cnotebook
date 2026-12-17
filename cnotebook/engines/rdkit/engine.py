@@ -100,7 +100,10 @@ class RDKitEngine:
 
     # depiction
     def prepare_2d(self, mol: Chem.Mol, options: PrepareOptions = _DEFAULT_PREPARE) -> Chem.Mol:
-        return depict.prepare_2d(mol, options)
+        # RDKit logs warnings here that preparation handles ("not removing hydrogen atom
+        # without neighbors" for [H], "unrecognized bond type" for some SMARTS queries).
+        with self.quiet():
+            return depict.prepare_2d(mol, options)
 
     def make_display(self, depiction: Any, ctx: Any, style: Any, *, width: float | None = None,
                      height: float | None = None, scale: float | None = None,

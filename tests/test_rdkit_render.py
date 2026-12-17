@@ -1450,3 +1450,155 @@ class TestLegacyOpenEyeNamesOnRDKit:
         ctx = CNotebookContext()
         assert "height:auto" in molecule_placeholder_html(ENGINE, Chem.Mol(), ctx)
         assert "height:200px" in molecule_placeholder_html(ENGINE, Chem.Mol(), ctx, explicit_size=True)
+
+
+def _rotate_quarter_turn(mol):
+    from rdkit.Geometry import Point3D
+    conf = mol.GetConformer()
+    for i in range(mol.GetNumAtoms()):
+        p = conf.GetAtomPosition(i)
+        conf.SetAtomPosition(i, Point3D(-p.y, p.x, 0.0))
+
+
+def _nan_ethane():
+    from rdkit.Chem import rdDepictor
+    from rdkit.Geometry import Point3D
+    mol = Chem.MolFromSmiles("CC")
+    rdDepictor.Compute2DCoords(mol)
+    mol.GetConformer().SetAtomPosition(1, Point3D(float("nan"), 0.0, 0.0))
+    return mol
+
+
+class TestStageTwoE:
+    """RDKit engine backlog entries 34, 35, 36, 42, 53, 69, 73, 84 and 103."""
+
+    @pytest.mark.parametrize(("smiles", "width", "height"), [("CCO", 200, 200), ("CCN", 150, 100)])
+    def test_both_sides_set_fills_the_binding_side(self, smiles, width, height):
+        """Entry 34: the secant fit leaves under 0.5 px on the side that limits the structure."""
+        from cnotebook.engines.rdkit import render as rd_render
+        ctx = CNotebookContext(auto_scale=True)
+        style = ctx.resolved_style
+        mol = ENGINE.prepare_2d(Chem.MolFromSmiles(smiles), PrepareOptions())
+        _w, _h, bond, extent, _sq = rd_render._layout(mol, style, ctx, bond_px=None, width=width, height=height,
+                                                      has_title=False, margin=None)
+        usable = 1 - 2 * rd_render.margin_fraction(style, None)
+        fit_w, fit_h = extent(bond).fit
+        slack = min(width * usable - fit_w, height * usable - fit_h)
+        assert 0 <= slack < 0.5
+
+    def test_text_layer_is_bytes_for_both_formats(self):
+        """Entry 35."""
+        for fmt in ("png", "svg"):
+            canvas = RDKitCanvas(100, 50, fmt)
+            canvas.draw_text(50, 25, "hi", size=12, color=Color(0, 0, 0))
+            layer = canvas._text_layer(fmt, False)
+            assert isinstance(layer, bytes)
+            assert canvas._text_layer(fmt, True) is None
+
+    def test_canvas_extra_px_is_read_once(self):
+        """Entry 36."""
+        from cnotebook.engines.rdkit.style import canvas_extra_px, draw_options_for
+        ctx = CNotebookContext()
+        style = ctx.resolved_style.derive("extra", engine_overrides={"rdkit": {"canvas_extra_px": 3}})
+        assert canvas_extra_px(style) == 3.0
+        assert canvas_extra_px(ctx.resolved_style) == 0.0
+        assert "canvasExtraPx" not in draw_options_for(style, ctx, Chem.MolFromSmiles("CC"), bond_px=30.0)
+
+    def test_relayout_keeps_what_a_callback_set(self):
+        """Entry 53: width and a layout option edited after make_display survive a relayout."""
+        disp, _ctx = _display(_mol("CCCCCCCCCC", title=""), width=300, height=100, auto_scale=True)
+        disp.width = 123
+        disp.draw_options["fixedFontSize"] = 30
+        _rotate_quarter_turn(disp.mol)
+        ENGINE.relayout_display(disp)
+        assert disp.width == 123
+        assert disp.draw_options["fixedFontSize"] == 30
+        assert disp.height == 100
+
+    def test_relayout_ignores_later_context_changes(self):
+        """Entry 53: the layout closure holds a snapshot of the context."""
+        disp, ctx = _display(_mol("CCCCCCCCCC", title=""), width=300, height=100)
+        ctx.width = 400
+        ENGINE.relayout_display(disp)
+        assert disp.width == 300
+
+    def test_relayout_with_scaled_stroke_keeps_the_measurement(self):
+        """Entry 69: the stroke follows the new bond length, so measuredKey still matches."""
+        from cnotebook.engines.rdkit.display import measured_key
+        disp, _ctx = _display(_mol("CCCCCCCCCC", title=""), auto_scale=True, bond_width_scaling=True,
+                              width=300, height=100)
+        _rotate_quarter_turn(disp.mol)
+        ENGINE.relayout_display(disp)
+        assert disp.draw_options["measuredKey"] == measured_key(disp.mol, disp.draw_options, disp.font_file)
+
+    @pytest.mark.parametrize("smarts", ["[#6]~[#7]", "[#6]@[#7]"])
+    def test_query_display_logs_nothing(self, smarts, capfd):
+        """Entry 103."""
+        make_depiction(Chem.MolFromSmarts(smarts), ctx=CNotebookContext()).render()
+        assert "unrecognized bond type" not in capfd.readouterr().err
+
+    def test_hydrogen_atom_logs_nothing(self, capfd):
+        """Entry 42."""
+        mol = Chem.MolFromSmiles("[H]")
+        capfd.readouterr()  # RDKit's SMILES parser logs the same warning itself, which is not ours
+        ENGINE.prepare_2d(mol, PrepareOptions())
+        assert "not removing hydrogen" not in capfd.readouterr().err
+
+    def test_fixed_scale_with_both_sides_rejects_non_finite_coordinates(self):
+        """Entry 73: the fixed-scale path with both sides set checks the coordinates like every other path.
+
+        ``render_molecule`` cannot reach this: ``prepare_2d`` replaces non-finite
+        coordinates, so the display is built from the unprepared molecule directly.
+        """
+        from types import SimpleNamespace
+
+        from cnotebook.core.context import create_local_context
+        from cnotebook.engines.rdkit.render import layout
+        ctx = CNotebookContext()
+        with pytest.raises(ValueError, match="non-finite coordinates; prepare it with prepare_2d"):
+            layout(_nan_ethane(), ctx.resolved_style, ctx, bond_px=22.5, width=200, height=200, has_title=False)
+        local = create_local_context(image_format="svg", width=200, height=200, auto_scale=False)
+        with pytest.raises(ValueError, match="non-finite coordinates; prepare it with prepare_2d"):
+            ENGINE.make_display(SimpleNamespace(mol=_nan_ethane()), local, None)
+
+    def test_drawn_private_atom_props_are_all_listed(self):
+        """Entry 84: every private atom property the installed RDKit's drawing code names and reads is in the list."""
+        import glob
+        import os
+
+        import rdkit
+        from rdkit.Chem.Draw import rdMolDraw2D
+
+        from cnotebook.engines.rdkit.display import _DRAWN_PRIVATE_ATOM_PROPS
+
+        site = os.path.dirname(os.path.dirname(rdkit.__file__))
+        libs = (glob.glob(os.path.join(site, "rdkit", ".dylibs", "libRDKitMolDraw2D*"))
+                + glob.glob(os.path.join(site, "rdkit.libs", "libRDKitMolDraw2D*")))
+        if not libs:
+            pytest.skip("this RDKit build has no separate drawing library to read property names from")
+        names = set()
+        private_name = re.compile(rb"(?<![\w])_[A-Za-z][A-Za-z0-9]{3,40}(?=\x00)")
+        for path in libs:
+            with open(path, "rb") as handle:
+                names |= {m.decode() for m in private_name.findall(handle.read())}
+
+        def svg(mol):
+            drawer = rdMolDraw2D.MolDraw2DSVG(200, 200)
+            drawer.DrawMolecule(mol)
+            drawer.FinishDrawing()
+            return drawer.GetDrawingText()
+
+        base = Chem.MolFromSmiles("CCO")
+        plain = svg(base)
+        read = set()
+        for name in sorted(names):
+            mol = Chem.Mol(base)
+            mol.GetAtomWithIdx(0).SetProp(name, "ZZ")
+            try:
+                if svg(mol) != plain:
+                    read.add(name)
+            except Exception:  # noqa: BLE001, S112 - a name that makes the drawing fail is not a label property
+                continue
+        assert {"_displayLabel", "_displayLabelW"} <= read  # the probe still finds what it is meant to find
+        missing = sorted(read - set(_DRAWN_PRIVATE_ATOM_PROPS))
+        assert read <= set(_DRAWN_PRIVATE_ATOM_PROPS), f"add to _DRAWN_PRIVATE_ATOM_PROPS: {missing}"

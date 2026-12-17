@@ -82,6 +82,8 @@ class RDKitDisplay:
     rule's highlights apart; the other highlight fields hold all of them together.
     ``layout`` builds a fresh display for a molecule with the settings this one was made
     with; :func:`cnotebook.engines.rdkit.render.relayout` uses it after an aligner moves the atoms.
+    ``laid_out`` holds the size, bond length and layout draw options as the layout set
+    them, so a relayout can tell which of them a callback changed since.
     """
 
     mol: Chem.Mol
@@ -102,6 +104,7 @@ class RDKitDisplay:
     highlight_layers: list[HighlightLayer] = field(default_factory=list)
     layout: Callable[[Chem.Mol], RDKitDisplay] | None = field(default=None, repr=False, compare=False)
     style: Style | None = field(default=None, repr=False, compare=False)
+    laid_out: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
 
     def copy(self) -> RDKitDisplay:
         """Deep copy, including the molecule, so a callback cannot reach the original."""
@@ -124,6 +127,7 @@ class RDKitDisplay:
             highlight_layers=_copy.deepcopy(self.highlight_layers),
             layout=self.layout,
             style=self.style,
+            laid_out=dict(self.laid_out),
         )
 
     def title_band(self) -> float:

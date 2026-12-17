@@ -376,3 +376,14 @@ class TestPrepare2D:
         single = Chem.MolFromSmiles("C")
         rdDepictor.Compute2DCoords(single)
         assert depict.median_bond_length(single) == 1.5
+
+    def test_bond_lengths_skip_zero_length_bonds(self):
+        """Entry 71: one list of coordinate bond lengths, without zero-length bonds."""
+        mol = Chem.MolFromSmiles("CC")
+        rdDepictor.Compute2DCoords(mol)
+        assert depict.bond_lengths(mol) == pytest.approx([1.5], abs=0.01)
+        flat = Chem.MolFromSmiles("CC")
+        rdDepictor.Compute2DCoords(flat)
+        flat.GetConformer().SetAtomPosition(1, flat.GetConformer().GetAtomPosition(0))
+        assert depict.bond_lengths(flat) == []
+        assert depict.bond_unit_length(flat) == depict.RDKIT_BOND_LENGTH

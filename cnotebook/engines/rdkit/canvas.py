@@ -56,7 +56,8 @@ class RDKitCanvas:
             raise TypeError(f"RDKitCanvas can only draw RDKitDisplay objects (got {type(display).__name__})")
         self._displays.append((display, x, y, width, height))
 
-    def _text_layer(self, image_format: str, bold: bool) -> bytes | str | None:
+    def _text_layer(self, image_format: str, bold: bool) -> bytes | None:
+        """The recorded regular or *bold* text drawn on a transparent full-canvas layer, or ``None`` without any."""
         texts = [t for t in self._texts if t[6] is bold]
         if not texts:
             return None
@@ -77,7 +78,9 @@ class RDKitCanvas:
             centre = y - LIBERATION_CAP_HEIGHT * size / 2
             drawer.DrawString(text, Point2D(x * s, centre * s), _ALIGN[align], rawCoords=True)
         drawer.FinishDrawing()
-        return drawer.GetDrawingText()
+        text = drawer.GetDrawingText()
+        # The Cairo drawer gives PNG bytes, the SVG drawer a str.
+        return text.encode("utf-8") if isinstance(text, str) else text
 
     def _finish_svg(self) -> bytes:
         w, h = self.width, self.height
@@ -94,7 +97,7 @@ class RDKitCanvas:
         for bold in (False, True):
             layer = self._text_layer("svg", bold)
             if layer is not None:
-                parts.append(_nest_svg(str(layer), 0, 0, w, h))
+                parts.append(_nest_svg(layer.decode("utf-8"), 0, 0, w, h))
         parts.append("</svg>")
         return "\n".join(parts).encode("utf-8")
 
@@ -113,7 +116,7 @@ class RDKitCanvas:
         for bold in (False, True):
             layer = self._text_layer("png", bold)
             if layer is not None:
-                image.alpha_composite(Image.open(io.BytesIO(layer if isinstance(layer, bytes) else layer.encode('latin-1'))).convert("RGBA"))
+                image.alpha_composite(Image.open(io.BytesIO(layer)).convert("RGBA"))
         out = io.BytesIO()
         image.save(out, format="PNG")
         return add_png_density(out.getvalue())
