@@ -133,7 +133,6 @@ class StructureHighlighter:
         self.color = color
         self.style = style
         self._compiled: dict[str, Any] = {}
-        self._compiled_somewhere = False
         # Engines whose parse of the string pattern already failed, so a render does not retry it
         self._rejected: set[str] = set()
         self.cnotebook_engine: str | None = None
@@ -174,7 +173,6 @@ class StructureHighlighter:
                 self._rejected.add(engine.name)
                 if default_error is None:
                     default_error = error
-        self._compiled_somewhere = bool(self._compiled)
         if default_error is not None and not self._compiled:
             raise default_error
 
@@ -194,7 +192,7 @@ class StructureHighlighter:
                 with engine.quiet():
                     compiled = self._compiled[engine.name] = engine.from_smarts(self.query)
             except ValueError:
-                if not self._compiled_somewhere:
+                if not self._compiled:
                     raise
                 self._rejected.add(engine.name)
                 self._warn_rejected(engine)
