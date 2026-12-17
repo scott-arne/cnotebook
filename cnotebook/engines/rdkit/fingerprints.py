@@ -75,8 +75,8 @@ def make_fingerprint(mol: Chem.Mol, spec: FingerprintSpec) -> DataStructs.Explic
         so a valid molecule that was never sanitized gives its sanitized form's fingerprint.
     :param spec: Fingerprint description; ``type=None`` means ``path``.
     :returns: A bit vector, or ``None`` for a molecule with no atoms or one that does not
-        sanitize. A query molecule that cannot be sanitized (for example one made from
-        SMARTS) has no fingerprint and returns ``None``; it is not fingerprinted from its
+        sanitize. A query molecule that cannot be sanitized (for example a SMARTS
+        query with an impossible valence, such as ``[CH5]``) has no fingerprint and returns ``None``; it is not fingerprinted from its
         unsanitized form because those bits would not compare with the fingerprints of
         real molecules.
     :raises EngineCapabilityError: For ``tree``, ``lingo``, type masks and circular ``min_distance``.

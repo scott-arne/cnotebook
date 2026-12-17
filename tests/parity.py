@@ -44,6 +44,8 @@ PARITY_SCALES = (0.6, 1.0)
 
 @dataclass(frozen=True)
 class KnownGap:
+    """A measured parity difference allowed at the listed structure scales."""
+
     scales: tuple[float, ...]
     note: str
 

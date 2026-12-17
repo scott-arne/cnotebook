@@ -402,6 +402,7 @@ class OEFingerprintAligner(Aligner):
         engine = _same_engine(self._engine, mol)
         # validate() applied the threshold already; 0.0 lets the engine skip it here
         # Reuse validate()'s fingerprint when it was taken from this very molecule
+        # Matched by identity: the cached fingerprint is reused only for the molecule validate() just checked.
         fp = self._validated[1] if self._validated is not None and self._validated[0] is mol else None
         self._validated = None
         result = engine.align_to_fingerprint(mol, self.refmol, self.fptype, 0.0, ref_fp=self.reffp, fp=fp)

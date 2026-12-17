@@ -31,7 +31,7 @@ PathStep = tuple[str, bool, str]
 #: (name, colour-or-None, description) for an outcome badge.
 Terminal = tuple[str, Any, str]
 
-# oechem.OEBlack and oechem.OEDarkBlue, the 4.x text colours
+# oechem.OEBlack, the 4.x text colour
 _BLACK = Color(0, 0, 0)
 
 
