@@ -4,18 +4,6 @@ The overlay_default and overlay_ball_and_stick golden files are byte-identical. 
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 1
 
-# 2026-12-13: warn_once is order-dependent and not thread-safe
-
-warn_once adds its key before calling warn(), so under -W error the first call raises and later calls stay silent (cnotebook/errors.py:127-129). The check-and-add is also unsynchronised, so two threads can both warn (errors.py:96). The plan mandated this code; changing it is the user's call.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 2
-
-# 2026-12-13: toolkit_of treats any top-level module starting with oe as OpenEye
-
-toolkit_of classifies any top-level module whose name starts with "oe" as OpenEye (for example a user package oecd_utils). The plan mandated the rule; changing it is the user's call.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 3
-
 # 2026-12-13: test_invalid_engine_in_config_warns does not check the resulting preference
 
 test_invalid_engine_in_config_warns asserts cfg.engine is None but not that the resulting engine preference is "auto".
@@ -33,18 +21,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 OEFingerprintAligner fingerprints each aligned molecule three times and the reference twice (cnotebook/engines/openeye/match.py:1124, cnotebook/core/align.py:642); 4.x built the reference fingerprint once. Efficiency only.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 6
-
-# 2026-12-13: from cnotebook.align import * no longer exports four names
-
-`from cnotebook.align import *` no longer exports atom_fp_typemap, bond_fp_typemap, get_atom_mask and get_bond_mask, because the shim now forwards them lazily. Explicit imports still work.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 6
-
-# 2026-12-13: Sizing and callback logic duplicated in formatters.py
-
-molecule_cell_html repeats molecule_to_html's invalid/over-limit placeholder branch with explicit logical sizes (cnotebook/core/formatters.py:591-594), so the sizing rule lives in two places. _run_callbacks also repeats Depiction.display's one-line engine filter (formatters.py:552 versus cnotebook/core/render.py:94).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 8
 
 # 2026-12-13: core/io.py read_design_unit error path untested
 
@@ -400,39 +376,15 @@ Any highlight shrinks the RDKit structure by 6-17% where OpenEye keeps its scale
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
 
-# 2026-12-13: Engine auto loses the licence cause
-
-With OpenEye installed but unlicensed and no RDKit, default_engine() says to install cnotebook[openeye] or [rdkit] (cnotebook/engines/__init__.py:201-207). Add the collected EngineUnavailableError reasons to the message.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
-
 # 2026-12-13: mypy reports 11 errors in cnotebook/engines/rdkit with rdkit-stubs
 
 mypy reports 11 errors in cnotebook/engines/rdkit (canvas.py:68-71, match.py:85-86, highlight.py:449,519, threed.py:30,32, fingerprints.py:88) when rdkit-stubs are installed; the stubs are inaccurate. Add a [[tool.mypy.overrides]] or narrow ignores.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
 
-# 2026-12-13: 4.x oe* wrappers fail unhelpfully on RDKit molecules
-
-The 4.x oe* wrappers (oemol_to_html, oemol_to_image, oemol_to_disp in cnotebook/core/render.py:440-458, 503-510) fail with AttributeError or a SWIG TypeError on RDKit molecules, and with ModuleNotFoundError on an RDKit-only install. Raise a TypeError naming molecule_to_html and render_molecule.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
-
-# 2026-12-13: design_unit_image checks capability before object kind
-
-design_unit_image checks the capability before the object kind (cnotebook/core/render.py:226-233), so an RDKit molecule gets EngineCapabilityError and an OpenEye molecule gets TypeError. Check the kind first.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
-
 # 2026-12-13: RDKit logs unrecognized bond type for some SMARTS query molecules
 
 RDKit logs "unrecognized bond type" to stderr when rendering some SMARTS query molecules (for example `[#6]-[#7,#8]`). Silence or redirect RDKit's logger around query display.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
-
-# 2026-12-13: pandas_available true when a provider was disabled as too old
-
-get_env().pandas_available is true when a provider package is installed but cnotebook disabled it as too old.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
 
@@ -513,12 +465,6 @@ Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperp
 Reading examples/assets/two_series.sdf with rdpandas or rdpolars read_sdf logs "SD tag 'Title' collides with the generated column 'Title'" and adds an empty "Title (SD tag)" column; both RDKit cluster notebooks carry the warning as stderr output. The behaviour is in rdpandas/rdpolars (pandas_extensions.py:572).
 
 Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 6
-
-# 2026-12-15: warn() stacklevel in convert.py points into library code
-
-cnotebook/core/convert.py:54 warns "lacks 3D coordinates" with a stacklevel that attributes the warning to library frames, so saved notebook output shows a library file path. examples/rdkit/04-c3d/rdkit_c3d_jupyter.ipynb works around it with a process-wide warnings.formatwarning override in its first cell; fix the stacklevel, then remove the override.
-
-Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 7
 
 # 2026-12-15: Home-directory paths in committed example files
 

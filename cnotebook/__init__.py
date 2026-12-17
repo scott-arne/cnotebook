@@ -30,6 +30,8 @@ from .core.render import render_design_unit as render_design_unit
 from .core.render import render_display as render_display
 from .core.render import render_molecule as render_molecule
 from .core.render import save_image as save_image
+from .core.versions import at_least as _at_least
+from .frames import PROVIDER_MINIMUM_VERSIONS as _PROVIDER_MINIMUM_VERSIONS
 from .frames import PROVIDER_PACKAGES as _PROVIDER_PACKAGES
 from .helpers import highlight_smarts as highlight_smarts
 
@@ -201,7 +203,7 @@ class CNotebookEnvInfo:
 
     @property
     def frame_providers(self) -> tuple[str, ...]:
-        """Installed molecule DataFrame packages, in the order oepandas, rdpandas, oepolars, rdpolars."""
+        """Installed molecule DataFrame packages new enough to use, in the order oepandas, rdpandas, oepolars, rdpolars."""
         return self._frame_providers
 
     def __repr__(self) -> str:
@@ -250,6 +252,21 @@ def _version(name: str) -> str:
         return ""
 
 
+def _meets_minimum(name: str) -> bool:
+    """Report whether provider package *name* is new enough for cnotebook to attach it.
+
+    Mirrors the version check made when the package is imported, so a package that
+    cnotebook would disable as too old does not count as available.
+
+    :param name: One of the keys of ``PROVIDER_MINIMUM_VERSIONS``.
+    :returns: False for an older release and for a version that cannot be read.
+    """
+    try:
+        return _at_least(_version(name), _PROVIDER_MINIMUM_VERSIONS[name])
+    except ValueError:
+        return False
+
+
 def _detect_environment() -> CNotebookEnvInfo:
     """Detect available backends and environments.
 
@@ -281,8 +298,11 @@ def _detect_environment() -> CNotebookEnvInfo:
             marimo_version = str(getattr(mo, "__version__", ""))
 
     # A backend counts as available with the dataframe library and at least one of the
-    # molecule packages cnotebook renders through.
-    providers = tuple(name for names in _PROVIDER_PACKAGES.values() for name in names if _installed(name))
+    # molecule packages cnotebook renders through, installed and new enough to attach. A
+    # .chem protocol mismatch needs an import to detect, so it is not checked here.
+    providers = tuple(
+        name for names in _PROVIDER_PACKAGES.values() for name in names if _installed(name) and _meets_minimum(name)
+    )
     pandas_ok = _installed("pandas") and any(name in providers for name in _PROVIDER_PACKAGES["pandas"])
     polars_ok = _installed("polars") and any(name in providers for name in _PROVIDER_PACKAGES["polars"])
 

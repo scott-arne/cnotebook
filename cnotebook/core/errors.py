@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import warnings
 
 log = logging.getLogger("cnotebook")
@@ -82,21 +83,28 @@ class MixedToolkitError(CNotebookError, TypeError):
 
 
 _WARNED_KEYS: set[str] = set()
+# Re-entrant so a showwarning hook that itself calls warn_once cannot deadlock.
+_WARN_LOCK = threading.RLock()
 
 
 def warn_once(key: str, message: str, *, stacklevel: int = 2) -> None:
     """Emit *message* as a :class:`CNotebookWarning` the first time *key* is seen in this process.
 
     Rendering fallbacks warn once per option per session (spec section 13, policy 3).
+    The key is recorded only after the warning was delivered, so a warning that a filter
+    turns into an exception (``-W error``) is not recorded and the next call raises
+    again. Concurrent first calls with one key warn once.
 
     :param key: Identity of the warning; later calls with the same key are silent.
     :param message: Text shown to the user.
     :param stacklevel: Frames to skip so the warning points at the caller's caller.
     """
-    if key in _WARNED_KEYS:
-        return
-    _WARNED_KEYS.add(key)
-    warn(message, stacklevel=stacklevel + 1)
+    # ``with`` adds no frame, so stacklevel needs no adjustment for the lock.
+    with _WARN_LOCK:
+        if key in _WARNED_KEYS:
+            return
+        warn(message, stacklevel=stacklevel + 1)
+        _WARNED_KEYS.add(key)
 
 
 def _reset_warn_once() -> None:

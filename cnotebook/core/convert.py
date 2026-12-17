@@ -30,7 +30,9 @@ CONFORMER_GENERATORS: dict[str, str] = {"openeye": "OEOmega", "rdkit": "ETKDGv3"
 CONFORMER_HINTS: dict[str, str] = {"openeye": "OEOmega", "rdkit": "AllChem.EmbedMultipleConfs"}
 
 
-def convert_molecule(mol: Any, name: str | None = None, disabled: bool = False, *, generate_3d: bool = True) -> MoleculeData:
+def convert_molecule(
+    mol: Any, name: str | None = None, disabled: bool = False, *, generate_3d: bool = True, stacklevel: int = 2
+) -> MoleculeData:
     """Convert a molecule to SDF (or PDB, for proteins) string data for 3Dmol.js.
 
     A molecule without 3D coordinates gets one generated conformer, with a warning.
@@ -40,6 +42,8 @@ def convert_molecule(mol: Any, name: str | None = None, disabled: bool = False, 
     :param disabled: If True, the entry is hidden when the viewer starts.
     :param generate_3d: Generate 3D coordinates when the molecule has fewer than three
         dimensions; pass False to send the coordinates as they are.
+    :param stacklevel: Passed to :func:`~cnotebook.core.errors.warn` for the "lacks 3D
+        coordinates" warning; wrappers raise it so the warning names their caller.
     :returns: :class:`MoleculeData` with ``source_type="molecule"``.
     :raises TypeError: If *mol* is not a molecule.
     :raises ValueError: If conformer generation fails.
@@ -51,7 +55,10 @@ def convert_molecule(mol: Any, name: str | None = None, disabled: bool = False, 
     work, generated = engine.ensure_3d(mol, generate=generate_3d)
     if generated:
         generator = CONFORMER_GENERATORS.get(engine.name, engine.name)
-        warn(f"Molecule '{engine.title(mol) or 'untitled'}' lacks 3D coordinates; generating with {generator}.")
+        warn(
+            f"Molecule '{engine.title(mol) or 'untitled'}' lacks 3D coordinates; generating with {generator}.",
+            stacklevel=stacklevel,
+        )
 
     if engine.has_residue_info(work):
         data, fmt = engine.to_pdb(work), "pdb"

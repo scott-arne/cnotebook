@@ -23,7 +23,7 @@ from cnotebook.core.context import (
 from cnotebook.core.errors import EngineCapabilityError
 from cnotebook.core.types import DisplayRule, ObjectKind, RenderedImage
 from cnotebook.core.vocabulary import IMAGE_FORMATS
-from cnotebook.engines import default_engine, engine_for, get_engine, molecule_engine
+from cnotebook.engines import default_engine, engine_for, get_engine, molecule_engine, toolkit_of
 
 # A runtime import (not TYPE_CHECKING) so Sphinx autodoc can resolve the annotations that name these.
 from cnotebook.engines.base import Canvas, Capability, Engine, PrepareOptions
@@ -36,6 +36,18 @@ PlaceholderKind = Literal["empty", "invalid", "exceeds", "apo"]
 def _resolve(ctx: CNotebookContext | None) -> CNotebookContext:
     """*ctx*, or a copy of the current global context, as ``pass_cnotebook_context`` gives."""
     return ctx if ctx is not None else cnotebook_context.get().copy()
+
+
+def run_callbacks(engine: Engine, display: Any, ctx: CNotebookContext) -> None:
+    """Apply the context callbacks registered for *engine*, or for every engine, to *display*.
+
+    :param engine: Engine that owns *display*.
+    :param display: Native display the callbacks receive.
+    :param ctx: Context whose callback entries are applied, in registration order.
+    """
+    for entry in ctx.callback_entries:
+        if entry.engine in (None, engine.name):
+            entry.func(display)
 
 
 @dataclass(eq=False)
@@ -86,9 +98,7 @@ class Depiction:
 
     def _run_callbacks(self, display: Any) -> None:
         if self.apply_callbacks:
-            for entry in self.ctx.callback_entries:
-                if entry.engine in (None, self.engine.name):
-                    entry.func(display)
+            run_callbacks(self.engine, display, self.ctx)
 
     @property
     def display(self) -> Any:
@@ -254,13 +264,13 @@ def design_unit_image(du: Any, *, ctx: CNotebookContext) -> RenderedImage:
     :raises EngineCapabilityError: When *du*'s engine has no design units.
     """
     found = engine_for(du)
-    if found is None:
+    # The kind is checked first so that any non-design-unit gets the same TypeError,
+    # whichever engine owns it.
+    if found is None or found[1] is not ObjectKind.DESIGN_UNIT:
         raise TypeError(f"expected a design unit, got {type(du).__name__}")
-    engine, kind = found
+    engine = found[0]
     if Capability.DESIGN_UNITS not in engine.capabilities:
         raise EngineCapabilityError("design units", engine.name)
-    if kind is not ObjectKind.DESIGN_UNIT:
-        raise TypeError(f"expected a design unit, got {type(du).__name__}")
     from cnotebook.engines.openeye.design_units import design_unit_image as _openeye_design_unit_image
 
     return _openeye_design_unit_image(du, ctx=ctx)
@@ -382,7 +392,23 @@ def _molecule_html_on(engine: Engine, mol: Any, ctx: CNotebookContext) -> str:
     """:func:`molecule_to_html` on a given engine."""
     if engine.is_valid(mol) and not _exceeds(engine, mol, ctx):
         return _depiction_on(engine, mol, ctx, (), True).to_html(ctx)
-    return image_to_html(_molecule_image_on(engine, mol, ctx), ctx=ctx)
+    return molecule_placeholder_html(engine, mol, ctx)
+
+
+def molecule_placeholder_html(engine: Engine, mol: Any, ctx: CNotebookContext, *,
+                              explicit_size: bool = False) -> str:
+    """HTML for the placeholder of an empty, invalid or over-limit molecule.
+
+    :param engine: Engine that owns *mol* and draws the placeholder.
+    :param mol: The molecule the placeholder stands for.
+    :param ctx: Render context.
+    :param explicit_size: Size the tag from the placeholder's logical size, which gives
+        it an explicit CSS height (table cells); otherwise the height is ``auto``.
+    """
+    image = _molecule_image_on(engine, mol, ctx)
+    if explicit_size:
+        return image_to_html(image, ctx=ctx, logical_width=image.logical_width, logical_height=image.logical_height)
+    return image_to_html(image, ctx=ctx)
 
 
 def display_to_html(disp: Any, *, ctx: CNotebookContext | None = None) -> str:
@@ -404,6 +430,21 @@ def display_to_html(disp: Any, *, ctx: CNotebookContext | None = None) -> str:
 
 def _openeye() -> Engine:
     return get_engine("openeye")
+
+
+def _reject_rdkit_molecule(mol: Any, name: str) -> None:
+    """Raise a helpful error when a 4.x OpenEye-only name is given an RDKit molecule.
+
+    Only RDKit objects are rejected: duck-typed stand-ins of no known toolkit still reach
+    the OpenEye engine, as they did in 4.x.
+
+    :raises TypeError: When *mol* belongs to RDKit.
+    """
+    if toolkit_of(mol) == "rdkit":
+        raise TypeError(
+            f"{name}() takes an OpenEye molecule, got {type(mol).__name__}; "
+            "use molecule_to_html() or render_molecule() for molecules of any engine"
+        )
 
 
 def _render_display_image(disp: Any, ctx: CNotebookContext) -> Any:
@@ -471,7 +512,9 @@ def oemol_to_disp(mol: Any, *, ctx: CNotebookContext, apply_callbacks: bool = Tr
     :param ctx: Render context.
     :param apply_callbacks: Whether to apply context callbacks (``False`` for sizing passes).
     :returns: ``OE2DMolDisplay`` that keeps its molecule copy alive through ``_cnotebook_owner``.
+    :raises TypeError: When *mol* is an RDKit molecule.
     """
+    _reject_rdkit_molecule(mol, "oemol_to_disp")
     return _depiction_on(_openeye(), mol, ctx, (), apply_callbacks).display
 
 
@@ -480,7 +523,9 @@ def oemol_to_image(mol: Any, *, ctx: CNotebookContext) -> Any:
 
     :param mol: Molecule.
     :param ctx: Render context.
+    :raises TypeError: When *mol* is an RDKit molecule.
     """
+    _reject_rdkit_molecule(mol, "oemol_to_image")
     from cnotebook.engines.openeye.legacy import molecule_oeimage
 
     return molecule_oeimage(mol, ctx=ctx)
@@ -522,7 +567,9 @@ def oemol_to_html(mol: Any, *, ctx: CNotebookContext) -> str:
 
     :param mol: Molecule.
     :param ctx: Render context.
+    :raises TypeError: When *mol* is an RDKit molecule.
     """
+    _reject_rdkit_molecule(mol, "oemol_to_html")
     return _molecule_html_on(_openeye(), mol, ctx)
 
 

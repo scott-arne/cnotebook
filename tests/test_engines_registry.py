@@ -174,6 +174,32 @@ class TestDefaultEngine:
         engines.set_engine_preference("rdkit")
         assert engines.default_engine().name == "rdkit"
 
+    def test_auto_error_names_the_licence_cause(self, monkeypatch):
+        def get(name):
+            raise EngineUnavailableError(name, "the OpenEye licence has expired")
+        monkeypatch.setattr(engines, "_config_engine", lambda: None)
+        monkeypatch.setattr(engines, "available_engines", lambda: ("openeye",))
+        monkeypatch.setattr(engines, "get_engine", get)
+        with pytest.raises(EngineUnavailableError, match=r"openeye: the OpenEye licence has expired.*cnotebook\[rdkit\]") as info:
+            engines.default_engine()
+        assert "rdkit: rdkit is not installed" in str(info.value)
+
+
+class TestToolkitOfModules:
+    def test_unrelated_oe_prefix_is_not_openeye(self):
+        assert engines.toolkit_of(_make_class("oecd_utils")()) is None
+        assert engines.toolkit_of(_make_class("oechem")()) == "openeye"
+
+    def test_module_set_covers_the_installed_package(self):
+        """Decision 9: fails when the openeye package ships an oe* module the set lacks."""
+        import pkgutil
+
+        openeye = pytest.importorskip("openeye")
+        shipped = {m.name for m in pkgutil.iter_modules(openeye.__path__) if m.name.startswith("oe")}
+        assert shipped
+        assert shipped <= engines._OPENEYE_MODULES
+        assert "openeye" in engines._OPENEYE_MODULES
+
 
 class TestRequireSameEngine:
     """Mixing toolkits outside DataFrames raises MixedToolkitError."""

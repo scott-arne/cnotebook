@@ -1429,3 +1429,24 @@ class TestCoordinateUnit:
         rd_w, rd_h = ENGINE.display_size(make_depiction(rdmol, ctx=ctx).display)
         assert rd_w == pytest.approx(oe_w, rel=0.05)
         assert rd_h == pytest.approx(oe_h, rel=0.05)
+
+
+class TestLegacyOpenEyeNamesOnRDKit:
+    """Entries 100 and 101."""
+
+    @pytest.mark.parametrize("name", ["oemol_to_html", "oemol_to_image", "oemol_to_disp"])
+    def test_wrapper_names_the_replacements(self, name):
+        from cnotebook.core import render
+        with pytest.raises(TypeError, match=r"molecule_to_html.*render_molecule"):
+            getattr(render, name)(Chem.MolFromSmiles("CCO"), ctx=CNotebookContext())
+
+    def test_design_unit_image_checks_the_kind_first(self):
+        from cnotebook.core.render import design_unit_image
+        with pytest.raises(TypeError, match="expected a design unit, got Mol"):
+            design_unit_image(Chem.MolFromSmiles("CCO"), ctx=CNotebookContext())
+
+    def test_placeholder_html_size_rule(self):
+        from cnotebook.core.render import molecule_placeholder_html
+        ctx = CNotebookContext()
+        assert "height:auto" in molecule_placeholder_html(ENGINE, Chem.Mol(), ctx)
+        assert "height:200px" in molecule_placeholder_html(ENGINE, Chem.Mol(), ctx, explicit_size=True)

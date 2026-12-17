@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `create_structure_highlighter` raises `ValueError` for a SMARTS string that neither available toolkit parses, where it used to fail in every cell; a SMARTS string that one toolkit compiles and the other rejects warns once and leaves that molecule unhighlighted
 - `build_highlight_column` raises `MixedToolkitError` for a query object of the other toolkit, where it used to drop it silently
 - `display_style` is optional for third-party engines: highlights without a colour use the configured style
+- `from cnotebook.align import *` exports `atom_fp_typemap`, `bond_fp_typemap`, `get_atom_mask` and `get_bond_mask` again when OpenEye is installed; without OpenEye it exports the aligner names only
 
 ### Fixed
 - `Style.engine_overrides` is frozen at every level, so a nested list or mapping can no longer be changed after construction
@@ -25,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `MolGrid` returns the first value of a repeated SD tag, as 4.x did, and draws `OESubSearch`/`OEMCSSearch` items as empty placeholders instead of raising
 - `OESubSearchAligner.ss` can be assigned again
 - `highlight_smarts` reports a bad `style` or `color` with its own value in the message
+- `warn_once` records a key only after the warning was delivered, so under `-W error` every call raises, and it warns once when several threads reach it together
+- `toolkit_of` no longer treats a module such as `oecd_utils` as OpenEye
+- The "no engine" error says why each engine failed (an expired OpenEye licence, for one)
+- `oemol_to_html`, `oemol_to_image` and `oemol_to_disp` raise a `TypeError` naming `molecule_to_html` and `render_molecule` for an RDKit molecule
+- `design_unit_image` raises `TypeError` for any object that is not a design unit, whichever engine owns it
+- `get_env().pandas_available` and `polars_available` are false when the provider package is too old to use
+- The "lacks 3D coordinates" warning from `C3D.add_molecule` and `add_molecules` names the caller's file
 
 ## [5.2.0] - 2026-12-16
 

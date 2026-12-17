@@ -3,6 +3,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 
 def test_core_context_exports_render_context():
     from cnotebook.core.context import CNotebookContext, RenderContext
@@ -172,3 +174,30 @@ def test_cnotebook_modules_import_with_both_toolkits_blocked():
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip().endswith("[]")
+
+
+def test_align_star_import_exports_the_mask_helpers():
+    pytest.importorskip("openeye.oechem")
+    namespace: dict = {}
+    exec("from cnotebook.align import *", namespace)  # noqa: S102 - the statement under test
+    for name in ("atom_fp_typemap", "bond_fp_typemap", "get_atom_mask", "get_bond_mask", "Aligner"):
+        assert name in namespace
+
+
+def test_align_star_import_works_without_openeye(monkeypatch):
+    # Review Focus and the decision 10 correction: an RDKit-only install can star-import.
+    import importlib
+
+    import cnotebook.align
+    from cnotebook import engines
+
+    monkeypatch.setattr(engines, "available_engines", lambda: ("rdkit",))
+    try:
+        importlib.reload(cnotebook.align)
+        namespace: dict = {}
+        exec("from cnotebook.align import *", namespace)  # noqa: S102 - the statement under test
+        assert "Aligner" in namespace and "create_aligner" in namespace
+        assert "get_atom_mask" not in namespace
+    finally:
+        monkeypatch.undo()
+        importlib.reload(cnotebook.align)

@@ -19,6 +19,7 @@ from typing import Any, Literal
 from cnotebook.core.errors import warn
 from cnotebook.core.table import ColumnKind
 from cnotebook.core.versions import at_least
+from cnotebook.frames import PROVIDER_MINIMUM_VERSIONS
 
 
 @dataclass(frozen=True)
@@ -51,10 +52,10 @@ class FrameProvider:
 
 # (library, toolkit, first release with protocol v1) per package.
 _PACKAGES: dict[str, tuple[Literal["pandas", "polars"], Literal["openeye", "rdkit"], str]] = {
-    "oepandas": ("pandas", "openeye", "3.4.0"),
-    "oepolars": ("polars", "openeye", "0.6.0"),
-    "rdpandas": ("pandas", "rdkit", "1.0.0"),
-    "rdpolars": ("polars", "rdkit", "1.0.0"),
+    "oepandas": ("pandas", "openeye", PROVIDER_MINIMUM_VERSIONS["oepandas"]),
+    "oepolars": ("polars", "openeye", PROVIDER_MINIMUM_VERSIONS["oepolars"]),
+    "rdpandas": ("pandas", "rdkit", PROVIDER_MINIMUM_VERSIONS["rdpandas"]),
+    "rdpolars": ("polars", "rdkit", PROVIDER_MINIMUM_VERSIONS["rdpolars"]),
 }
 
 _PROVIDERS: dict[str, dict[str, FrameProvider]] = {"pandas": {}, "polars": {}}

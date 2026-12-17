@@ -151,3 +151,14 @@ class TestOpenEyeAccessors:
     def test_create_molecule_display_rejects_non_molecules(self):
         with pytest.raises(TypeError):
             CNotebookContext().create_molecule_display("CCO")
+
+
+def test_run_callbacks_filters_by_engine():
+    from cnotebook.core.render import run_callbacks
+    seen = []
+    ctx = CNotebookContext()
+    ctx.add_callback(lambda d: seen.append("any"))
+    ctx.add_callback(lambda d: seen.append("rdkit"), engine="rdkit")
+    ctx.add_callback(lambda d: seen.append("openeye"), engine="openeye")
+    run_callbacks(type("E", (), {"name": "rdkit"})(), object(), ctx)
+    assert seen == ["any", "rdkit"]

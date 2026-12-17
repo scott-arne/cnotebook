@@ -1709,7 +1709,7 @@ def test_add_molecule_generate_3d_flag(monkeypatch):
 
     seen = {}
 
-    def fake_convert(mol, name=None, disabled=False, *, generate_3d=True):
+    def fake_convert(mol, name=None, disabled=False, *, generate_3d=True, stacklevel=2):
         seen["generate_3d"] = generate_3d
         from cnotebook.core.convert import MoleculeData
         return MoleculeData(name="x", data="", format="sdf", source_type="molecule")
@@ -1727,7 +1727,7 @@ def test_add_molecules_forwards_generate_3d_false(monkeypatch):
 
     calls = []
 
-    def fake_convert(mol, name=None, disabled=False, *, generate_3d=True):
+    def fake_convert(mol, name=None, disabled=False, *, generate_3d=True, stacklevel=2):
         calls.append({"name": name, "disabled": disabled, "generate_3d": generate_3d})
         from cnotebook.core.convert import MoleculeData
         return MoleculeData(name=name or "x", data="", format="sdf", source_type="molecule")
@@ -1753,7 +1753,7 @@ def test_add_molecules_defaults_generate_3d_true(monkeypatch):
 
     calls = []
 
-    def fake_convert(mol, name=None, disabled=False, *, generate_3d=True):
+    def fake_convert(mol, name=None, disabled=False, *, generate_3d=True, stacklevel=2):
         calls.append({"name": name, "disabled": disabled, "generate_3d": generate_3d})
         from cnotebook.core.convert import MoleculeData
         return MoleculeData(name=name or "x", data="", format="sdf", source_type="molecule")

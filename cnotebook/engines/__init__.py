@@ -29,6 +29,14 @@ PREFERENCES: tuple[str, ...] = ("auto", *ENGINE_NAMES)
 _MODULES: dict[str, str] = {"openeye": "cnotebook.engines.openeye", "rdkit": "cnotebook.engines.rdkit"}
 _TOOLKIT_PACKAGES: dict[str, str] = {"openeye": "openeye", "rdkit": "rdkit"}
 _INSTALL_HINT = "install cnotebook[openeye] or cnotebook[rdkit]"
+# Top-level module names OpenEye classes report: SWIG classes give the bare toolkit module
+# ("oechem"), not "openeye.oechem". An explicit set, so an unrelated "oe..." package is not
+# taken for OpenEye; a test checks it against the installed openeye package.
+_OPENEYE_MODULES: frozenset[str] = frozenset({
+    "openeye", "oebioisostere", "oechem", "oedepict", "oedocking", "oeet", "oeff", "oegrapheme",
+    "oegraphsim", "oegrid", "oeiupac", "oemedchem", "oemolprop", "oeomega", "oequacpac", "oesaiph",
+    "oeshape", "oesitehopper", "oespicoli", "oespruce", "oestats", "oeszmap", "oeszybki", "oezap",
+})
 
 _LOCK = threading.RLock()
 _ENGINES: dict[str, Engine] = {}
@@ -97,14 +105,14 @@ def toolkit_of(obj: Any) -> str | None:
     """The toolkit *obj* belongs to, from the module names along its class hierarchy.
 
     OpenEye's SWIG classes report bare module names such as ``"oechem"`` and ``"oedepict"``,
-    so any module whose first dotted component starts with ``oe`` counts as OpenEye, as do
-    ``openeye`` and ``openeye.*``. Subclasses defined in user code resolve through their
-    toolkit base class. Nothing is imported.
+    so a module whose first dotted component is one of the OpenEye toolkit modules counts as
+    OpenEye, as do ``openeye`` and ``openeye.*``. Subclasses defined in user code resolve
+    through their toolkit base class. Nothing is imported.
     """
     for cls in type(obj).__mro__:
         module = getattr(cls, "__module__", "") or ""
         first = module.split(".", 1)[0]
-        if first == "openeye" or first.startswith("oe"):
+        if first in _OPENEYE_MODULES:
             return "openeye"
         if first == "rdkit" or module == "cnotebook.engines.rdkit" or module.startswith("cnotebook.engines.rdkit."):
             return "rdkit"
@@ -198,13 +206,17 @@ def default_engine() -> Engine:
     if preference != "auto":
         return get_engine(preference)
     available = available_engines()
+    reasons: dict[str, str] = {}
     for name in ENGINE_NAMES:
-        if name in available:
-            try:
-                return get_engine(name)
-            except EngineUnavailableError:
-                continue
-    raise EngineUnavailableError("auto", f"neither the OpenEye Toolkits nor RDKit can be used; {_INSTALL_HINT}")
+        if name not in available:
+            reasons[name] = f"{_TOOLKIT_PACKAGES[name]} is not installed"
+            continue
+        try:
+            return get_engine(name)
+        except EngineUnavailableError as exc:
+            reasons[name] = exc.reason
+    causes = "; ".join(f"{name}: {reason}" for name, reason in reasons.items())
+    raise EngineUnavailableError("auto", f"neither the OpenEye Toolkits nor RDKit can be used ({causes}); {_INSTALL_HINT}")
 
 
 def require_same_engine(*objs: Any) -> Engine:

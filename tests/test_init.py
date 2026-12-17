@@ -157,6 +157,16 @@ class TestCNotebookEnvInfo:
         assert "marimo_nb=" in repr_str
         assert "providers=" in repr_str
 
+    def test_a_provider_disabled_as_too_old_is_not_available(self, monkeypatch):
+        installed = {"pandas", "oepandas"}
+        monkeypatch.setattr(cnotebook, "_installed", lambda name: name in installed)
+        monkeypatch.setattr(cnotebook, "_version", lambda name: {"pandas": "2.2.0", "oepandas": "3.3.0"}.get(name, ""))
+        env = get_env()
+        assert env.pandas_available is False
+        assert "oepandas" not in env.frame_providers
+        monkeypatch.setattr(cnotebook, "_version", lambda name: {"pandas": "2.2.0", "oepandas": "3.4.0"}.get(name, ""))
+        assert get_env().pandas_available is True
+
 
 class TestCNotebookEnvInfoReadOnly:
     """Test that CNotebookEnvInfo properties are read-only"""

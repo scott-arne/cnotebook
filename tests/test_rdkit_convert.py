@@ -1,5 +1,7 @@
 """C3D conversion of RDKit molecules (spec D7)."""
 
+import warnings
+
 import pytest
 
 pytest.importorskip("rdkit")
@@ -129,3 +131,15 @@ class TestMapsWithoutOpenEye:
         data = convert_map(path)
         assert data.format == "ccp4"
         assert data.encoding == "base64"
+
+
+def test_lacks_3d_warning_points_at_the_callers_file():
+    from cnotebook import C3D
+    mol = Chem.MolFromSmiles("CCO")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        C3D().add_molecule(mol)
+        C3D().add_molecules([mol])
+    lacking = [w for w in caught if "lacks 3D coordinates" in str(w.message)]
+    assert len(lacking) == 2
+    assert {w.filename for w in lacking} == {__file__}

@@ -17,8 +17,10 @@ from cnotebook.core.render import (
     image_to_html,
     make_depiction,
     molecule_image,
+    molecule_placeholder_html,
     molecule_to_html,
     oedu_to_html,
+    run_callbacks,
 )
 from cnotebook.core.types import ObjectKind, RenderedImage
 from cnotebook.engines import Engine, engine_for, find_molecule_engine
@@ -26,13 +28,6 @@ from cnotebook.engines import Engine, engine_for, find_molecule_engine
 
 def _exceeds_limit(engine: Engine, mol: Any, ctx: CNotebookContext) -> bool:
     return ctx.max_heavy_atoms is not None and engine.heavy_atom_count(mol) > ctx.max_heavy_atoms
-
-
-def _run_callbacks(engine: Engine, display: Any, ctx: CNotebookContext) -> None:
-    """Apply the context callbacks registered for *engine*, or for every engine, to *display*."""
-    for entry in ctx.callback_entries:
-        if entry.engine is None or entry.engine == engine.name:
-            entry.func(display)
 
 
 def _valid_display(value: Any) -> tuple[Engine, Any] | None:
@@ -57,8 +52,7 @@ def molecule_cell_html(value: Any, ctx: CNotebookContext) -> str:
         return html.escape(str(value))
     if not engine.is_valid(value) or _exceeds_limit(engine, value, ctx):
         # Cell placeholders carry their logical size so the table cells get an explicit CSS height
-        image = molecule_image(value, ctx=ctx)
-        return image_to_html(image, ctx=ctx, logical_width=image.logical_width, logical_height=image.logical_height)
+        return molecule_placeholder_html(engine, value, ctx, explicit_size=True)
     return molecule_to_html(value, ctx=ctx)
 
 
@@ -80,7 +74,7 @@ def display_cell_html(value: Any, ctx: CNotebookContext) -> str:
         return html.escape(str(value))
     engine, display = valid
     target = engine.render_target(display, ctx)
-    _run_callbacks(engine, target, ctx)
+    run_callbacks(engine, target, ctx)
     width, height = engine.display_size(target)
     return image_to_html(engine.render_display(target, ctx), ctx=ctx, logical_width=width, logical_height=height)
 
@@ -130,7 +124,7 @@ def display_cell_image(value: Any, ctx: CNotebookContext) -> RenderedImage | Non
         return None
     engine, display = valid
     target = engine.render_target(display, ctx)
-    _run_callbacks(engine, target, ctx)
+    run_callbacks(engine, target, ctx)
     return engine.render_display(target, ctx)
 
 

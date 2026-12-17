@@ -205,7 +205,18 @@ class C3D:
         :raises TypeError: If *mol* is not an ``OEMolBase``.
         """
         self._assert_mutable()
-        mol_data = convert_molecule(mol, name=name, disabled=disabled, generate_3d=generate_3d)
+        return self._add_molecule(mol, name, disabled, generate_3d, stacklevel=4)
+
+    def _add_molecule(
+        self, mol: Any, name: str | None, disabled: bool, generate_3d: bool, stacklevel: int
+    ) -> C3D:
+        """Convert *mol* and append it; the body shared by :meth:`add_molecule` and :meth:`add_molecules`.
+
+        :param stacklevel: Passed to ``convert_molecule``. Both public callers pass 4, which
+            skips ``warn``, ``convert_molecule``, this method and the public method, so the
+            "lacks 3D coordinates" warning names the user's file.
+        """
+        mol_data = convert_molecule(mol, name=name, disabled=disabled, generate_3d=generate_3d, stacklevel=stacklevel)
         self._molecules.append(mol_data)
         return self
 
@@ -315,7 +326,7 @@ class C3D:
         for i, mol in enumerate(items):
             disabled = self._resolve_disabled(enable, i)
             name = self._resolve_batch_name(mol.GetTitle(), prefix, i) if prefix is not None else None
-            self.add_molecule(mol, name=name, disabled=disabled, generate_3d=generate_3d)
+            self._add_molecule(mol, name, disabled, generate_3d, stacklevel=4)
         return self
 
     def add_design_units(
