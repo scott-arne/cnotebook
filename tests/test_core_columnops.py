@@ -15,7 +15,7 @@ from cnotebook.core.context import (
     create_local_context,
     render_options,
 )
-from cnotebook.core.errors import CNotebookWarning
+from cnotebook.core.errors import CNotebookWarning, MixedToolkitError
 from cnotebook.core.helpers import StructureHighlighter
 from cnotebook.core.render import Depiction, make_depiction
 from cnotebook.core.types import LIGHT_COLORS, BondColors, Color, HighlightOverlay
@@ -194,6 +194,19 @@ def test_build_highlight_column_warns_for_unsupported_pattern():
     with pytest.warns(CNotebookWarning, match="Do not know how to highlight"):
         deps = columnops.build_highlight_column([_mol("CCO")], [42], ctx=ctx)
     assert isinstance(deps[0], Depiction)
+
+
+def test_build_highlight_column_raises_for_a_query_of_the_other_toolkit():
+    Chem = pytest.importorskip("rdkit.Chem")
+    ctx = create_local_context(image_format="svg")
+    with pytest.raises(MixedToolkitError, match="openeye.*rdkit"):
+        columnops.build_highlight_column([Chem.MolFromSmiles("CCO")], [oechem.OESubSearch("CO")], ctx=ctx)
+
+
+def test_build_highlight_column_still_drops_an_invalid_query_of_its_own_toolkit():
+    ctx = create_local_context(image_format="svg")
+    deps = columnops.build_highlight_column([_mol("CCO")], [oechem.OESubSearch("c1cc[")], ctx=ctx)
+    assert deps[0].rules == ()
 
 
 def test_build_highlight_column_skips_callbacks_of_the_source_context():

@@ -40,12 +40,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 6
 
-# 2026-12-13: helpers._per_pattern swallows errors from a bad style or colour
-
-helpers._per_pattern swallows ValueError/TypeError from a single bad style or colour and then iterates it, so highlight_smarts(style="bogus") names 'b' and style=99 says "'int' object is not iterable" (cnotebook/core/helpers.py:1092-1105). It still raises, but with a misleading message.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 7
-
 # 2026-12-13: Sizing and callback logic duplicated in formatters.py
 
 molecule_cell_html repeats molecule_to_html's invalid/over-limit placeholder branch with explicit logical sizes (cnotebook/core/formatters.py:591-594), so the sizing rule lives in two places. _run_callbacks also repeats Depiction.display's one-line engine filter (formatters.py:552 versus cnotebook/core/render.py:94).
@@ -418,12 +412,6 @@ mypy reports 11 errors in cnotebook/engines/rdkit (canvas.py:68-71, match.py:85-
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
 
-# 2026-12-13: create_structure_highlighter never validates a SMARTS string at creation
-
-create_structure_highlighter does not validate a SMARTS string at creation (cnotebook/core/helpers.py:145-154, 181-203). An invalid or one-toolkit-only pattern raises ValueError from every cell render, where 4.x rendered the cell unhighlighted. Compile with the default engine at creation; warn once and skip on an engine that cannot compile it.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
-
 # 2026-12-13: 4.x oe* wrappers fail unhelpfully on RDKit molecules
 
 The 4.x oe* wrappers (oemol_to_html, oemol_to_image, oemol_to_disp in cnotebook/core/render.py:440-458, 503-510) fail with AttributeError or a SWIG TypeError on RDKit molecules, and with ModuleNotFoundError on an RDKit-only install. Raise a TypeError naming molecule_to_html and render_molecule.
@@ -442,23 +430,11 @@ RDKit logs "unrecognized bond type" to stderr when rendering some SMARTS query m
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
 
-# 2026-12-13: build_highlight_column silently drops a query of the other toolkit
-
-build_highlight_column silently drops a query object of the other toolkit (cnotebook/core/columnops.py:397-398); raise or warn instead.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
-
 # 2026-12-13: pandas_available true when a provider was disabled as too old
 
 get_env().pandas_available is true when a provider package is installed but cnotebook disabled it as too old.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
-
-# 2026-12-13: Engine.display_style required of third-party engines
-
-`StructureHighlighter.__call__` calls `engine.display_style(display)` when the highlighter has no colour of its own, so an Engine implementation from outside cnotebook that predates the protocol method fails there. Either give the protocol a default (return None and fall back to the configured style) or document the method as required.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), final review fix wave re-review
 
 # 2026-12-14: Refresh the OpenEye MolGrid docs against the current MolGrid UI
 

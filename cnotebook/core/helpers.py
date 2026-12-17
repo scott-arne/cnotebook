@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import Any, TypeAlias
 
 from cnotebook.core.context import DEFERRED, CNotebookContext, cnotebook_context
-from cnotebook.core.errors import MixedToolkitError, warn
+from cnotebook.core.errors import EngineUnavailableError, MixedToolkitError, warn, warn_once
 from cnotebook.core.render import Depiction, make_depiction
 from cnotebook.core.types import (
     LIGHT_BLUE,
@@ -16,7 +16,7 @@ from cnotebook.core.types import (
     ObjectKind,
     Palette,
 )
-from cnotebook.engines import Engine, engine_for, find_molecule_engine
+from cnotebook.engines import Engine, available_engines, default_engine, engine_for, find_molecule_engine, get_engine
 from cnotebook.styles import Style
 
 log = logging.getLogger("cnotebook")
@@ -133,8 +133,11 @@ class StructureHighlighter:
         self.color = color
         self.style = style
         self._compiled: dict[str, Any] = {}
+        self._compiled_somewhere = False
         self.cnotebook_engine: str | None = None
-        if not isinstance(query, str):
+        if isinstance(query, str):
+            self._compile_at_creation(query)
+        else:
             found = engine_for(query)
             if found is None or found[1] not in (ObjectKind.QUERY, ObjectKind.MOLECULE):
                 raise TypeError(
@@ -143,7 +146,36 @@ class StructureHighlighter:
             self.cnotebook_engine = found[0].name
             self._compiled[found[0].name] = query
 
-    def _query_for(self, engine: Engine) -> Any:
+    def _compile_at_creation(self, query: str) -> None:
+        """Fail fast on a SMARTS string that no available engine parses.
+
+        The default engine is tried first so a valid pattern imports only that toolkit. Another
+        engine is tried only when the default rejects the pattern, because a column of the other
+        toolkit's molecules may still use it. With no engine available, parsing waits for render time.
+        """
+        try:
+            first = default_engine()
+        except EngineUnavailableError:
+            return
+        default_error: ValueError | None = None
+        names = [first.name, *(name for name in available_engines() if name != first.name)]
+        for name in names:
+            try:
+                engine = first if name == first.name else get_engine(name)
+            except EngineUnavailableError:
+                continue
+            try:
+                with engine.quiet():
+                    self._compiled[engine.name] = engine.from_smarts(query)
+            except ValueError as error:
+                if default_error is None:
+                    default_error = error
+        self._compiled_somewhere = bool(self._compiled)
+        if default_error is not None and not self._compiled:
+            raise default_error
+
+    def _query_for(self, engine: Engine) -> Any | None:
+        """The query compiled for *engine*, or ``None`` when it cannot compile a pattern another engine did."""
         compiled = self._compiled.get(engine.name)
         if compiled is None:
             if self.cnotebook_engine is not None:
@@ -151,7 +183,17 @@ class StructureHighlighter:
                     f"This highlighter's query belongs to {self.cnotebook_engine} and cannot "
                     f"match {engine.name} molecules"
                 )
-            compiled = self._compiled[engine.name] = engine.from_smarts(self.query)
+            try:
+                compiled = self._compiled[engine.name] = engine.from_smarts(self.query)
+            except ValueError:
+                if not self._compiled_somewhere:
+                    raise
+                warn_once(
+                    f"highlighter-smarts-{engine.name}-{self.query}",
+                    f"The pattern {self.query!r} does not parse with the {engine.name} engine "
+                    "and was not highlighted",
+                )
+                return None
         return compiled
 
     def rule_for(self, engine: Engine, mol: Any, style: Style | None = None) -> DisplayRule:
@@ -164,7 +206,8 @@ class StructureHighlighter:
         :returns: A ``HighlightOverlay`` for the overlay style with a palette, otherwise a
             ``Highlight`` with one colour.
         """
-        matches = tuple(engine.substructure_matches(mol, self._query_for(engine), unique=True))
+        query = self._query_for(engine)
+        matches = () if query is None else tuple(engine.substructure_matches(mol, query, unique=True))
         color = self.color
         if color is None:
             color = (style if style is not None else cnotebook_context.get().resolved_style).highlight_palette
@@ -179,8 +222,12 @@ class StructureHighlighter:
         if found is None:
             raise TypeError(f"Cannot highlight a {type(display).__name__}")
         engine = found[0]
-        # Only a highlighter without its own colours needs the display's style
-        style = engine.display_style(display) if self.color is None else None
+        if self._query_for(engine) is None:
+            return
+        # Only a highlighter without its own colours needs the display's style, and
+        # third-party engines may not provide one
+        display_style = getattr(engine, "display_style", None)
+        style = display_style(display) if self.color is None and display_style is not None else None
         engine.apply_rule(display, self.rule_for(engine, engine.display_molecule(display), style))
 
 
@@ -200,6 +247,7 @@ def create_structure_highlighter(
         Defaults to ``"overlay_default"`` (overlay ball-and-stick).
     :returns: The highlighter, usable with ``ctx.add_callback`` or ``ctx.callbacks``.
     :raises TypeError: For an unsupported query, colour or style type.
+    :raises ValueError: For a SMARTS string that no available engine parses.
     """
     parsed_color = None if color is None else parse_highlight_color(color)
     parsed_style = parse_highlight_style(style)
@@ -226,11 +274,11 @@ def _default_highlight_context() -> CNotebookContext:
 def _per_pattern(value: Any, count: int, parse: Callable[[Any], Any], what: str) -> list[Any]:
     """Expand a single value to *count* copies, or check a per-pattern sequence."""
     try:
-        single = parse(value)
+        return [parse(value)] * count
     except (TypeError, ValueError):
-        single = None
-    if single is not None:
-        return [single] * count
+        # Only an iterable can be a per-pattern sequence; anything else keeps its own error
+        if isinstance(value, (str, bytes)) or not isinstance(value, Iterable):
+            raise
     items = [parse(item) for item in value]
     if len(items) != count:
         raise ValueError(

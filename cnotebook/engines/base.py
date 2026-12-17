@@ -181,7 +181,8 @@ class Engine(Protocol):
     def display_style(self, display: Any) -> Style | None:
         """The style *display* was built with by :meth:`make_display`.
 
-        Highlights that name no colour or style take them from this style.
+        Highlights that name no colour or style take them from this style. Optional: an
+        engine that does not define it makes highlights without a colour use the configured style.
 
         :param display: Native display.
         :returns: The style, or ``None`` for a display not built by :meth:`make_display`.

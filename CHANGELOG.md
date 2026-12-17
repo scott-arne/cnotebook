@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `Style` is hashable (by name); a `Style` rejects unknown `placeholder_colors` keys and non-colour `placeholder_colors` or `atom_colors` values on construction
 - Fractional RDKit highlight width multipliers and unknown `engine_overrides["rdkit"]` keys warn once
+- `create_structure_highlighter` raises `ValueError` for a SMARTS string that neither available toolkit parses, where it used to fail in every cell; a SMARTS string that one toolkit compiles and the other rejects warns once and leaves that molecule unhighlighted
+- `build_highlight_column` raises `MixedToolkitError` for a query object of the other toolkit, where it used to drop it silently
+- `display_style` is optional for third-party engines: highlights without a colour use the configured style
 
 ### Fixed
 - `Style.engine_overrides` is frozen at every level, so a nested list or mapping can no longer be changed after construction
@@ -21,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - OpenEye `read` reports non-UTF-8 bytes as `MoleculeReadError` and no longer prints parse diagnostics for SMILES and InChI input
 - `MolGrid` returns the first value of a repeated SD tag, as 4.x did, and draws `OESubSearch`/`OEMCSSearch` items as empty placeholders instead of raising
 - `OESubSearchAligner.ss` can be assigned again
+- `highlight_smarts` reports a bad `style` or `color` with its own value in the message
 
 ## [5.2.0] - 2026-12-16
 

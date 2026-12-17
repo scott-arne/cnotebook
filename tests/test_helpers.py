@@ -1,4 +1,5 @@
 import re
+import warnings
 
 import pytest
 
@@ -242,6 +243,72 @@ class TestCreateStructureHighlighter:
             oedepict.OEAddHighlighting(expected, oechem.OEColor(oechem.OEPink), oedepict.OEHighlightStyle_Stick, match)
         assert _svg(display) == _svg(expected)
 
+    def test_invalid_smarts_raises_at_creation(self):
+        with pytest.raises(ValueError, match="Invalid SMARTS"):
+            create_structure_highlighter("c1cc[")
+
+    def test_creation_defers_when_no_engine_is_available(self, monkeypatch):
+        from cnotebook.core import helpers as helpers_module
+        from cnotebook.core.errors import EngineUnavailableError
+
+        def unavailable():
+            raise EngineUnavailableError("auto", "none")
+
+        monkeypatch.setattr(helpers_module, "default_engine", unavailable)
+        assert create_structure_highlighter("c1cc[") is not None  # fails at render time, as now
+
+    def test_pattern_the_render_engine_cannot_compile_warns_once_and_skips(self, monkeypatch):
+        Chem = pytest.importorskip("rdkit.Chem")
+        from cnotebook.core import errors
+        from cnotebook.core import helpers as helpers_module
+        from cnotebook.core.context import create_local_context
+        from cnotebook.core.render import make_depiction
+
+        monkeypatch.setattr(errors, "_WARNED_KEYS", set())
+        monkeypatch.setattr(helpers_module, "default_engine", lambda: get_engine("openeye"))
+        highlighter = create_structure_highlighter("C/?C")  # OpenEye compiles it
+        display = make_depiction(Chem.MolFromSmiles("C/C=C/C"), ctx=create_local_context(image_format="svg")).display
+        with pytest.warns(CNotebookWarning, match=r"C/\?C"):
+            highlighter(display)  # RDKit rejects it
+        assert display.highlight_atoms == {} and not display.multi_highlights
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", CNotebookWarning)
+            highlighter(display)  # one warning per pattern
+
+    def test_pattern_only_the_render_engine_parses_is_accepted_and_highlights(self, monkeypatch):
+        # OpenEye is the default engine, the pattern is RDKit-only, and the molecule is RDKit.
+        Chem = pytest.importorskip("rdkit.Chem")
+        from cnotebook.core import errors
+        from cnotebook.core import helpers as helpers_module
+        from cnotebook.core.context import create_local_context
+        from cnotebook.core.render import make_depiction
+
+        monkeypatch.setattr(errors, "_WARNED_KEYS", set())
+        monkeypatch.setattr(helpers_module, "default_engine", lambda: get_engine("openeye"))
+        highlighter = create_structure_highlighter("[C;z2]")  # OpenEye rejects, RDKit parses
+        display = make_depiction(Chem.MolFromSmiles("OCN"), ctx=create_local_context(image_format="svg")).display
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", CNotebookWarning)
+            highlighter(display)
+        assert 1 in display.highlight_atoms or display.multi_highlights
+
+    def test_highlighter_works_with_an_engine_without_display_style(self, monkeypatch):
+        from types import SimpleNamespace
+
+        from cnotebook.core import helpers as helpers_module
+        from cnotebook.core.types import ObjectKind
+
+        applied = []
+        stub = SimpleNamespace(
+            name="stub", from_smarts=lambda text: text,
+            display_molecule=lambda display: "mol",
+            substructure_matches=lambda mol, query, unique=True: (),
+            apply_rule=lambda display, rule: applied.append(rule),
+        )
+        monkeypatch.setattr(helpers_module, "engine_for", lambda obj: (stub, ObjectKind.DISPLAY))
+        create_structure_highlighter("c", style="stick")(object())  # colour None: needs display_style
+        assert len(applied) == 1 and isinstance(applied[0], Highlight)
+
 
 class TestHighlightSmarts:
     """highlight_smarts works on a copy and keeps the 4.x output."""
@@ -280,6 +347,16 @@ class TestHighlightSmarts:
         """A style list shorter than the pattern list is rejected."""
         with pytest.raises(ValueError, match="Length of style sequence"):
             highlight_smarts(_mol("CCO"), ["C", "O"], style=[oedepict.OEHighlightStyle_Stick])
+
+    @pytest.mark.parametrize(("kwargs", "message"), [
+        ({"style": "bogus"}, r"Unknown highlight style 'bogus'"),
+        ({"style": 99}, r"Unknown highlight style 99"),
+        ({"color": "notacolor"}, r"not a colour: 'notacolor'"),
+        ({"color": 99}, r"not a colour: 99"),
+    ])
+    def test_a_bad_single_style_or_colour_keeps_its_own_message(self, kwargs, message):
+        with pytest.raises(ValueError, match=message):
+            highlight_smarts(_mol("CCO"), "C", **kwargs)
 
     def test_uses_the_configured_style(self):
         """Without opts the display is drawn with the global context's style, not always ``openeye``."""

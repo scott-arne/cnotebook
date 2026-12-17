@@ -377,6 +377,7 @@ def _parse_patterns(value: Any, engine: Engine) -> list[Any]:
     :param value: Delimited SMARTS, a query object, an iterable of those, or ``None``.
     :param engine: Engine of the row's molecule.
     :returns: The usable queries.
+    :raises MixedToolkitError: If *value* holds a query object of another toolkit.
     """
     if value is None:
         return []
@@ -393,7 +394,9 @@ def _parse_patterns(value: Any, engine: Engine) -> list[Any]:
         return found
     owner = engine_for(value)
     if owner is not None and owner[1] is ObjectKind.QUERY:
-        return [value] if owner[0] is engine and engine.is_valid_query(value) else []
+        if owner[0] is not engine:
+            raise MixedToolkitError(f"A {owner[0].name} query cannot highlight {engine.name} molecules")
+        return [value] if engine.is_valid_query(value) else []
     if isinstance(value, Iterable):
         collected: list[Any] = []
         for item in value:
@@ -418,6 +421,7 @@ def build_highlight_column(
     :param style: Highlight style.
     :param ctx: Render context for the displays.
     :returns: Depictions aligned with *mols*.
+    :raises MixedToolkitError: If a pattern is a query object of another toolkit than its molecule.
     """
     parsed_style = parse_highlight_style(style)
     drawn_with = ctx.resolved_style
