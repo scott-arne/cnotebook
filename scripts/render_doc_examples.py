@@ -473,7 +473,7 @@ def _fill_frame(page: Path) -> None:
     ``C3D.save`` pins ``#app`` to the viewer's width and height, which suits a notebook
     cell but crops the page inside a narrower docs iframe. Without that rule the bundled
     GUI stylesheet's ``#app{width:100vw;height:100vh}`` applies, so the viewer fills
-    whatever frame shows it. The committed OpenEye pages still carry the fixed size.
+    whatever frame shows it.
 
     :param page: The saved C3D page, rewritten in place.
     :raises ValueError: If the page has no fixed-size ``#app`` rule to remove.

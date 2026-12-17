@@ -791,7 +791,7 @@ class C3D:
         """Set the zoom target after loading.
 
         :param selection: Selection to zoom into. Can be a selection
-            expression string (e.g. ``"resn 502"``, ``"chain A"``),
+            expression string (e.g. ``"resi 502"``, ``"chain A"``),
             a raw 3Dmol.js selection dict (e.g. ``{"chain": "A"}``),
             or ``None`` to fit all molecules in view.
         :returns: Self, for method chaining.

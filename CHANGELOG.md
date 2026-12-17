@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `from cnotebook.align import *` exports `atom_fp_typemap`, `bond_fp_typemap`, `get_atom_mask` and `get_bond_mask` again when the OpenEye engine can be used (installed and licensed); otherwise it exports the aligner names only. It no longer re-exports the other names it picked up from `cnotebook.core.align` (`FINGERPRINT_TYPES`, `AlignmentReference`, `FingerprintSpec`, `MCSOptions`, `MCSFunc`); import those explicitly
 - `OEFingerprintAligner` fingerprints each molecule once and the reference once, not three and two times; MolGrid's SMARTS search compiles the pattern once per search on OpenEye instead of once per molecule
 - `fingerprint_similarity` on RDKit limits the implicit MCS alignment to 1 s per coloured row, down from 2 s
+- Docs: the OpenEye MolGrid pages and screenshots describe the current grid, the OpenEye C3D pages fill the docs frame, known errors in the OpenEye examples are corrected, and the installation licence heading is engine-neutral (the `#openeye-toolkits-license` anchor still works)
 
 ### Fixed
 - `Style.engine_overrides` is frozen at every level, so a nested list or mapping can no longer be changed after construction

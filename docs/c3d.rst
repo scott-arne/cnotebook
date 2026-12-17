@@ -26,7 +26,7 @@ Quick Start
         viewer = C3D().add_molecule(mol)
         viewer.display()
 
-    You'll see the following warning ``Molecule 'benzene' lacks 3D coordinates; generating with OEOmega."`` This is normal,
+    You'll see the following warning ``Molecule 'benzene' lacks 3D coordinates; generating with OEOmega.`` This is normal,
     since the molecule converted from SMILES contains no 3D coordinates but you're trying to display it in 3D.
 
     .. iframe:: _static/c3d-benzene.html
@@ -152,7 +152,7 @@ Adding Design Units
         )
         viewer.display()
 
-    Note that ``orient`` will orient the molecule based on it's principal components and zoom to it. It
+    Note that ``orient`` will orient the molecule based on its principal components and zoom to it. It
     does not guarantee that no residues will be in the way.
 
     .. iframe:: _static/c3d-design-unit.html
@@ -421,7 +421,7 @@ The ``zoom_to`` method sets the initial zoom target after loading.
 
       .. code-block:: python
 
-          viewer.zoom_to("resn 502")
+          viewer.zoom_to("resi 502")
           viewer.zoom_to("chain A")
 
   .. engine:: rdkit
@@ -461,12 +461,20 @@ JupyterLab iframe height.
 .. engine:: openeye
 
     .. iframe:: _static/c3d-full-ui.html
+        :width: calc(100% - 2.8rem)
+        :height: 500px
+
+    The scene in this viewer is set up in the example notebook
+    ``examples/openeye/04-c3d/openeye_c3d_jupyter.ipynb``.
 
 .. engine:: rdkit
 
     .. iframe:: _static/rdkit/c3d-full-ui.html
         :width: calc(100% - 2.8rem)
         :height: 500px
+
+    The scene in this viewer is set up in the example script
+    ``scripts/doc_examples/c3d.py`` (``c3d_full_ui``).
 
 Background Color
 ----------------
@@ -495,7 +503,7 @@ All configuration methods return ``self``, enabling fluent method chaining:
             .set_preset("sites")
             .set_ui(sidebar=True, menubar=True, console=False)
             .set_background("#ffffff")
-            .zoom_to("resn 502")
+            .zoom_to("resi 502")
         )
         viewer.display()
 
@@ -551,7 +559,7 @@ Then drive it from later cells, once the viewer above has rendered:
     .. code-block:: python
 
         # Cell 2
-        await viewer.execute("zoom resn 502")    # any GUI terminal command
+        await viewer.execute("zoom resi 502")    # any GUI terminal command
 
 .. engine:: rdkit
 
@@ -605,7 +613,7 @@ Save the view from a later cell, once the frame shows what you mean to keep:
 
         # Cell 1: remember where you are, then move
         viewer.save_view("overview")
-        await viewer.execute("zoom resn 502")
+        await viewer.execute("zoom resi 502")
 
 .. engine:: rdkit
 
@@ -640,7 +648,7 @@ result.
 
     .. code-block:: python
 
-        result = await viewer.execute("zoom resn 502")
+        result = await viewer.execute("zoom resi 502")
 
 .. engine:: rdkit
 
@@ -673,8 +681,8 @@ already displayed as a widget.
         viewer = (
             C3D()
             .add_design_unit(du, name="complex")
-            .label_residues("resn 502", template="{resn}{resi}")
-            .measure_distance("resn 502", "chain A and resi 45", name="contact")
+            .label_residues("resi 502", template="{resn}{resi}")
+            .measure_distance("resi 502", "chain A and resi 45", name="contact")
         )
         viewer.display()
 

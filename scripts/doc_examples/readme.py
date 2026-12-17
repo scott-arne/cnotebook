@@ -86,6 +86,8 @@ def c3d_1jff() -> C3D:
         .add_molecule(protein, name="1JFF")
         .add_molecule(ligand, name="TA1")
         .set_preset("sites")
+        # The OpenEye scene hides every stick but taxol's ("hide sticks, not resn TA1")
+        .hide_style("stick", "1JFF")
         .zoom_to("TA1")
         .set_ui(sidebar=True, menubar=True, console=True)
     )

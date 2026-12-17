@@ -41,3 +41,14 @@ html.engine-js .engine-label {
 .engine-label {
   font-weight: bold;
 }
+
+/* A bullet list that opens an engine block continues the list just above the
+   block, so the two read as one list rather than two with a gap between. The
+   hidden engine label sits before the list in the block's markup. */
+html.engine-js ul:has(+ .engine-block > .engine-label + ul) {
+  margin-bottom: 0;
+}
+
+html.engine-js .engine-block > .engine-label + ul {
+  margin-top: 0;
+}

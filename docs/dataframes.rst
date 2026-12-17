@@ -745,8 +745,8 @@ Note that this creates a new column with display objects instead of molecules.
 
     ``color`` gives every row the same highlight colour. To vary the colour per row, put the
     colours in a column of their own and name it with ``color_column``, which overrides
-    ``color``. Colours are ``#RRGGBB`` strings or ``OEColor`` objects; names such as
-    ``"red"`` are rejected:
+    ``color``. Colours are ``#RRGGBB`` strings, CSS colour names such as ``"red"``, or
+    ``OEColor`` objects:
 
 .. engine:: rdkit
 
@@ -1130,9 +1130,10 @@ Color molecules by similarity to a reference:
         # We call oedepict.OEPrepareDepiction to give the SMILES string nice 2D coordinates
         gefitinib = oechem.OEGraphMol()
         oechem.OESmilesToMol(gefitinib, "COc1cc2c(cc1OCCCN3CCOCC3)c(ncn2)Nc4ccc(c(c4)Cl)F")
+        oedepict.OEPrepareDepiction(gefitinib)
 
-        # Align all molecules to Gefitinib
-        df.Molecule.chem.align_depictions(gefitinib)
+        # Align all molecules to Gefitinib by their maximum common substructure
+        df.Molecule.chem.align_depictions(gefitinib, method="mcss")
 
         # Show similarity to Gefitinib
         df.chem.fingerprint_similarity("Molecule", gefitinib, inplace=True)
@@ -2220,6 +2221,9 @@ is available on a frame that contains molecules:
 
 .. code-block:: python
 
+    # Molecular weights of the five EGFR molecules above
+    df["MW"] = [362.5, 249.3, 348.5, 248.3, 291.3]
+
     styler = df.chem.style()
     styler.background_gradient(subset=["MW"])
 
@@ -2389,7 +2393,7 @@ Read molecules directly from files:
         df = oeplr.read_smi("molecules.smi")
 
         # Read from SDF file
-        df = oeplr.read_sdf("molecules.sdf")
+        df_sdf = oeplr.read_sdf("molecules.sdf")
 
 .. engine:: rdkit
 
@@ -2399,15 +2403,15 @@ Read molecules directly from files:
         df = rdplr.read_smi("molecules.smi")
 
         # Read from SDF file
-        df = rdplr.read_sdf("molecules.sdf")
+        df_sdf = rdplr.read_sdf("molecules.sdf")
 
 Substructure Highlighting
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. engine:: openeye
 
-    Substructure highlighting must be done at the DataFrame level in Polars due to it's architecture. It works exactly
-    the same was as Pandas otherwise. By default this uses ball-and-stick-style highlighting that supports overlapping
+    Substructure highlighting must be done at the DataFrame level in Polars due to its architecture. It works exactly
+    the same way as Pandas otherwise. By default this uses ball-and-stick-style highlighting that supports overlapping
     matches, using the ``oechem.OEGetLightColors()`` scheme.
 
 .. engine:: rdkit
@@ -3056,9 +3060,10 @@ Color molecules by similarity:
         # We call oedepict.OEPrepareDepiction to give the SMILES string nice 2D coordinates
         gefitinib = oechem.OEGraphMol()
         oechem.OESmilesToMol(gefitinib, "COc1cc2c(cc1OCCCN3CCOCC3)c(ncn2)Nc4ccc(c(c4)Cl)F")
+        oedepict.OEPrepareDepiction(gefitinib)
 
-        # Align all molecules to Gefitinib
-        df = df.chem.align_depictions("Molecule", gefitinib)
+        # Align all molecules to Gefitinib by their maximum common substructure
+        df = df.chem.align_depictions("Molecule", gefitinib, method="mcss")
 
         # Show similarity to Gefitinib
         df = df.chem.fingerprint_similarity("Molecule", gefitinib)
@@ -4144,7 +4149,15 @@ Clear the settings on both sides before concatenating, then apply them to the re
     combined = combined.chem.set_render_options("mol", width=300)
 
 Applying the render options after the concatenation keeps one token across the whole
-result. ``vstack`` is subject to the same rule. See :doc:`migration-4` (M23).
+result. ``vstack`` is subject to the same rule.
+
+.. engine:: openeye
+
+    See :doc:`migration-4` (M23).
+
+.. engine:: rdkit
+
+    RDKit columns follow the same rule.
 
 RDKit columns (rdpandas and rdpolars)
 -------------------------------------
@@ -4204,7 +4217,11 @@ call that spans molecule columns of both toolkits raises ``MixedToolkitError`` (
 ``TypeError``); call it on each toolkit's columns separately. Catch the error through
 ``chem_namespace_errors("pandas")`` (imported from oepandas or rdpandas) or
 ``pd.Series.chem.MixedToolkitError`` (see
-:doc:`migration-5`, N10).
+:doc:`migration-5`, N10). A cross-toolkit reference, such as a query or an alignment
+reference from the other toolkit, raises ``cnotebook.core.errors.MixedToolkitError``
+instead, which is not the namespace's class and is caught on neither route above; catch
+``cnotebook.core.errors.MixedToolkitError`` for those, or ``TypeError``, which both
+classes are.
 
 MolGrid from DataFrames
 -----------------------
@@ -4227,7 +4244,7 @@ Create interactive molecule grids from DataFrames:
         grid = df.chem.molgrid("Molecule")
 
         # 2. Create a molecule grid with only the molecule series (no data)
-        # df = df["Molecule"].chem.molgrid()
+        # grid = df["Molecule"].chem.molgrid()
 
         # Display the grid
         grid.display()
@@ -4269,7 +4286,7 @@ Create interactive molecule grids from DataFrames:
 
 .. engine:: openeye
 
-    The exact same code works above, just swap out ``oepolars`` for ``oepandas``:
+    The exact same code works above, just swap out ``oepandas`` for ``oepolars``:
 
     .. code-block:: python
 
@@ -4283,7 +4300,7 @@ Create interactive molecule grids from DataFrames:
         grid = df.chem.molgrid("Molecule")
 
         # 2. Create a molecule grid with only the molecule series (no data)
-        # df = df["Molecule"].chem.molgrid()
+        # grid = df["Molecule"].chem.molgrid()
 
         # Display the grid
         grid.display()

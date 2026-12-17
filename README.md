@@ -73,7 +73,7 @@ Each toolkit-specific example below has an OpenEye Toolkits version and an RDKit
 <details>
 <summary><b>OpenEye Toolkits</b></summary>
 
-<img src="docs/_static/simple_molgrid.png" height="300">
+<img src="docs/_static/simple_molgrid.png" height="370">
 
 </details>
 
@@ -194,7 +194,7 @@ from openeye import oechem
 
 # Create a molecule (supports titles in SMILES)
 mol = oechem.OEGraphMol()
-oechem.OESmilesToMol(mol, "c1cnccc1 Benzene")
+oechem.OESmilesToMol(mol, "c1ccccc1 Benzene")
 
 # Display it - automatically renders as a chemical structure
 mol
@@ -256,7 +256,7 @@ CNotebook registers formatters so OpenEye and RDKit molecule objects display as 
   - Design units are OpenEye only; with RDKit, add the protein and ligand as separate molecules
 - View presets (`simple`, `sites`, `ball-and-stick`)
 - Custom atom styles and selections
-- String-based selection expressions (e.g., `"resn 502"`, `"chain A"`)
+- String-based selection expressions (e.g., `"resi 502"`, `"chain A"`)
 - Configurable sidebar, menubar, and terminal panels
 - Enable/disable individual molecules at load time
 - Works in both Jupyter and Marimo
@@ -334,7 +334,7 @@ viewer = (
     C3D(width=800, height=800)
     .add_design_unit(du, name="complex")
     .set_preset("sites")
-    .zoom_to("resn 502")
+    .zoom_to("resi 502")
 )
 viewer.display()
 ```
@@ -437,7 +437,7 @@ viewer.display()
 
 ```python
 # Cell 2: run once the viewer above is on screen
-await viewer.execute("zoom resn 502")    # any GUI terminal command
+await viewer.execute("zoom resi 502")    # any GUI terminal command
 ```
 
 </details>
@@ -508,7 +508,7 @@ for smi in ["CCO", "c1ccccc1", "CC(=O)O"]:
 grid = MolGrid(molecules)
 grid.display()
 ```
-<img src="docs/_static/simple_molgrid.png" height="300">
+<img src="docs/_static/simple_molgrid.png" height="370">
 
 </details>
 
@@ -541,8 +541,8 @@ MolGrid provides two search modes:
 ### Selection
 
 - Click molecules or checkboxes to select
-- Use the menu for Select All, Clear, and Invert operations
-- Export selections to SMILES or CSV files
+- Use the "Select all", "Clear selection" and "Invert selection" toolbar buttons
+- Export selections with the "Copy CSV", "Save SMILES" and "Save CSV" toolbar buttons
 
 ### Information Tooltips
 

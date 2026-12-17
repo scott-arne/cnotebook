@@ -71,34 +71,43 @@
     );
   }
 
-  // A link to an anchor inside the hidden engine would land on nothing, so
-  // switch to the engine that owns the target and bring it into view.
-  function revealFragmentTarget() {
+  // The fragment target and the engine whose block holds it, or null when the
+  // URL has no fragment or its target sits outside every engine block.
+  function fragmentTarget() {
     var id = window.location.hash.slice(1);
     if (!id) {
-      return;
+      return null;
     }
     try {
       id = decodeURIComponent(id);
     } catch (err) {
-      return;
+      return null;
     }
     var target = document.getElementById(id);
     var block = target && target.closest(".engine-block");
     if (!block) {
-      return;
+      return null;
     }
     for (var i = 0; i < ENGINES.length; i++) {
-      var engine = ENGINES[i];
-      if (engine !== currentEngine() && block.classList.contains("engine-" + engine)) {
-        setEngine(engine);
-        if (new URLSearchParams(window.location.search).has("engine")) {
-          writeQuery(engine);
-        }
-        target.scrollIntoView();
-        return;
+      if (block.classList.contains("engine-" + ENGINES[i])) {
+        return { target: target, engine: ENGINES[i] };
       }
     }
+    return null;
+  }
+
+  // A link to an anchor inside the hidden engine would land on nothing, so
+  // switch to the engine that owns the target and bring it into view.
+  function revealFragmentTarget() {
+    var found = fragmentTarget();
+    if (!found || found.engine === currentEngine()) {
+      return;
+    }
+    setEngine(found.engine);
+    if (new URLSearchParams(window.location.search).has("engine")) {
+      writeQuery(found.engine);
+    }
+    found.target.scrollIntoView();
   }
 
   function onChange(event) {
@@ -114,19 +123,27 @@
   // so it would still show the engine it was left with. Storage holds the
   // latest choice made on any page, and it wins over this page's query
   // parameter, which was already applied when the page first loaded. The
-  // fragment target then wins over storage, as it does on a first load, so the
-  // anchored section stays visible; this runs even when storage matches the
-  // current engine, because the target may sit in the other engine's block. A
-  // query parameter, if present, is last rewritten to the engine that won.
+  // fragment target's engine wins over storage, as it does on a first load, so
+  // the anchored section stays visible. The winner is settled before anything
+  // changes, so a restore that keeps the visible engine leaves the restored
+  // scroll position alone; the target is scrolled to only when the switch
+  // reveals it. A query parameter, if present, is last rewritten to the winner.
   function onPageShow(event) {
     if (!event.persisted) {
       return;
     }
     var stored = readStored();
-    if (isEngine(stored) && stored !== currentEngine()) {
-      setEngine(stored);
+    var found = fragmentTarget();
+    var wanted = found ? found.engine : isEngine(stored) ? stored : currentEngine();
+    var revealed = wanted !== currentEngine();
+    // A winning fragment target is also stored, as on a first load, even when
+    // its engine is already the visible one.
+    if (revealed || found) {
+      setEngine(wanted);
     }
-    revealFragmentTarget();
+    if (revealed && found) {
+      found.target.scrollIntoView();
+    }
     if (new URLSearchParams(window.location.search).has("engine")) {
       writeQuery(currentEngine());
     }

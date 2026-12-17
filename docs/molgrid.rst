@@ -100,11 +100,11 @@ Multiple ways to select molecules:
 
 1. **Click on a molecule** to toggle its selection
 2. **Click the checkbox** in the top-left corner
-3. **Use the Actions menu** ("..." button):
+3. **Use the toolbar buttons**:
 
-   - Select All: Select all visible molecules
-   - Clear Selection: Deselect all molecules
-   - Invert Selection: Toggle selection state of all visible molecules
+   - Select all: Select all visible molecules
+   - Clear selection: Deselect all molecules
+   - Invert selection: Toggle selection state of all visible molecules
 
 Retrieving Selections
 ^^^^^^^^^^^^^^^^^^^^^
@@ -157,11 +157,11 @@ This prints:
 Exporting Selections
 ^^^^^^^^^^^^^^^^^^^^
 
-Use the Actions menu to export selected molecules:
+Use the toolbar buttons to export selected molecules:
 
-- **Copy to Clipboard**: Copy as CSV to clipboard
-- **Save to SMILES**: Download as .smi file
-- **Save to CSV**: Download as .csv file with all data columns
+- **Copy CSV**: Copy as CSV to clipboard
+- **Save SMILES**: Download as .smi file
+- **Save CSV**: Download as .csv file with all data columns
 
 
 Customizing the Display
@@ -213,7 +213,7 @@ Control molecule title display:
 Search and Filtering
 --------------------
 
-MolGrid provides two search modes accessible via the toggle in the toolbar:
+MolGrid provides two search modes accessible via the mode button in the toolbar (Properties or SMARTS):
 
 Text Search
 ^^^^^^^^^^^
@@ -234,7 +234,7 @@ SMARTS Mode (Substructure Search)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Filter molecules by SMARTS substructure patterns. Switch to SMARTS mode using
-the toggle in the toolbar, then enter a SMARTS pattern.
+the mode button in the toolbar (Properties or SMARTS), then enter a SMARTS pattern.
 
 .. engine:: openeye
 
@@ -538,15 +538,8 @@ When using a DataFrame, MolGrid automatically detects:
 Viewing Clusters
 ----------------
 
-.. engine:: openeye
-
-    If your DataFrame has cluster labels (or if they are attached to your molecules as SD or OpenEye generic data), then
-    you can configure the molecule grid for cluster browsing by providing the ``cluster`` parameter.
-
-.. engine:: rdkit
-
-    If your DataFrame has cluster labels, then
-    you can configure the molecule grid for cluster browsing by providing the ``cluster`` parameter.
+If your DataFrame has cluster labels, then
+you can configure the molecule grid for cluster browsing by providing the ``cluster`` parameter.
 
 .. engine:: openeye
 
@@ -594,10 +587,18 @@ Viewing Clusters
 
 .. engine:: openeye
 
-    You'll now see a dropdown at the top that allows you to search and select cluster labels to view. Selecting a cluster
-    will only show members of that cluster, and selecting multiple clusters will show the union of those clusters. Search will
-    only search within the clusters that you have selected. Similarly, selections from the "..." menu (e.g., "Select All")
-    will only apply to the selected clusters.
+    You'll now see a row of buttons under the toolbar, one for each cluster label, sorted by
+    label. Each button shows the label and, in parentheses, how many molecules in the grid
+    carry it. That count covers the whole grid and does not change as you search or pick
+    clusters; ``cluster_counts=False`` hides it. Clicking a label shows only the members of
+    that cluster and highlights its button, and clicking it again deselects it. Selecting
+    several labels shows the union of those clusters, and with no label selected the grid
+    shows every molecule. The search box, in both Properties and SMARTS mode, only searches
+    within the clusters that you have selected. Similarly, "Select all" and "Invert selection"
+    only apply to the molecules that pass the cluster and search filters, on every page, while
+    "Clear selection" clears the whole selection. Molecules you have selected stay selected
+    when you change clusters, and "Copy CSV", "Save SMILES" and "Save CSV" export the selected
+    molecules that pass the filters, or every molecule that passes them when nothing is selected.
 
     .. image:: _static/molgrid_search_box.png
         :align: center

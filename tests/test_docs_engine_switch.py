@@ -425,6 +425,30 @@ def _rst_pages() -> list[str]:
     )
 
 
+def _grid_tables(text: str) -> list[list[list[str]]]:
+    """Return the rows of each grid table after "This context object has the following attributes".
+
+    Cells are cut at the ``+`` positions of the table's first border, because a
+    type such as ``float | None`` holds a ``|``. Continuation lines of a wrapped
+    description, whose first three cells are empty, are left out.
+    """
+    tail = text.split("This context object has the following attributes", 1)[1]
+    tables: list[list[list[str]]] = []
+    edges: list[int] = []
+    for line in tail.split("\n"):
+        if not line.startswith(("    |", "    +")):
+            edges = []
+            continue
+        if not edges:
+            edges = [index for index, char in enumerate(line) if char == "+"]
+            tables.append([])
+        if line.startswith("    | "):
+            cells = [line[start + 1 : end].strip() for start, end in itertools.pairwise(edges)]
+            if any(cells[:3]):
+                tables[-1].append(cells)
+    return tables
+
+
 def _readme_details(lines: list[str]) -> list[_Details]:
     blocks = []
     index = 0
@@ -863,3 +887,10 @@ def test_every_static_output_has_an_entry():
         if path.is_file() and target not in rdkit_paths:
             errors.append(f"docs/{target} is not a manifest rdkit path")
     assert errors == []
+
+
+def test_rendering_option_tables_agree_on_names_types_and_defaults():
+    text = _read("docs/rendering.rst")
+    tables = _grid_tables(text)
+    assert len(tables) == 2
+    assert [row[:3] for row in tables[0]] == [row[:3] for row in tables[1]]

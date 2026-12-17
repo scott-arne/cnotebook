@@ -22,23 +22,6 @@ Installing CNotebook
 
     Install from PyPI with the toolkit you use:
 
-.. engine:: rdkit
-
-    Install from PyPI with the toolkit you use:
-
-    .. code-block:: bash
-
-        pip install "cnotebook[rdkit]"
-
-    or:
-
-    .. code-block:: bash
-
-        # with pandas and polars DataFrame columns
-        pip install "cnotebook[rdpandas,rdpolars]"
-
-.. engine:: openeye
-
     .. code-block:: bash
 
         pip install "cnotebook[openeye]"
@@ -59,6 +42,19 @@ Installing CNotebook
         pip install -e ".[openeye]"
 
 .. engine:: rdkit
+
+    Install from PyPI with the toolkit you use:
+
+    .. code-block:: bash
+
+        pip install "cnotebook[rdkit]"
+
+    or:
+
+    .. code-block:: bash
+
+        # with pandas and polars DataFrame columns
+        pip install "cnotebook[rdpandas,rdpolars]"
 
     Or install from source:
 
@@ -159,14 +155,16 @@ Optional Extras
 CNotebook will automatically detect which backends are available and use them
 accordingly.
 
-OpenEye Toolkits License
-------------------------
+.. _openeye-toolkits-license:
+
+Toolkit Licenses
+----------------
 
 .. engine:: openeye
 
     The OpenEye engine requires a valid OpenEye Toolkits license (http://eyesopen.com/). Ensure your
     license file is properly configured before using CNotebook. Refer to the OpenEye
-    documentation for license configuration details. Note that OpenEye offers free toolit
+    documentation for license configuration details. Note that OpenEye offers free toolkit
     licenses to academic institutions.
 
 .. engine:: rdkit

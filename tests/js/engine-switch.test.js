@@ -210,6 +210,38 @@ describe("engine-switch", () => {
     expect(location.hash).toBe("#rd-target");
   });
 
+  it("does not scroll on a cache restore that keeps the visible engine", () => {
+    localStorage.setItem(KEY, "openeye");
+    run("/page.html#oe-target");
+    Element.prototype.scrollIntoView.mockClear();
+    pageshow(true);
+    expect(engine()).toBe("openeye");
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("does not scroll when storage loses to the fragment target's visible engine", () => {
+    run("/page.html#rd-target");
+    expect(engine()).toBe("rdkit");
+    Element.prototype.scrollIntoView.mockClear();
+    // Another page switched to openeye; the anchored rdkit section is still on screen.
+    localStorage.setItem(KEY, "openeye");
+    pageshow(true);
+    expect(engine()).toBe("rdkit");
+    expect(localStorage.getItem(KEY)).toBe("rdkit");
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("reveals a hidden fragment target on a restore when storage already matches", () => {
+    localStorage.setItem(KEY, "openeye");
+    run("/page.html");
+    Element.prototype.scrollIntoView.mockClear();
+    location.hash = "#rd-target"; // the restored entry carries a fragment; no hashchange fires
+    pageshow(true);
+    expect(engine()).toBe("rdkit");
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(Element.prototype.scrollIntoView.mock.contexts[0].id).toBe("rd-target");
+  });
+
   it("ignores a pageshow that is not a cache restore", () => {
     run();
     localStorage.setItem(KEY, "rdkit");

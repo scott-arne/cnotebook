@@ -248,3 +248,9 @@ def test_docstring_fields_for_stage_six_text():
     prepare = inspect.getdoc(depict.prepare_2d).splitlines()
     assert prepare.index(next(line for line in prepare if line.startswith(":returns:"))) == len(prepare) - 1
     assert "query molecule" in inspect.getdoc(fingerprints.make_fingerprint)
+
+
+def test_installation_license_heading_is_neutral_and_keeps_the_old_anchor():
+    text = (_REPO_ROOT / "docs/installation.rst").read_text()
+    assert ".. _openeye-toolkits-license:\n\n" in text
+    assert "OpenEye Toolkits License\n---" not in text
