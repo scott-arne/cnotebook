@@ -10,6 +10,10 @@ import pytest
 oechem = pytest.importorskip("openeye.oechem")
 oedepict = pytest.importorskip("openeye.oedepict")
 
+# The engine package raises at import time when OEChem is unlicensed, so skip before importing it.
+if not oechem.OEChemIsLicensed():
+    pytest.skip("OpenEye is not licensed", allow_module_level=True)
+
 from cnotebook.core.context import CNotebookContext
 from cnotebook.core.errors import CNotebookWarning
 from cnotebook.core.render import render_molecule
@@ -175,8 +179,6 @@ class TestStyledOutput:
     @pytest.mark.parametrize("margin", [45.0, 50.0])
     def test_large_margin_renders_phenol_without_crashing(self, margin):
         """OpenEye segfaults on phenol at margins of 45 and 50; the clamp to 40 keeps the process alive."""
-        if not oechem.OEChemIsLicensed():
-            pytest.skip("OpenEye is not licensed")
         code = (
             "import dataclasses\n"
             "from openeye import oechem\n"

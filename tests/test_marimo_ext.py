@@ -26,6 +26,26 @@ from cnotebook.engines.openeye import notebook as oe_notebook
 NOTEBOOK = "cnotebook.engines.openeye.notebook"
 
 
+_MIME_CLASSES = (oechem.OEMolBase, oedepict.OE2DMolDisplay, oechem.OEDesignUnit, oedepict.OEImage)
+_ABSENT = object()
+
+
+@pytest.fixture(autouse=True)
+def _restore_mime_methods():
+    """Leave the OpenEye classes' ``_mime_`` attributes as the test found them.
+
+    The display helpers call ``attach_marimo`` inside ``@patch`` blocks, which binds mocks to the classes.
+    """
+    saved = [(cls, cls.__dict__.get("_mime_", _ABSENT)) for cls in _MIME_CLASSES]
+    yield
+    for cls, previous in saved:
+        if previous is _ABSENT:
+            if "_mime_" in cls.__dict__:
+                delattr(cls, "_mime_")
+        else:
+            cls._mime_ = previous  # pyright: ignore
+
+
 def _display_mol(mol):
     """Call the installed ``_mime_`` method; attach_marimo binds the renderer patched at call time."""
     oe_notebook.attach_marimo()
