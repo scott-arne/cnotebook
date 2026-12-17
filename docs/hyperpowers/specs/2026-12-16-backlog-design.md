@@ -24,7 +24,7 @@ Assumption: each triage verdict is correct. Validate by re-reading the entry and
 - Every behaviour change gets a failing test first (TDD). Test-only and docs-only entries need no new code test.
 - User-visible changes get a line under a new `## [Unreleased]` heading in `CHANGELOG.md`, in the existing Added, Changed and Fixed subsections.
 - The tree must pass CI's pinned linters before each commit: `ruff~=0.16.6` with `ruff check cnotebook tests`, and `mypy~=2.3.1` with `mypy cnotebook`. Run both from a temporary venv. The local ruff hook misses rules that CI's version flags.
-- The full suite (`venv/bin/python -m pytest -q -p no:cacheprovider`) is green at the end of each stage.
+- The full suite is green at the end of each stage: `venv/bin/python -m pytest -q -p no:cacheprovider` and `npm test`. A task that changes JavaScript also runs `npm test`. A task that changes browser-facing output (MolGrid, C3D or the docs engine switch) also runs the browser smoke suite, `venv/bin/python -m pytest -m browser tests/test_browser_smoke.py`, outside the sandbox, because headless Chromium cannot start inside it.
 - Example notebooks that change are re-executed with `venv/bin/jupyter execute --inplace --timeout=600 <nb>`. RDKit docs outputs are regenerated with `scripts/render_doc_examples.py`; its screenshots need headless Chromium outside the sandbox.
 - No release, tag or push is part of this work. A cnotebook release, and the rdpandas and rdpolars patch releases in Stage 6, each need the user's approval at the time.
 
@@ -82,6 +82,8 @@ Entry 27's remainder is the path-summary placeholders in `cnotebook/core/depicti
 - 105 pandas_available true when a provider was disabled as too old
 - 122 warn() stacklevel in convert.py points into library code
 
+Entry 14's remainder: `molecule_cell_html` in `cnotebook/core/formatters.py` gets its invalid and over-limit placeholder from the same helper `molecule_to_html` uses, and `_run_callbacks` calls the engine filter `Depiction.display` uses (`cnotebook/core/render.py`). The existing formatter and render tests must pass unchanged, which shows both callers keep their behaviour.
+
 Entry 122's test asserts that the warning's filename is the caller's file, for a direct `C3D().add_molecule(mol)` call. The workaround in `examples/rdkit/04-c3d/rdkit_c3d_jupyter.ipynb` (a `warnings.formatwarning` override) is removed in Stage 6c.
 
 **2e. RDKit engine.**
@@ -110,7 +112,7 @@ Entries 42 and 103 wrap the RDKit calls that log in the engine's existing `quiet
 - 67 RDKit lasso SVG is large
 - 81 AutoScale and fixed-scale placement is unasserted and off by a few px
 
-Each performance fix carries a test that counts the expensive calls (fingerprint generation, `OESubSearch` construction, drawer creation) through a spy, and asserts the reduced count. Entry 20 compiles the MolGrid SMARTS filter once per search, in `cnotebook/grid/grid.py`. Entry 81 removes the double draw when `_placement_shift` is nonzero, and adds the missing AutoScale placement assertions. Entries 33 and 67 close by decision (see Decisions).
+Each performance fix carries a test that counts the expensive calls (fingerprint generation, `OESubSearch` construction, drawer creation) through a spy, and asserts the reduced count. Entry 54 is the exception: it keeps one FMCS per coloured row (Decision 23), and its test asserts that `align_to_mcs` receives an `MCSOptions` with a 1 s timeout. Entry 20 compiles the MolGrid SMARTS filter once per search, in `cnotebook/grid/grid.py`. Entry 81 removes the double draw when `_placement_shift` is nonzero, and adds the missing AutoScale placement assertions. Entries 33 and 67 close by decision (see Decisions).
 
 ## Stage 4: Test hardening
 
@@ -164,12 +166,12 @@ The module-level `pytest.importorskip("openeye.oechem")` in each affected module
 - 95 Parity gallery plain and highlighted pairs drawn at different scales
 - 98 mypy reports 11 errors in cnotebook/engines/rdkit with rdkit-stubs
 
-Entry 98 makes `mypy cnotebook` pass with `rdkit-stubs` installed. Fixes go in the code where the stubs are right. Where a stub is wrong, a narrow `# type: ignore[<code>]` names the stub gap in a comment. Entry 95's remainders: build the `highlight_smarts` display under the plain pair's context, so both members of a pair are drawn at one scale; and stop `scripts/parity_gallery.py` writing `index.html` next to the committed PNGs when `--out` is `docs/_static/parity`.
+Entry 98 makes `mypy --python-executable venv/bin/python cnotebook` pass. The venv's rdkit 2026.09.3 wheel ships `rdkit-stubs` inside it, which is why mypy reports these errors there and not in CI, whose mypy job installs no rdkit. Fixes go in the code where the stubs are right. Where a stub is wrong, a narrow `# type: ignore[<code>]` names the stub gap in a comment. Entry 95's remainders: build the `highlight_smarts` display under the plain pair's context, so both members of a pair are drawn at one scale; and stop `scripts/parity_gallery.py` writing `index.html` next to the committed PNGs when `--out` is `docs/_static/parity`.
 
 **5b. Docs engine switch: test and tooling gaps.**
 - 112 Docs engine switch: test and tooling gaps
 
-This entry holds about 20 sub-items. The task re-checks each against `tests/js/engine-switch.test.js`, `docs/_static/engine-switch.js` and the docs build tests. It resolves each sub-item, or lists it as already done in the commit message.
+This entry holds about 20 sub-items. The task re-checks each against `tests/js/engine-switch.test.js`, `docs/_static/js/engine-switch.js` and the docs build tests. It resolves each sub-item, or lists it as already done in the commit message.
 
 ## Stage 6: Docs and examples
 
@@ -187,7 +189,10 @@ This entry holds about 20 sub-items. The task re-checks each against `tests/js/e
 - 111 Docs engine switch: page and output polish
 - 113 Docs engine switch: back-forward restore polish
 
-The new MolGrid screenshots are taken with the OpenEye engine, in headless Chromium, at the size and density of the screenshots they replace. The C3D pages are re-rendered with OpenEye, with the frame-filling CSS that `scripts/render_doc_examples.py` (`_fill_frame`) already gives the RDKit pages. The docs build must stay free of warnings for the pages touched.
+`scripts/render_doc_examples.py` renders only RDKit outputs, so the OpenEye outputs are produced this way:
+
+- C3D pages: execute a temporary copy of `examples/openeye/04-c3d/openeye_c3d_jupyter.ipynb` with `update_docs = False` changed to `True`; the copy is never committed. That rewrites `docs/_static/c3d-benzene.html`, `c3d-design-unit.html`, `c3d-full-ui.html` and `c3d-two-mols.html`. Then apply `_fill_frame` from `scripts/render_doc_examples.py` (loaded with `runpy`) to each page. Check by screenshot in headless Chromium that each viewer fills a docs-sized frame.
+- MolGrid screenshots: a throwaway script runs each `docs/molgrid.rst` code block whose screenshot changes, with the OpenEye engine, and saves the HTML. Each page is captured with `chrome-headless-shell --screenshot` at the logical size and the device scale factor (2) of the PNG it replaces. The docs build must stay free of warnings for the pages touched.
 
 **6c. Examples.**
 - 114 Example layout test keeps its skip-until-written scaffolding
@@ -199,7 +204,7 @@ The new MolGrid screenshots are taken with the OpenEye engine, in headless Chrom
 - 121 rdpandas/rdpolars read_sdf warns about a Title tag collision
 - 123 Home-directory paths in committed example files
 
-Entry 121 is fixed in the rdpandas and rdpolars repositories (`/Users/johnss51/Development/python/rdpandas` and `/rdpolars`, each on `main`), each with its own test and a patch version bump through `vrzn`. Neither release is part of this work. In cnotebook, entry 121 closes when the patched packages' fix is committed. The cnotebook dependency floor is not raised until those releases exist. Entry 115 also fixes the same text in `docs/molgrid.rst`. Entry 123 also removes the absolute path from the saved warning output, by re-executing the notebook after entry 122's fix.
+Entry 121 is fixed in the rdpandas and rdpolars repositories (`/Users/johnss51/Development/python/rdpandas` and `/Users/johnss51/Development/python/rdpolars`, each on `main`), each with its own test and a patch version bump through `vrzn`. Neither release is part of this work. In cnotebook, entry 121 closes when the patched packages' fix is committed. The cnotebook dependency floor is not raised until those releases exist. Before the RDKit notebooks are re-executed, both patched repositories are installed into cnotebook's `venv` with `uv pip install -p venv/bin/python -e <repo>`, so the regenerated outputs show the fix. The task records the versions it installed in its commit message. Entry 115 also fixes the same text in `docs/molgrid.rst`. Entry 123 also removes the absolute path from the saved warning output, by re-executing the notebook after entry 122's fix.
 
 **6d. Engine differences in the capabilities page.**
 - 52 Aligning an existing display changes the picture on RDKit only
@@ -243,6 +248,10 @@ Entry 121 is fixed in the rdpandas and rdpolars repositories (`/Users/johnss51/D
 26. **The rdpandas/rdpolars "Title" warning is fixed upstream** (entry 121), in both packages, with patch bumps. Releasing them is the user's call. Rejected: stripping the tag from the example asset, which hides a warning every rdpandas user meets.
 27. **The overlay_ball_and_stick golden case is dropped from `scripts/golden.py`** (entry 2), and a unit test asserts that the two style names parse to the same highlight style. Rejected: keeping two byte-identical goldens.
 28. **The OpenEye docs heading "OpenEye Toolkits License" becomes engine-neutral, with an explicit label that keeps the `#openeye-toolkits-license` anchor working** (entry 113). Rejected: keeping the OpenEye heading, which is what the back-forward restore lands on for RDKit readers.
+29. **The `scalar_grid_to_ccp4` TypeError names only what that function accepts** (entry 16): "Expected an oegrid.OEScalarGrid, got <type>". Rejected: keeping "local map path", a `convert_map` concept that does not apply here.
+30. **`make_fingerprint` documents its `None` result** (entry 57): its docstring says that a query molecule which cannot be sanitized has no fingerprint and returns `None`. Rejected: fingerprinting unsanitized queries, which gives fingerprints that do not compare with those of real molecules.
+31. **The RDKit MolGrid example gets a common-name string column** (entry 120), such as "Aspirin", so its DataFrame grids show a card title and a text-search field again. The cLogP column stays. Rejected: leaving the grids without a string column.
+32. **A pattern the default engine compiled, which the rendering engine cannot compile, warns once per pattern and renders that molecule unhighlighted** (entry 99), as 4.x did. A two-engine test covers it: a SMARTS that OpenEye parses and RDKit rejects, highlighted on an RDKit molecule. Rejected: raising at render time, which fails every cell of a column for a toolkit difference the user cannot fix.
 
 ## Testing
 
