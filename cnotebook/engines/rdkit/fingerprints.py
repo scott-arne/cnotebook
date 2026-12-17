@@ -6,7 +6,7 @@ from collections import Counter
 from typing import Any
 
 from rdkit import Chem, DataStructs
-from rdkit.Chem import MACCSkeys, rdFingerprintGenerator
+from rdkit.Chem import rdFingerprintGenerator, rdMolDescriptors
 
 from cnotebook.core.errors import EngineCapabilityError
 from cnotebook.core.types import FingerprintSpec
@@ -86,7 +86,7 @@ def make_fingerprint(mol: Chem.Mol, spec: FingerprintSpec) -> DataStructs.Explic
     if work is None:
         return None
     if kind == "maccs":
-        return MACCSkeys.GenMACCSKeys(work)
+        return rdMolDescriptors.GetMACCSKeysFingerprint(work)
     return _generator(spec, kind).GetFingerprint(work)
 
 

@@ -463,7 +463,8 @@ def _draw_pass(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, drawing: _P
         return
     stroke = opts.bondLineWidth
     if highlight_stroke is not None:
-        opts.bondLineWidth = highlight_stroke
+        # rdkit-stubs types these property setters as (*args, **kwargs), so mypy rejects a plain assignment.
+        opts.bondLineWidth = highlight_stroke  # type: ignore[assignment]
     try:
         drawer.DrawMolecule(
             display.mol,
@@ -533,7 +534,8 @@ def _fit_highlights(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, passes
     else:
         trial.drawOptions().multiColourHighlightStyle = rdMolDraw2D.MultiColourHighlightStyle.CircleAndLine
         if highlight_stroke is not None:
-            trial.drawOptions().bondLineWidth = highlight_stroke
+            # rdkit-stubs types these property setters as (*args, **kwargs), so mypy rejects a plain assignment.
+            trial.drawOptions().bondLineWidth = highlight_stroke  # type: ignore[assignment]
         black = (0.0, 0.0, 0.0, 1.0)
         trial.DrawMoleculeWithHighlights(
             mol, "", {i: [black] for i in radii}, {i: [black] for i in widths}, radii, widths)

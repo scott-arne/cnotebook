@@ -4,7 +4,8 @@ Usage, from the repository root:
 
     venv/bin/python -c "import runpy; runpy.run_path('scripts/parity_gallery.py', run_name='__main__')" -- [--out DIR] [--report] [--png]
 
-Writes DIR/index.html (default: $TMPDIR/cnotebook-parity). With --report, prints the
+Writes DIR/index.html (default: $TMPDIR/cnotebook-parity; not written into docs/_static/parity,
+which holds only the committed PNGs). With --report, prints the
 median of each metric over the corpus and the engine_overrides["rdkit"] values that
 would centre them. Below the corpus table the page compares every highlight style on a
 few corpus molecules, in PNG and in SVG. With --png, also writes DIR/NN-<name>.png for
@@ -85,13 +86,20 @@ def _highlighted(mol, fmt: str, ctx: CNotebookContext) -> str:
 
 
 def _highlighted_png(mol, ctx: CNotebookContext) -> bytes | None:
-    from cnotebook.core.helpers import highlight_smarts
-
+    # Built through make_depiction so the image is drawn under *ctx*; highlight_smarts
+    # uses the default context and would draw OpenEye at a different scale.
+    engine = engines.find_molecule_engine(mol)
     try:
-        disp = highlight_smarts(mol, HIGHLIGHT_SMARTS)
+        matches = tuple(engine.substructure_matches(mol, engine.from_smarts(HIGHLIGHT_SMARTS), prepare=True))
+        rule = Highlight(matches, LIGHT_BLUE, HighlightStyle.STICK)
+        return make_depiction(mol, ctx=ctx, rules=[rule]).render().data
     except EngineCapabilityError:
         return None
-    return render_display(disp, format="png", ctx=ctx)
+
+
+def _writes_index(out: Path) -> bool:
+    """Tell whether *out* may receive ``index.html``; the committed PNG directory may not."""
+    return out.resolve() != (ROOT / "docs" / "_static" / "parity").resolve()
 
 
 def _write_png_strip(path: Path, plain: list[bytes], highlighted: list[bytes | None]) -> None:
@@ -224,8 +232,9 @@ def main(argv: list[str] | None = None) -> int:
             ".img{max-width:none}.metrics{font:11px monospace}"
             ".hl td.rdkit,.hl th.rdkit,.hl th.style{border-right:2px solid #888}</style>"
             f"<table>{header}{''.join(rows)}</table>{_highlight_section()}")
-    (args.out / "index.html").write_text(page, encoding="utf-8")
-    print(args.out / "index.html")
+    if _writes_index(args.out):
+        (args.out / "index.html").write_text(page, encoding="utf-8")
+        print(args.out / "index.html")
     if args.report:
         keys = sorted({k for m in all_metrics for k in m})
         for key in keys:

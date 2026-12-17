@@ -87,9 +87,10 @@ def mcs_parameters(options: MCSOptions) -> rdFMCS.MCSParameters:
     if options.func not in _MCS_FUNCS:
         raise ValueError(f"Unknown MCS evaluation function name: {options.func}")
     params = rdFMCS.MCSParameters()
+    # rdkit-stubs types these property setters as (*args, **kwargs), so mypy rejects a plain assignment.
     # RDKit's timeout is whole seconds, so a sub-second request rounds up to one second
-    params.Timeout = max(1, math.ceil(options.timeout))
-    params.MaximizeBonds = options.func in ("bonds", "bonds_and_cycles")
+    params.Timeout = max(1, math.ceil(options.timeout))  # type: ignore[assignment]
+    params.MaximizeBonds = options.func in ("bonds", "bonds_and_cycles")  # type: ignore[assignment]
     if options.func.endswith("_and_cycles"):
         for compare in (params.AtomCompareParameters, params.BondCompareParameters):
             compare.CompleteRingsOnly = True

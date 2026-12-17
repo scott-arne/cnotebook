@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from rdkit import Chem
-from rdkit.Chem import AllChem
+from rdkit.Chem import rdDistGeom
 
 from cnotebook.engines.rdkit.molecules import sanitized_copy, title
 
@@ -27,9 +27,10 @@ def ensure_3d(mol: Chem.Mol, *, generate: bool) -> tuple[Chem.Mol, bool]:
         return mol, False
     sanitized = sanitized_copy(mol)
     work = Chem.AddHs(sanitized) if sanitized is not None else None
-    params = AllChem.ETKDGv3()
-    params.randomSeed = ETKDG_SEED
-    if work is None or AllChem.EmbedMolecule(work, params) != 0:
+    params = rdDistGeom.ETKDGv3()
+    # rdkit-stubs types these property setters as (*args, **kwargs), so mypy rejects a plain assignment.
+    params.randomSeed = ETKDG_SEED  # type: ignore[assignment]
+    if work is None or rdDistGeom.EmbedMolecule(work, params) != 0:
         raise ValueError(f"Failed to generate 3D coordinates for molecule '{title(mol) or 'untitled'}'")
     return work, True
 

@@ -20,7 +20,7 @@ Usage::
 
     python scripts/headless_check.py [--shell <path>] [--out <dir>] [--verbose]
 
-With no ``--shell`` the newest shell under the Playwright cache is used. With
+With no ``--shell`` the newest shell for this platform under the Playwright cache is used. With
 ``--out`` the generated documents, dumped DOMs, stderr logs and screenshots are
 kept in that directory for inspection; otherwise they land in a temporary one
 that is removed when every document passed and kept when one did not.
@@ -32,6 +32,7 @@ import argparse
 import glob
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -48,7 +49,11 @@ from typing import Any
 # imports live in the functions that need them, both because they have to run after
 # this line and so `invoke smoke` can call discover_shell() without loading the
 # toolkits.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+#: Where ``PLAYWRIGHT_BROWSERS_PATH=0`` makes Playwright install its browsers.
+NODE_MODULES = ROOT / "node_modules"
 
 #: Playwright's default browser caches on macOS and Linux. ``PLAYWRIGHT_BROWSERS_PATH``
 #: replaces them, as it does for Playwright itself.
@@ -237,20 +242,36 @@ def _build_number(path: str) -> int:
     return int(match.group(1)) if match else -1
 
 
+def host_platform_dir() -> str:
+    """Name the per-platform directory Playwright uses for this host.
+
+    :returns: For example ``chrome-headless-shell-mac-arm64``.
+    """
+    arm = platform.machine().lower() in ("arm64", "aarch64")
+    if sys.platform == "darwin":
+        return "chrome-headless-shell-mac-arm64" if arm else "chrome-headless-shell-mac-x64"
+    return "chrome-headless-shell-linux-arm64" if arm else "chrome-headless-shell-linux64"
+
+
 def shell_patterns() -> list[str]:
     """List the glob patterns :func:`discover_shell` searches.
 
     :returns: Each of :data:`SHELL_GLOBS` under each cache directory searched.
     """
     relocated = os.environ.get("PLAYWRIGHT_BROWSERS_PATH")
-    # "0" asks Playwright to install inside node_modules, which has no fixed location
-    # to search, so the default caches are searched instead.
-    caches = (relocated,) if relocated and relocated != "0" else PLAYWRIGHT_CACHES
+    if relocated == "0":
+        # "0" asks Playwright to install inside node_modules.
+        caches: tuple[str, ...] = (str(NODE_MODULES / "playwright-core" / ".local-browsers"),)
+    elif relocated:
+        caches = (relocated,)
+    else:
+        xdg = os.environ.get("XDG_CACHE_HOME")
+        caches = ((os.path.join(xdg, "ms-playwright"),) if xdg else ()) + PLAYWRIGHT_CACHES
     return [os.path.join(os.path.expanduser(cache), layout) for cache in caches for layout in SHELL_GLOBS]
 
 
 def discover_shell() -> str | None:
-    """Locate the newest Playwright headless shell on this machine.
+    """Locate the newest Playwright headless shell for this host.
 
     ``CNOTEBOOK_HEADLESS_SHELL`` overrides the search, so a shell installed
     elsewhere (or a different browser build) can be pointed at directly.
@@ -260,12 +281,13 @@ def discover_shell() -> str | None:
     override = os.environ.get("CNOTEBOOK_HEADLESS_SHELL")
     if override:
         return override
-    # Sorted on the build number as an integer across every pattern, so build 10000
-    # beats build 1234 whichever platform layout it sits in; the path is the tiebreak
-    # for anything a pattern matched without a build number.
+    # A shell built for this host outranks a newer one for another platform, which
+    # could not run; then the build number as an integer (build 10000 beats 1234); the
+    # path is the tiebreak for anything a pattern matched without a build number.
+    host = host_platform_dir()
     found = sorted(
         (path for pattern in shell_patterns() for path in glob.glob(pattern)),
-        key=lambda path: (_build_number(path), path),
+        key=lambda path: (host in path, _build_number(path), path),
         reverse=True,
     )
     return found[0] if found else None

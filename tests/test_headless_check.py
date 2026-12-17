@@ -299,6 +299,8 @@ def test_discover_shell_prefers_the_highest_build_across_platforms(monkeypatch, 
     monkeypatch.delenv("CNOTEBOOK_HEADLESS_SHELL", raising=False)
     monkeypatch.delenv("PLAYWRIGHT_BROWSERS_PATH", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
+    # Neither candidate is the host's, so the build number alone decides.
+    monkeypatch.setattr(_CHECK, "host_platform_dir", lambda: "chrome-headless-shell-win64")
     mac_cache = tmp_path / "Library" / "Caches" / "ms-playwright"
     linux_cache = tmp_path / ".cache" / "ms-playwright"
     _fake_shell(mac_cache, 1234, "chrome-headless-shell-mac-arm64")
@@ -386,3 +388,39 @@ def test_marker_values_reads_text_fields():
         "members": "execute,on",
         "objects": "1",
     }
+
+
+def test_discover_shell_searches_xdg_cache_home(monkeypatch, tmp_path):
+    """Test a cache under XDG_CACHE_HOME is searched."""
+    monkeypatch.delenv("CNOTEBOOK_HEADLESS_SHELL", raising=False)
+    monkeypatch.delenv("PLAYWRIGHT_BROWSERS_PATH", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
+    shell = _fake_shell(tmp_path / "xdg" / "ms-playwright", 1255, "chrome-headless-shell-linux64")
+
+    assert _CHECK.discover_shell() == str(shell)
+
+
+def test_discover_shell_searches_local_browsers_for_path_zero(monkeypatch, tmp_path):
+    """Test PLAYWRIGHT_BROWSERS_PATH=0 searches the browsers installed inside node_modules."""
+    monkeypatch.delenv("CNOTEBOOK_HEADLESS_SHELL", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", "0")
+    monkeypatch.setattr(_CHECK, "NODE_MODULES", tmp_path / "node_modules")
+    shell = _fake_shell(tmp_path / "node_modules" / "playwright-core" / ".local-browsers", 1255,
+                        "chrome-headless-shell-linux64")
+
+    assert _CHECK.discover_shell() == str(shell)
+
+
+def test_discover_shell_prefers_the_host_platform_over_a_newer_foreign_build(monkeypatch, tmp_path):
+    """Test a shell built for this host beats a newer one built for another platform."""
+    monkeypatch.delenv("CNOTEBOOK_HEADLESS_SHELL", raising=False)
+    monkeypatch.delenv("PLAYWRIGHT_BROWSERS_PATH", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(_CHECK, "host_platform_dir", lambda: "chrome-headless-shell-linux64")
+    cache = tmp_path / ".cache" / "ms-playwright"
+    mine = _fake_shell(cache, 1217, "chrome-headless-shell-linux64")
+    _fake_shell(cache, 1255, "chrome-headless-shell-mac-arm64")
+
+    assert _CHECK.discover_shell() == str(mine)

@@ -66,10 +66,11 @@ class RDKitCanvas:
         drawer_cls = rdMolDraw2D.MolDraw2DCairo if image_format == "png" else rdMolDraw2D.MolDraw2DSVG
         drawer = drawer_cls(width_px, height_px)
         opts = drawer.drawOptions()
-        opts.fontFile = font_path(bold=bold)
-        opts.clearBackground = False
-        opts.maxFontSize = 1000
-        opts.minFontSize = 1
+        # rdkit-stubs types these property setters as (*args, **kwargs), so mypy rejects a plain assignment.
+        opts.fontFile = font_path(bold=bold)  # type: ignore[assignment]
+        opts.clearBackground = False  # type: ignore[assignment]
+        opts.maxFontSize = 1000  # type: ignore[assignment]
+        opts.minFontSize = 1  # type: ignore[assignment]
         # The font file is loaded by the next DrawMolecule call, so draw an empty molecule.
         drawer.DrawMolecule(Chem.Mol())
         for x, y, text, size, color, align, _bold in texts:

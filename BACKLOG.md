@@ -70,33 +70,9 @@ Record in spec section 14 that rdpolars write_molecule_csv with smiles_column ==
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 46
 
-# 2026-12-13: CI leak detection and browser rows
-
-With the other toolkit blocked, the sys.modules half of the RDKit-only and OpenEye-only assertions cannot be True, so leak detection lives only in TestBothInstalled (push-only rows). The [openeye] browser case runs on both toolkit rows, and the 4.x CI rationale comments were shortened to "see git history".
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 54
-
-# 2026-12-13: Playwright shell discovery ignores some environment settings
-
-discover_shell ignores XDG_CACHE_HOME and PLAYWRIGHT_BROWSERS_PATH=0 (node_modules/.local-browsers), and discovery picks by build number across platforms instead of the host's OS and architecture.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 54
-
-# 2026-12-13: Parity gallery plain and highlighted pairs drawn at different scales
-
-The parity gallery plain pair is drawn at a different scale from the highlighted pair (highlight_smarts is called without pctx options, scripts/parity_gallery.py:198-201). Regenerating also writes a multi-MB index.html into docs/_static/parity that the page does not say to delete.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 55
-
 # 2026-12-13: Highlighting shrinks the RDKit structure 6-17%
 
 Any highlight shrinks the RDKit structure by 6-17% where OpenEye keeps its scale (cnotebook/engines/rdkit/display.py:337; _ink_fits returns False whenever highlights exist). Either use the full-scale path and let halos reach the margins as OpenEye does, or record the difference in docs/capabilities.rst.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
-
-# 2026-12-13: mypy reports 11 errors in cnotebook/engines/rdkit with rdkit-stubs
-
-mypy reports 11 errors in cnotebook/engines/rdkit (canvas.py:68-71, match.py:85-86, highlight.py:449,519, threed.py:30,32, fingerprints.py:88) when rdkit-stubs are installed; the stubs are inaccurate. Add a [[tool.mypy.overrides]] or narrow ignores.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
 

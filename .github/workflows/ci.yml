@@ -70,8 +70,8 @@ jobs:
         toolkits: [openeye, both]
         deps: [latest, minimum]
         # The floors are attached through include, as in 4.x: an include entry adds keys to the
-        # existing combinations and never spawns a job. See the 4.x comment in git history for
-        # why pandas is 2.2.2 (2.2.3 on 3.13).
+        # existing combinations and never spawns a job. pandas 2.2.2 has no Python 3.13 wheel, so
+        # the 3.13 floor is 2.2.3.
         include:
           - python: "3.11"
             openeye_min: "2025.2.1"
@@ -126,6 +126,9 @@ jobs:
         env:
           OE_LICENSE: ${{ runner.temp }}/oe_license.txt
         run: python -m pytest -m "not browser"
+      # Leak detection (tests/test_import_isolation.py TestBothInstalled) and the OpenEye browser
+      # cases need the OpenEye licence, which only these push-only rows hold; python-rdkit covers
+      # the RDKit side on pull requests.
       - name: Run the browser smoke check
         if: env.LICENCE_RUN == 'true' && matrix.deps == 'latest' && matrix.python == '3.12'
         env:
