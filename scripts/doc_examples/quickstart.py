@@ -24,6 +24,10 @@ def benzene_scaled() -> Chem.Mol:
 
     :returns: The molecule; the context changes stay in place while it is rendered.
     """
+    # The page creates the molecule in an earlier section, before the context changes.
+    mol = Chem.MolFromSmiles("c1ccccc1")
+    mol.SetProp("_Name", "Benzene")
+
     # Access the rendering context
     ctx = cnotebook.cnotebook_context.get()
 
@@ -31,9 +35,6 @@ def benzene_scaled() -> Chem.Mol:
     ctx.height = 300
     ctx.title_font_scale = 0.25
     ctx.auto_scale = True  # size the structure to fill the 300x300 canvas
-
-    mol = Chem.MolFromSmiles("c1ccccc1")
-    mol.SetProp("_Name", "Benzene")
     return mol
 
 

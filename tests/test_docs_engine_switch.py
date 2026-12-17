@@ -5,13 +5,16 @@ manifest with the rules of ``scripts/render_doc_examples.py``; they need neither
 Sphinx nor cnotebook, so they run in every pytest job.
 """
 
+import ast
 import fnmatch
 import importlib.util
 import itertools
 import posixpath
 import re
 import sys
+import textwrap
 import tomllib
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -79,6 +82,9 @@ _LEAKAGE_PATTERNS = tuple(
 )
 _RST_OUTPUT = re.compile(r"^\s*\.\.\s+(?:image|figure|iframe)::\s*(\S+)")
 _RST_RAW_FILE = re.compile(r"^\s*:file:\s*(\S+)")
+_CODE_BLOCK = re.compile(r"^\s*\.\.\s+code-block::")
+# Spaced "=" only, so a "key=value," line inside a multi-line call is not an assignment.
+_ASSIGNMENT = re.compile(r"^[A-Za-z_]\w* = (.+)$")
 _README_IMG = re.compile(r"<img\b[^>]*\bsrc=\"([^\"]+)\"")
 _README_SUMMARIES = {
     "<summary><b>OpenEye Toolkits</b></summary>": "openeye",
@@ -308,6 +314,94 @@ def readme_pairing_errors(text: str) -> list[str]:
     return errors
 
 
+def _function_body_lines(function_source: str) -> list[str]:
+    """Return the dedented body lines of the first function in *function_source*.
+
+    The docstring, ``return`` statements, blank lines and comment-only lines are
+    left out: the docs show the statements, and the example function returns the
+    object the page displays.
+    """
+    lines = function_source.split("\n")
+    func = next(node for node in ast.walk(ast.parse(function_source)) if isinstance(node, ast.FunctionDef))
+    body = func.body
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+        body = body[1:]
+    if not body:
+        return []
+    returns = {
+        number
+        for statement in body
+        if isinstance(statement, ast.Return)
+        for number in range(statement.lineno, (statement.end_lineno or statement.lineno) + 1)
+    }
+    last = body[-1].end_lineno or body[-1].lineno
+    kept = [lines[number - 1] for number in range(body[0].lineno, last + 1) if number not in returns]
+    return [line for line in textwrap.dedent("\n".join(kept)).split("\n") if line.strip() and not line.lstrip().startswith("#")]
+
+
+def page_code_lines(page_text: str) -> list[str]:
+    """Return the stripped ``code-block`` lines of a page that RDKit readers see.
+
+    That is every code line outside OpenEye engine blocks: RDKit blocks and the
+    shared, engine-neutral blocks both count. Directive options are left out.
+
+    :param page_text: The reStructuredText source of the page.
+    :returns: The non-blank code lines in source order.
+    """
+    lines = page_text.split("\n")
+    openeye = {
+        index
+        for block in parse_engine_blocks(page_text)
+        if block.engine == "openeye"
+        for index in range(block.start, block.end)
+    }
+    code = []
+    for index, line in enumerate(lines):
+        if not _CODE_BLOCK.match(line) or index in openeye:
+            continue
+        indent = _indent(line)
+        in_options = True
+        for body in lines[index + 1 :]:
+            if body.strip() and _indent(body) <= indent:
+                break
+            if not body.strip():
+                in_options = False
+            elif not (in_options and body.strip().startswith(":")):
+                code.append(body.strip())
+    return code
+
+
+def snippet_mismatches(page_text: str, function_source: str, helpers: Collection[str] = ()) -> list[str]:
+    """Find the lines of an example function's body that its page does not show.
+
+    Each body line must equal, after stripping, a line of :func:`page_code_lines`,
+    and the matches must come in the order of the body. A body line ``name = <expr>``
+    also matches a page line that is the bare ``<expr>``, since the function has to
+    keep the value it returns. A line ``name = <helper>()`` that calls one of
+    *helpers* is skipped: the page shows that helper's code where it is defined.
+
+    :param page_text: The reStructuredText source of the page.
+    :param function_source: Source code holding the example function.
+    :param helpers: Names of the functions defined in the example's module.
+    :returns: The body lines with no in-order match; empty when the page shows them all.
+    """
+    shown = page_code_lines(page_text)
+    mismatches = []
+    cursor = 0
+    for line in _function_body_lines(function_source):
+        stripped = line.strip()
+        assignment = _ASSIGNMENT.match(stripped)
+        if assignment and any(assignment.group(1) == f"{name}()" for name in helpers):
+            continue
+        candidates = [stripped] + ([assignment.group(1)] if assignment else [])
+        found = [shown.index(text, cursor) for text in candidates if text in shown[cursor:]]
+        if found:
+            cursor = min(found) + 1
+        else:
+            mismatches.append(line)
+    return mismatches
+
+
 def load_manifest() -> list[dict]:
     """Return the ``[[output]]`` entries of ``docs/engine_outputs.toml``.
 
@@ -485,6 +579,42 @@ def test_section_title_handles_overlines_and_heading_lines():
     assert section_title(["Short", "--", "", "text"], 3) is None
 
 
+SNIPPET_FUNCTION = "def f():\n    x = 1\n    return x\n"
+
+
+def test_snippet_mismatches_reports_a_body_line_the_page_lacks():
+    page = ".. engine:: rdkit\n\n    .. code-block:: python\n\n        y = 2\n"
+    assert snippet_mismatches(page, SNIPPET_FUNCTION) == ["x = 1"]
+
+
+def test_snippet_mismatches_accepts_a_page_that_shows_the_body():
+    page = ".. engine:: rdkit\n\n    .. code-block:: python\n\n        x = 1\n        x\n"
+    assert snippet_mismatches(page, SNIPPET_FUNCTION) == []
+
+
+def test_snippet_mismatches_ignores_openeye_blocks():
+    page = ".. engine:: openeye\n\n    .. code-block:: python\n\n        x = 1\n"
+    assert snippet_mismatches(page, SNIPPET_FUNCTION) == ["x = 1"]
+
+
+def test_snippet_mismatches_counts_shared_code_blocks():
+    page = ".. code-block:: python\n    :caption: shared\n\n    x = 1\n"
+    assert snippet_mismatches(page, SNIPPET_FUNCTION) == []
+
+
+def test_snippet_mismatches_skips_calls_to_module_helpers():
+    function = "def f():\n    df = frame()\n    df.plot()\n    return df\n"
+    page = ".. code-block:: python\n\n    df.plot()\n"
+    assert snippet_mismatches(page, function, helpers={"frame", "f"}) == []
+    assert snippet_mismatches(page, function) == ["df = frame()"]
+
+
+def test_snippet_mismatches_matches_an_assignment_to_a_bare_expression():
+    function = "def f():\n    disp = show(mol)\n    return disp\n"
+    page = ".. code-block:: python\n\n    show(mol)\n"
+    assert snippet_mismatches(page, function) == []
+
+
 def test_leakage_builds_the_heading_map_once(monkeypatch):
     calls = []
     real = _headings
@@ -645,6 +775,40 @@ def test_unavailable_outputs_carry_the_note():
                     errors.append(
                         f"{path}:{output.line + 1}: {entry['openeye']} lacks a paired {UNAVAILABLE_NOTE!r} note"
                     )
+    assert errors == []
+
+
+# Example-function lines a page leaves out on purpose, keyed by (entry id, stripped
+# line), each with the reason from the function's docstring.
+SNIPPET_DIVERGENCES: dict[tuple[str, str], str] = {
+    ("c3d-full-ui", '.orient("resn LIG")'): "matches the orientation of the OpenEye 9Q03 output",
+}
+
+
+def test_rdkit_snippets_match_generator_bodies():
+    """The RDKit code a converted page shows is the code that generated its output."""
+    errors = []
+    for entry in load_manifest():
+        file_part, _, func_name = entry.get("source", "").partition(":")
+        if not func_name or not file_part.startswith("scripts/doc_examples/"):
+            continue
+        module_source = _read(file_part)
+        functions = {node.name: node for node in ast.parse(module_source).body if isinstance(node, ast.FunctionDef)}
+        assert func_name in functions, f"{entry['id']}: {file_part} has no function {func_name}"
+        function_source = ast.get_source_segment(module_source, functions[func_name]) or ""
+        for path in entry["used_by"]:
+            if path not in CONVERTED_PAGES or not path.endswith(".rst"):
+                continue
+            page = _read(path)
+            # A page with no code blocks (docs/index.rst shows outputs only, by design)
+            # has no snippet to compare.
+            if not page_code_lines(page):
+                continue
+            errors.extend(
+                f"{entry['id']} ({path}): {line}"
+                for line in snippet_mismatches(page, function_source, helpers=functions)
+                if (entry["id"], line.strip()) not in SNIPPET_DIVERGENCES
+            )
     assert errors == []
 
 
