@@ -67,6 +67,11 @@ class TestRDKitPreset:
         assert RDKIT.bond_width == pytest.approx(rdkit_defaults.bondLineWidth)
         assert RDKIT.highlight_color.to_floats()[:3] == pytest.approx(rdkit_defaults.highlightColour[:3], abs=1 / 255)
 
+    def test_first_highlight_colour_is_rdkits(self):
+        """A highlight that names no colour takes the palette's first colour, so that one is RDKit's pink."""
+        assert RDKIT.highlight_palette[0] == RDKIT.highlight_color
+        assert len(RDKIT.highlight_palette) == len(OPENEYE.highlight_palette)
+
     def test_label_size_matches_rdkit(self):
         """RDKit draws labels 0.4 bond lengths tall at 22.5 px bonds (its 0.6 font scale over 1.5 A bonds)."""
         Chem = pytest.importorskip("rdkit.Chem")

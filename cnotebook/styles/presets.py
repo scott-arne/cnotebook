@@ -5,7 +5,7 @@ that importing it never imports OpenEye. ``tests/test_styles.py`` compares every
 constant with the installed toolkit and fails when they drift apart.
 """
 
-from cnotebook.core.types import CONTRAST_COLORS, LIGHT_BLUE, LIGHT_COLORS, Color, HighlightStyle
+from cnotebook.core.types import CONTRAST_COLORS, LIGHT_BLUE, LIGHT_COLORS, Color, HighlightStyle, Palette
 from cnotebook.styles import Style
 
 REFERENCE_BOND_LENGTH: float = 37.5
@@ -210,6 +210,8 @@ _RDKIT_PALETTE: dict[int, Color] = {
     53: Color(161, 31, 240),
 }
 
+_RDKIT_HIGHLIGHT = Color(255, 128, 128)
+
 RDKIT: Style = OPENEYE.derive(
     "rdkit",
     description="RDKit's default look: RDKit element colours, 15% double bond spacing, title at the bottom",
@@ -222,7 +224,9 @@ RDKIT: Style = OPENEYE.derive(
     # Measured: RDKit leaves 0.054 label font sizes between a bond's end and a "Cl" label.
     atom_label_gap=0.054,
     title_location="bottom",
-    highlight_color=Color(255, 128, 128),
+    highlight_color=_RDKIT_HIGHLIGHT,
+    # A highlight that names no colour takes the palette's first colour, so RDKit's pink goes first.
+    highlight_palette=Palette((_RDKIT_HIGHLIGHT, *LIGHT_COLORS.colors[1:])),
 )
 
 # ChemDraw's ACS Document 1996 style sheet, in points: fixed bond length 14.4, line width
