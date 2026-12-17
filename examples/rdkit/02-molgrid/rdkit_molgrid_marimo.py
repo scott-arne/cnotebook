@@ -12,7 +12,7 @@ with features including:
 - Info tooltips with molecular data
 - Full DataFrame integration
 
-Run with: marimo run molgrid_marimo.py
+Run with: marimo run rdkit_molgrid_marimo.py
 """
 
 import marimo
@@ -25,9 +25,10 @@ with app.setup:
     import marimo as mo
     import cnotebook
     from cnotebook import MolGrid, molgrid
-    from openeye import oechem
+    from rdkit import Chem
+    from rdkit.Chem import Descriptors, rdMolDescriptors
     import pandas as pd
-    import oepandas as oepd
+    import rdpandas as rdpd
 
 
 @app.cell
@@ -96,11 +97,10 @@ def create_molecules():
 
     molecules = []
     for _smi, _name in _smiles_data:
-        _mol = oechem.OEGraphMol()
-        oechem.OESmilesToMol(_mol, _smi)
-        _mol.SetTitle(_name)
-        oechem.OESetSDData(_mol, "MW", f"{oechem.OECalculateMolecularWeight(_mol):.2f}")
-        oechem.OESetSDData(_mol, "Formula", oechem.OEMolecularFormula(_mol))
+        _mol = Chem.MolFromSmiles(_smi)
+        _mol.SetProp("_Name", _name)
+        _mol.SetProp("MW", f"{Descriptors.MolWt(_mol):.2f}")
+        _mol.SetProp("Formula", rdMolDescriptors.CalcMolFormula(_mol))
         molecules.append(_mol)
     return (molecules,)
 
@@ -112,7 +112,7 @@ def basic_usage_header():
         """
         ## Basic Usage
 
-        The simplest way to use MolGrid is to pass a list of OpenEye molecule objects.
+        The simplest way to use MolGrid is to pass a list of RDKit molecule objects.
         """
     )
     return
@@ -290,7 +290,7 @@ def get_selection(selection_grid, selection_grid_ui):
     selected_mols = selection_grid.get_selection()
 
     if selected_mols:
-        _names = [_mol.GetTitle() for _mol in selected_mols]
+        _names = [_mol.GetProp("_Name") for _mol in selected_mols]
         mo.output.append(
             mo.md(
                 f"""
@@ -396,13 +396,12 @@ def create_dataframe():
     # Convert SMILES to molecules
     _mols = []
     for _, row in df.iterrows():
-        _mol = oechem.OEGraphMol()
-        oechem.OESmilesToMol(_mol, row["SMILES"])
-        _mol.SetTitle(row["Name"])
+        _mol = Chem.MolFromSmiles(row["SMILES"])
+        _mol.SetProp("_Name", row["Name"])
         _mols.append(_mol)
 
     df["Molecule"] = _mols
-    df["Molecule"] = df["Molecule"].astype(oepd.MoleculeDtype())
+    df["Molecule"] = df["Molecule"].astype(rdpd.MoleculeDtype())
     return (df,)
 
 
@@ -539,7 +538,7 @@ def api_reference():
 
         | Parameter | Type | Default | Description |
         |-----------|------|---------|-------------|
-        | `mols` | Iterable | (required) | OpenEye molecule objects |
+        | `mols` | Iterable | (required) | RDKit molecule objects |
         | `dataframe` | DataFrame | None | Optional DataFrame with molecule data |
         | `mol_col` | str | None | Column name containing molecules |
         | `title` | bool/str | True | True uses mol title, string for field name, None/False hides |
@@ -567,7 +566,7 @@ def api_reference():
         | `display(static=None)` | widget/HTML | Show the grid; the live widget by default, the self-contained document with `static=True` |
         | `to_html()` | str | Self-contained HTML document with every image embedded |
         | `save(path)` | Path | Write the self-contained document to a file |
-        | `get_selection()` | List[OEMol] | Get selected molecule objects |
+        | `get_selection()` | List[Chem.Mol] | Get selected molecule objects |
         | `get_selection_indices()` | List[int] | Get indices of selected molecules |
         | `selection_frame()` | DataFrame | Selected rows of the source DataFrame |
         """

@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Built-in `acs1996` style: ChemDraw's ACS Document 1996 style sheet, with black atoms and bonds, Arial labels and the ACS line width, bond spacing, label size and label margin in proportion to the bond length. The wedge width, hash spacing and caption size are each toolkit's own
 - `atom_label_gap` style field: the white space between a bond's end and its atom label, as a fraction of the label font size
 
+### Changed
+- Example notebooks and apps start with their engine (`openeye_pandas_jupyter.ipynb`, `rdkit_molgrid_marimo.py`), so a notebook open in Jupyter Lab shows which toolkit it uses
+
 ### Fixed
 - OpenEye structures in PNG output were drawn at half size since 4.0: the image was doubled for HiDPI screens but OpenEye drew the structure at its original size in the top-left quarter. PNGs are now drawn from a display built at device size, so they are full size and sharp; a display edited outside cnotebook (a highlight added by hand) renders at its own size instead
 - MolGrid's information button is round with its "i" centred; the grid's generic button padding used to push the "i" into the lower right corner and clip it

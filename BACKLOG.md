@@ -690,13 +690,13 @@ Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperp
 
 # 2026-12-15: RDKit highlight example uses the default context
 
-The single-molecule highlight cell of examples/rdkit/01-basics/pandas_jupyter.ipynb (cell 7) calls highlight_smarts with the default context, so its image lacks the 250x250 size and atom-index labels the OpenEye cell inherits from its options.
+The single-molecule highlight cell of examples/rdkit/01-basics/rdkit_pandas_jupyter.ipynb (cell 7) calls highlight_smarts with the default context, so its image lacks the 250x250 size and atom-index labels the OpenEye cell inherits from its options.
 
 Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 2
 
 # 2026-12-15: Derived style in the RDKit display-options example has no visible effect
 
-examples/rdkit/01-basics/pandas_jupyter.ipynb cell 5 derives a style from get_style("openeye") as the brief asked, but RDKit atom notes cannot be coloured through a style, so nothing changes visibly and the cell comment overstates what the style does.
+examples/rdkit/01-basics/rdkit_pandas_jupyter.ipynb cell 5 derives a style from get_style("openeye") as the brief asked, but RDKit atom notes cannot be coloured through a style, so nothing changes visibly and the cell comment overstates what the style does.
 
 Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 2
 
@@ -708,13 +708,13 @@ Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperp
 
 # 2026-12-15: Typo "in defined in SMIRKS" in the query notebooks
 
-The query notebook prose in examples/openeye and examples/rdkit 01-basics/pandas_query_jupyter.ipynb reads "reaction schemes in defined in SMIRKS". The RDKit copy keeps it because toolkit-neutral prose is copied unchanged; fix both.
+The query notebook prose in examples/openeye/01-basics/openeye_pandas_query_jupyter.ipynb and examples/rdkit/01-basics/rdkit_pandas_query_jupyter.ipynb reads "reaction schemes in defined in SMIRKS". The RDKit copy keeps it because toolkit-neutral prose is copied unchanged; fix both.
 
 Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 4
 
 # 2026-12-15: RDKit MolGrid DataFrame grids have no title or text search
 
-In examples/rdkit/02-molgrid/molgrid_jupyter.ipynb the IUPAC Name column became cLogP (spec rule), which left the DataFrame grids (cells 21, 25) with no string column, so no card title and no text-search field. Adding a common-name string column would restore both; it is a spec-level choice.
+In examples/rdkit/02-molgrid/rdkit_molgrid_jupyter.ipynb the IUPAC Name column became cLogP (spec rule), which left the DataFrame grids (cells 21, 25) with no string column, so no card title and no text-search field. Adding a common-name string column would restore both; it is a spec-level choice.
 
 Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 5
 
@@ -726,12 +726,12 @@ Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperp
 
 # 2026-12-15: warn() stacklevel in convert.py points into library code
 
-cnotebook/core/convert.py:54 warns "lacks 3D coordinates" with a stacklevel that attributes the warning to library frames, so saved notebook output shows a library file path. examples/rdkit/04-c3d/c3d_jupyter.ipynb works around it with a process-wide warnings.formatwarning override in its first cell; fix the stacklevel, then remove the override.
+cnotebook/core/convert.py:54 warns "lacks 3D coordinates" with a stacklevel that attributes the warning to library frames, so saved notebook output shows a library file path. examples/rdkit/04-c3d/rdkit_c3d_jupyter.ipynb works around it with a process-wide warnings.formatwarning override in its first cell; fix the stacklevel, then remove the override.
 
 Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 7
 
 # 2026-12-15: Home-directory paths in committed example files
 
-examples/openeye/04-c3d/c3d_jupyter.ipynb saves stderr with an absolute path to an old worktree's convert.py under the user's home directory, and examples/assets/5FQD_ligand.sdf:140 and 6XK9_ligand.sdf:144 also carry home paths. All predate this branch; scrub them in a separate commit.
+examples/openeye/04-c3d/openeye_c3d_jupyter.ipynb saves stderr with an absolute path to an old worktree's convert.py under the user's home directory, and examples/assets/5FQD_ligand.sdf:140 and 6XK9_ligand.sdf:144 also carry home paths. All predate this branch; scrub them in a separate commit.
 
 Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, final review

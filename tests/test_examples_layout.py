@@ -1,7 +1,9 @@
 """Layout checks for the example notebooks and apps under ``examples/``.
 
-The OpenEye and RDKit examples live in two mirrored trees with the same relative
-paths. These tests read the files only; they need no kernel, no marimo and no
+The OpenEye and RDKit examples live in two mirrored trees. A file's name starts with
+its engine (``openeye_`` or ``rdkit_``), so the name says which toolkit a notebook uses
+when it is open in Jupyter Lab; without that prefix the two trees have the same
+relative paths. These tests read the files only; they need no kernel, no marimo and no
 OpenEye license, so they run in every pytest job. The RDKit per-pair checks skip
 until the RDKit counterpart of an example exists.
 """
@@ -36,6 +38,17 @@ EXAMPLE_PATHS: tuple[str, ...] = (
 )
 
 ENGINE_DIRS = {"openeye": EXAMPLES / "openeye", "rdkit": EXAMPLES / "rdkit"}
+
+
+def engine_path(engine: str, rel: str) -> str:
+    """Put the engine prefix on the file name of an :data:`EXAMPLE_PATHS` entry.
+
+    :param engine: ``"openeye"`` or ``"rdkit"``.
+    :param rel: Example path without the prefix, relative to an engine directory.
+    :returns: The path of that engine's file, relative to its engine directory.
+    """
+    folder, name = rel.rsplit("/", 1)
+    return f"{folder}/{engine}_{name}"
 
 _EXAMPLE_SUFFIXES = {".ipynb", ".py"}
 _FENCE = re.compile(r"^\s*(```|~~~)")
@@ -183,9 +196,9 @@ def _rdkit_counterpart(rel: str) -> Path:
     :param rel: Example path relative to an engine directory.
     :returns: The path of the RDKit example.
     """
-    path = ENGINE_DIRS["rdkit"] / rel
+    path = ENGINE_DIRS["rdkit"] / engine_path("rdkit", rel)
     if not path.is_file():
-        pytest.skip(f"examples/rdkit/{rel} not written yet")
+        pytest.skip(f"examples/rdkit/{engine_path('rdkit', rel)} not written yet")
     return path
 
 
@@ -284,12 +297,13 @@ def test_openeye_imports_finds_toolkit_imports(tmp_path):
 # Repository tests
 
 
-def test_openeye_examples_are_the_fourteen_paths():
-    assert example_files(ENGINE_DIRS["openeye"]) == set(EXAMPLE_PATHS)
+@pytest.mark.parametrize("engine", sorted(ENGINE_DIRS))
+def test_engine_examples_are_the_example_paths(engine):
+    assert example_files(ENGINE_DIRS[engine]) == {engine_path(engine, rel) for rel in EXAMPLE_PATHS}
 
 
-def test_rdkit_examples_are_the_fourteen_paths():
-    assert example_files(ENGINE_DIRS["rdkit"]) == set(EXAMPLE_PATHS)
+def test_engine_path_prefixes_the_file_name():
+    assert engine_path("rdkit", "02-molgrid/molgrid_marimo.py") == "02-molgrid/rdkit_molgrid_marimo.py"
 
 
 def test_no_example_files_outside_engine_dirs():
@@ -307,7 +321,7 @@ def test_readme_example_links_resolve():
 def test_readme_example_notebooks_section_links_every_example():
     text = (_REPO_ROOT / "README.md").read_text()
     section = text.split("\n## Example Notebooks\n", 1)[1].split("\n## ", 1)[0]
-    expected = {f"examples/{engine}/{rel}" for engine in ENGINE_DIRS for rel in EXAMPLE_PATHS}
+    expected = {f"examples/{engine}/{engine_path(engine, rel)}" for engine in ENGINE_DIRS for rel in EXAMPLE_PATHS}
     assert set(readme_example_links(section)) == expected
 
 
@@ -319,7 +333,7 @@ def test_rdkit_example_has_no_openeye_imports(rel):
 @pytest.mark.parametrize("rel", EXAMPLE_PATHS)
 def test_pair_headings_match(rel):
     rdkit_path = _rdkit_counterpart(rel)
-    assert markdown_headings(rdkit_path) == markdown_headings(ENGINE_DIRS["openeye"] / rel)
+    assert markdown_headings(rdkit_path) == markdown_headings(ENGINE_DIRS["openeye"] / engine_path("openeye", rel))
 
 
 @pytest.mark.parametrize("rel", [p for p in EXAMPLE_PATHS if p.endswith(".ipynb")])

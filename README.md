@@ -166,8 +166,8 @@ The fastest way to learn CNotebook is through the example notebooks in the `exam
 
 | Environment | Pandas                                                                 | Polars                                                                 | MolGrid                                                                  |
 |-------------|------------------------------------------------------------------------|------------------------------------------------------------------------|--------------------------------------------------------------------------|
-| **Jupyter** | [pandas_jupyter.ipynb](examples/openeye/01-basics/pandas_jupyter.ipynb) | [polars_jupyter.ipynb](examples/openeye/01-basics/polars_jupyter.ipynb) | [molgrid_jupyter.ipynb](examples/openeye/02-molgrid/molgrid_jupyter.ipynb) |
-| **Marimo**  | [pandas_marimo.py](examples/openeye/01-basics/pandas_marimo.py)         | [polars_marimo.py](examples/openeye/01-basics/polars_marimo.py)         | [molgrid_marimo.py](examples/openeye/02-molgrid/molgrid_marimo.py)         |
+| **Jupyter** | [openeye_pandas_jupyter.ipynb](examples/openeye/01-basics/openeye_pandas_jupyter.ipynb) | [openeye_polars_jupyter.ipynb](examples/openeye/01-basics/openeye_polars_jupyter.ipynb) | [openeye_molgrid_jupyter.ipynb](examples/openeye/02-molgrid/openeye_molgrid_jupyter.ipynb) |
+| **Marimo**  | [openeye_pandas_marimo.py](examples/openeye/01-basics/openeye_pandas_marimo.py)         | [openeye_polars_marimo.py](examples/openeye/01-basics/openeye_polars_marimo.py)         | [openeye_molgrid_marimo.py](examples/openeye/02-molgrid/openeye_molgrid_marimo.py)         |
 
 </details>
 
@@ -176,8 +176,8 @@ The fastest way to learn CNotebook is through the example notebooks in the `exam
 
 | Environment | Pandas                                                               | Polars                                                               | MolGrid                                                                |
 |-------------|----------------------------------------------------------------------|----------------------------------------------------------------------|------------------------------------------------------------------------|
-| **Jupyter** | [pandas_jupyter.ipynb](examples/rdkit/01-basics/pandas_jupyter.ipynb) | [polars_jupyter.ipynb](examples/rdkit/01-basics/polars_jupyter.ipynb) | [molgrid_jupyter.ipynb](examples/rdkit/02-molgrid/molgrid_jupyter.ipynb) |
-| **Marimo**  | [pandas_marimo.py](examples/rdkit/01-basics/pandas_marimo.py)         | [polars_marimo.py](examples/rdkit/01-basics/polars_marimo.py)         | [molgrid_marimo.py](examples/rdkit/02-molgrid/molgrid_marimo.py)         |
+| **Jupyter** | [rdkit_pandas_jupyter.ipynb](examples/rdkit/01-basics/rdkit_pandas_jupyter.ipynb) | [rdkit_polars_jupyter.ipynb](examples/rdkit/01-basics/rdkit_polars_jupyter.ipynb) | [rdkit_molgrid_jupyter.ipynb](examples/rdkit/02-molgrid/rdkit_molgrid_jupyter.ipynb) |
+| **Marimo**  | [rdkit_pandas_marimo.py](examples/rdkit/01-basics/rdkit_pandas_marimo.py)         | [rdkit_polars_marimo.py](examples/rdkit/01-basics/rdkit_polars_marimo.py)         | [rdkit_molgrid_marimo.py](examples/rdkit/02-molgrid/rdkit_molgrid_marimo.py)         |
 
 </details>
 
@@ -817,23 +817,23 @@ Every example exists for both engines, with the same file names under `examples/
 
 **Jupyter notebooks**
 
-- **[01-basics/pandas_jupyter.ipynb](examples/openeye/01-basics/pandas_jupyter.ipynb)** - Complete Pandas integration tutorial covering molecule rendering, highlighting, alignment, and fingerprint similarity
-- **[01-basics/polars_jupyter.ipynb](examples/openeye/01-basics/polars_jupyter.ipynb)** - Complete Polars integration tutorial with the same features adapted for Polars patterns
-- **[01-basics/pandas_query_jupyter.ipynb](examples/openeye/01-basics/pandas_query_jupyter.ipynb)** - Query columns of SMIRKS reaction patterns rendered in a Pandas DataFrame
-- **[01-basics/pandas_svg_jupyter.ipynb](examples/openeye/01-basics/pandas_svg_jupyter.ipynb)** - SVG vs PNG rendering comparison and quality considerations
-- **[02-molgrid/molgrid_jupyter.ipynb](examples/openeye/02-molgrid/molgrid_jupyter.ipynb)** - Interactive molecule grid tutorial with search, selection, and export features
-- **[03-clusters/pandas_clusters_jupyter.ipynb](examples/openeye/03-clusters/pandas_clusters_jupyter.ipynb)** - Viewing clustering results in molecule grids using Pandas; also needs scikit-learn (`pip install scikit-learn`)
-- **[03-clusters/polars_clusters_jupyter.ipynb](examples/openeye/03-clusters/polars_clusters_jupyter.ipynb)** - Viewing clustering results in molecule grids using Polars; also needs scikit-learn (`pip install scikit-learn`)
-- **[04-c3d/c3d_jupyter.ipynb](examples/openeye/04-c3d/c3d_jupyter.ipynb)** - The C3D examples from the documentation, including design units
+- **[01-basics/openeye_pandas_jupyter.ipynb](examples/openeye/01-basics/openeye_pandas_jupyter.ipynb)** - Complete Pandas integration tutorial covering molecule rendering, highlighting, alignment, and fingerprint similarity
+- **[01-basics/openeye_polars_jupyter.ipynb](examples/openeye/01-basics/openeye_polars_jupyter.ipynb)** - Complete Polars integration tutorial with the same features adapted for Polars patterns
+- **[01-basics/openeye_pandas_query_jupyter.ipynb](examples/openeye/01-basics/openeye_pandas_query_jupyter.ipynb)** - Query columns of SMIRKS reaction patterns rendered in a Pandas DataFrame
+- **[01-basics/openeye_pandas_svg_jupyter.ipynb](examples/openeye/01-basics/openeye_pandas_svg_jupyter.ipynb)** - SVG vs PNG rendering comparison and quality considerations
+- **[02-molgrid/openeye_molgrid_jupyter.ipynb](examples/openeye/02-molgrid/openeye_molgrid_jupyter.ipynb)** - Interactive molecule grid tutorial with search, selection, and export features
+- **[03-clusters/openeye_pandas_clusters_jupyter.ipynb](examples/openeye/03-clusters/openeye_pandas_clusters_jupyter.ipynb)** - Viewing clustering results in molecule grids using Pandas; also needs scikit-learn (`pip install scikit-learn`)
+- **[03-clusters/openeye_polars_clusters_jupyter.ipynb](examples/openeye/03-clusters/openeye_polars_clusters_jupyter.ipynb)** - Viewing clustering results in molecule grids using Polars; also needs scikit-learn (`pip install scikit-learn`)
+- **[04-c3d/openeye_c3d_jupyter.ipynb](examples/openeye/04-c3d/openeye_c3d_jupyter.ipynb)** - The C3D examples from the documentation, including design units
 
 **Marimo applications**
 
-- **[01-basics/pandas_marimo.py](examples/openeye/01-basics/pandas_marimo.py)** - Pandas tutorial in reactive Marimo environment
-- **[01-basics/polars_marimo.py](examples/openeye/01-basics/polars_marimo.py)** - Polars tutorial in reactive Marimo environment
-- **[02-molgrid/molgrid_marimo.py](examples/openeye/02-molgrid/molgrid_marimo.py)** - MolGrid tutorial with reactive selection feedback
-- **[03-clusters/pandas_clusters_marimo.py](examples/openeye/03-clusters/pandas_clusters_marimo.py)** - Cluster viewing with Pandas in reactive Marimo environment; also needs scikit-learn (`pip install scikit-learn`)
-- **[03-clusters/polars_clusters_marimo.py](examples/openeye/03-clusters/polars_clusters_marimo.py)** - Cluster viewing with Polars in reactive Marimo environment; also needs scikit-learn (`pip install scikit-learn`)
-- **[04-c3d/c3d_marimo.py](examples/openeye/04-c3d/c3d_marimo.py)** - Interactive C3D viewer of a design unit with atom picks, terminal commands, and a saved static copy
+- **[01-basics/openeye_pandas_marimo.py](examples/openeye/01-basics/openeye_pandas_marimo.py)** - Pandas tutorial in reactive Marimo environment
+- **[01-basics/openeye_polars_marimo.py](examples/openeye/01-basics/openeye_polars_marimo.py)** - Polars tutorial in reactive Marimo environment
+- **[02-molgrid/openeye_molgrid_marimo.py](examples/openeye/02-molgrid/openeye_molgrid_marimo.py)** - MolGrid tutorial with reactive selection feedback
+- **[03-clusters/openeye_pandas_clusters_marimo.py](examples/openeye/03-clusters/openeye_pandas_clusters_marimo.py)** - Cluster viewing with Pandas in reactive Marimo environment; also needs scikit-learn (`pip install scikit-learn`)
+- **[03-clusters/openeye_polars_clusters_marimo.py](examples/openeye/03-clusters/openeye_polars_clusters_marimo.py)** - Cluster viewing with Polars in reactive Marimo environment; also needs scikit-learn (`pip install scikit-learn`)
+- **[04-c3d/openeye_c3d_marimo.py](examples/openeye/04-c3d/openeye_c3d_marimo.py)** - Interactive C3D viewer of a design unit with atom picks, terminal commands, and a saved static copy
 
 </details>
 
@@ -842,23 +842,23 @@ Every example exists for both engines, with the same file names under `examples/
 
 **Jupyter notebooks**
 
-- **[01-basics/pandas_jupyter.ipynb](examples/rdkit/01-basics/pandas_jupyter.ipynb)** - Complete Pandas integration tutorial covering molecule rendering, highlighting, alignment, and fingerprint similarity
-- **[01-basics/polars_jupyter.ipynb](examples/rdkit/01-basics/polars_jupyter.ipynb)** - Complete Polars integration tutorial with the same features adapted for Polars patterns
-- **[01-basics/pandas_query_jupyter.ipynb](examples/rdkit/01-basics/pandas_query_jupyter.ipynb)** - SMARTS query columns in a Pandas DataFrame, plus the reaction SMIRKS drawn with RDKit's reaction tools
-- **[01-basics/pandas_svg_jupyter.ipynb](examples/rdkit/01-basics/pandas_svg_jupyter.ipynb)** - SVG vs PNG rendering comparison and quality considerations
-- **[02-molgrid/molgrid_jupyter.ipynb](examples/rdkit/02-molgrid/molgrid_jupyter.ipynb)** - Interactive molecule grid tutorial with search, selection, and export features; the DataFrame example shows a cLogP column in place of IUPAC names
-- **[03-clusters/pandas_clusters_jupyter.ipynb](examples/rdkit/03-clusters/pandas_clusters_jupyter.ipynb)** - Viewing clustering results in molecule grids using Pandas; also needs scikit-learn (`pip install scikit-learn`)
-- **[03-clusters/polars_clusters_jupyter.ipynb](examples/rdkit/03-clusters/polars_clusters_jupyter.ipynb)** - Viewing clustering results in molecule grids using Polars; also needs scikit-learn (`pip install scikit-learn`)
-- **[04-c3d/c3d_jupyter.ipynb](examples/rdkit/04-c3d/c3d_jupyter.ipynb)** - The C3D examples from the documentation; design units are OpenEye only, so the protein and ligand are loaded separately
+- **[01-basics/rdkit_pandas_jupyter.ipynb](examples/rdkit/01-basics/rdkit_pandas_jupyter.ipynb)** - Complete Pandas integration tutorial covering molecule rendering, highlighting, alignment, and fingerprint similarity
+- **[01-basics/rdkit_polars_jupyter.ipynb](examples/rdkit/01-basics/rdkit_polars_jupyter.ipynb)** - Complete Polars integration tutorial with the same features adapted for Polars patterns
+- **[01-basics/rdkit_pandas_query_jupyter.ipynb](examples/rdkit/01-basics/rdkit_pandas_query_jupyter.ipynb)** - SMARTS query columns in a Pandas DataFrame, plus the reaction SMIRKS drawn with RDKit's reaction tools
+- **[01-basics/rdkit_pandas_svg_jupyter.ipynb](examples/rdkit/01-basics/rdkit_pandas_svg_jupyter.ipynb)** - SVG vs PNG rendering comparison and quality considerations
+- **[02-molgrid/rdkit_molgrid_jupyter.ipynb](examples/rdkit/02-molgrid/rdkit_molgrid_jupyter.ipynb)** - Interactive molecule grid tutorial with search, selection, and export features; the DataFrame example shows a cLogP column in place of IUPAC names
+- **[03-clusters/rdkit_pandas_clusters_jupyter.ipynb](examples/rdkit/03-clusters/rdkit_pandas_clusters_jupyter.ipynb)** - Viewing clustering results in molecule grids using Pandas; also needs scikit-learn (`pip install scikit-learn`)
+- **[03-clusters/rdkit_polars_clusters_jupyter.ipynb](examples/rdkit/03-clusters/rdkit_polars_clusters_jupyter.ipynb)** - Viewing clustering results in molecule grids using Polars; also needs scikit-learn (`pip install scikit-learn`)
+- **[04-c3d/rdkit_c3d_jupyter.ipynb](examples/rdkit/04-c3d/rdkit_c3d_jupyter.ipynb)** - The C3D examples from the documentation; design units are OpenEye only, so the protein and ligand are loaded separately
 
 **Marimo applications**
 
-- **[01-basics/pandas_marimo.py](examples/rdkit/01-basics/pandas_marimo.py)** - Pandas tutorial in reactive Marimo environment
-- **[01-basics/polars_marimo.py](examples/rdkit/01-basics/polars_marimo.py)** - Polars tutorial in reactive Marimo environment
-- **[02-molgrid/molgrid_marimo.py](examples/rdkit/02-molgrid/molgrid_marimo.py)** - MolGrid tutorial with reactive selection feedback
-- **[03-clusters/pandas_clusters_marimo.py](examples/rdkit/03-clusters/pandas_clusters_marimo.py)** - Cluster viewing with Pandas in reactive Marimo environment; also needs scikit-learn (`pip install scikit-learn`)
-- **[03-clusters/polars_clusters_marimo.py](examples/rdkit/03-clusters/polars_clusters_marimo.py)** - Cluster viewing with Polars in reactive Marimo environment; also needs scikit-learn (`pip install scikit-learn`)
-- **[04-c3d/c3d_marimo.py](examples/rdkit/04-c3d/c3d_marimo.py)** - Interactive C3D viewer with atom picks, terminal commands, and a saved static copy; design units are OpenEye only, so the protein and ligand are loaded separately
+- **[01-basics/rdkit_pandas_marimo.py](examples/rdkit/01-basics/rdkit_pandas_marimo.py)** - Pandas tutorial in reactive Marimo environment
+- **[01-basics/rdkit_polars_marimo.py](examples/rdkit/01-basics/rdkit_polars_marimo.py)** - Polars tutorial in reactive Marimo environment
+- **[02-molgrid/rdkit_molgrid_marimo.py](examples/rdkit/02-molgrid/rdkit_molgrid_marimo.py)** - MolGrid tutorial with reactive selection feedback
+- **[03-clusters/rdkit_pandas_clusters_marimo.py](examples/rdkit/03-clusters/rdkit_pandas_clusters_marimo.py)** - Cluster viewing with Pandas in reactive Marimo environment; also needs scikit-learn (`pip install scikit-learn`)
+- **[03-clusters/rdkit_polars_clusters_marimo.py](examples/rdkit/03-clusters/rdkit_polars_clusters_marimo.py)** - Cluster viewing with Polars in reactive Marimo environment; also needs scikit-learn (`pip install scikit-learn`)
+- **[04-c3d/rdkit_c3d_marimo.py](examples/rdkit/04-c3d/rdkit_c3d_marimo.py)** - Interactive C3D viewer with atom picks, terminal commands, and a saved static copy; design units are OpenEye only, so the protein and ligand are loaded separately
 
 </details>
 
