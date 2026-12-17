@@ -143,10 +143,12 @@ class TestParserCoverage:
     def test_wedges_are_parsed(self):
         _oe, rd_svg, rdmol = self._svgs()
         geometry = parse_rdkit_svg(rd_svg)
-        # The number of bond paths depends on the RDKit release (54 on 2026.09, 55 on 2025.09.2).
+        # RDKit draws the one wedge bond in pieces, and the piece count depends on the release
+        # (two on 2026.09, three on 2025.09.2), so only the totals and the bond are pinned.
         bond_paths = len(re.findall(r"<path class='bond-", rd_svg))
         assert len(geometry.segments) + len(geometry.wedges) == bond_paths >= rdmol.GetNumBonds()
-        assert len(geometry.wedges) == 2
+        assert len(geometry.wedges) >= 2
+        assert {wedge.atoms for wedge in geometry.wedges} == {(5, 6)}
 
     def test_every_glyph_of_an_atom_is_colour_checked(self):
         oe_svg, rd_svg, rdmol = self._svgs()
