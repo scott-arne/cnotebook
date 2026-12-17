@@ -87,7 +87,7 @@ These differences follow rule 1 and run without a warning:
 Where the engines draw differently
 ----------------------------------
 
-These differences are known and measured; none is a bug, and each paragraph says what to do about it.
+These differences are known and measured; none is a bug, and each paragraph says what to do about it where there is something to do.
 
 Aligning an existing display re-lays out the picture on RDKit and leaves it unchanged on OpenEye. When an aligner
 moves the atoms of a display that already exists, RDKit redraws the canvas and bond length for the moved molecule,
@@ -96,11 +96,15 @@ picture, align the molecule or column first, then display it.
 
 With an unreadable first SDF record, OpenEye ``load_molecule`` returns a later record, because its reader skips
 records it cannot parse without saying so. RDKit raises instead, so a caller reading the first record never gets a
-later one in its place. Make the first record readable, or read the file record by record.
+later one in its place. Make the first record readable.
 
 With ``bond_width_scaling`` on, RDKit halos keep the unscaled stroke width and can be up to about 20% off OpenEye,
 and the lasso band does not follow the scaled stroke. Under ``auto_scale``, strokes can differ by 1 px because RDKit
-draws a slightly shorter bond. Turn ``bond_width_scaling`` off for highlighted output when the halo width matters.
+draws a slightly shorter bond. For the ``color`` highlight style, whose halo is a stroke, a probe of one molecule
+found the RDKit halo 12.5% wider than OpenEye's at structure scales 1.0 and 1.25 (4.5 px against 4.0 px), 3.8% wider at
+3.0, and equal at 0.8, 1.5 and 2.0. With ``bond_width_scaling`` off the halos were equal (3.0 px) at every scale probed,
+so turn it off for highlighted output when the halo width matters. The other highlight styles draw filled halos and
+were not measured.
 
 The choice between a square minimum canvas and the 50 px minimum is hand-fitted on RDKit, so near OpenEye's switch
 point at non-default scales the canvas differs. OCCO and CC(C)O are affected, and n-methylpyridinium at structure
