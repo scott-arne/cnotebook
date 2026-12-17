@@ -90,7 +90,7 @@ Each toolkit-specific example below has an OpenEye Toolkits version and an RDKit
 <details>
 <summary><b>OpenEye Toolkits</b></summary>
 
-<img src="docs/_static/molgrid_cluster_view.png" height="450">
+<img src="docs/_static/molgrid_cluster_view.png" height="675">
 
 </details>
 
