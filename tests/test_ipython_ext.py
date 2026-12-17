@@ -194,3 +194,14 @@ def test_frames_render_through_their_library_without_a_provider(monkeypatch):
     monkeypatch.setattr(fp, "_PROVIDERS", {"pandas": {}, "polars": {}})
     df = pd.DataFrame({"a": [1, 2]})
     assert ipython_ext._render_pandas(df) == df._repr_html_()
+
+
+def test_polars_frames_render_through_polars_without_a_provider(monkeypatch):
+    import polars as pl
+
+    import cnotebook.frames.providers as fp
+    from cnotebook import ipython_ext
+
+    monkeypatch.setattr(fp, "_PROVIDERS", {"pandas": {}, "polars": {}})
+    df = pl.DataFrame({"a": [1, 2]})
+    assert ipython_ext._render_polars(df) == df._repr_html_()

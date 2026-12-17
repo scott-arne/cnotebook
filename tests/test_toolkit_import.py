@@ -19,6 +19,13 @@ class TestToolkitImports:
         assert out.returncode == 0, out.stderr
         assert out.stdout.strip() == "[]"
 
+    def test_import_cnotebook_imports_no_dataframe_package(self):
+        """A bare import leaves pandas, polars and the molecule frame packages alone."""
+        names = ("pandas", "polars", "oepandas", "oepolars", "rdpandas", "rdpolars")
+        out = _run(f"import sys, cnotebook\nprint([m for m in {names!r} if m in sys.modules])\n")
+        assert out.returncode == 0, out.stderr
+        assert out.stdout.strip() == "[]"
+
     def test_ipython_registration_imports_no_toolkit(self):
         """Registering the IPython formatters goes by type name."""
         code = (

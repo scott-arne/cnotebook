@@ -12,16 +12,9 @@ from cnotebook.core.context import CNotebookContext
 from cnotebook.core.errors import CNotebookWarning
 from cnotebook.pandas_ext import render_dataframe
 from cnotebook.polars_ext import render_polars_dataframe
+from tests.conftest import installed
 
 SMILES = ["c1ccccc1O", "CCO", "C" * 130]
-
-
-def _installed(name: str) -> bool:
-    """True when *name* is importable; a pytest plugin may preload openeye with ``__spec__`` unset."""
-    try:
-        return importlib.util.find_spec(name) is not None
-    except ValueError:
-        return True
 
 
 _TOOLKITS = {
@@ -29,7 +22,7 @@ _TOOLKITS = {
     "rdkit": ("rdkit", "rdpandas", "rdpolars"),
 }
 _AVAILABLE = [name for name, modules in _TOOLKITS.items()
-              if all(_installed(m) for m in modules)]
+              if all(installed(m) for m in modules)]
 
 # The toolkits disagree on the shared fixtures, and the warnings follow: OEChem's MCS finds
 # nothing common to phenol and ethanol while RDKit's maps the C-O bond, and phenol and

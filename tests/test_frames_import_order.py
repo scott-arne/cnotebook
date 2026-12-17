@@ -4,7 +4,6 @@ Import order is fixed per process, so each order runs in a child interpreter wit
 checkout first on ``PYTHONPATH``.
 """
 
-import importlib.util
 import os
 import subprocess
 import sys
@@ -13,20 +12,14 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import installed
+
 _REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 _PACKAGES = ("pandas", "polars", "oepandas", "oepolars", "rdpandas", "rdpolars", "openeye", "rdkit")
 
 
-def _installed(name: str) -> bool:
-    """True when *name* is importable; a pytest plugin may preload openeye with ``__spec__`` unset."""
-    try:
-        return importlib.util.find_spec(name) is not None
-    except ValueError:
-        return True
-
-
 pytestmark = pytest.mark.skipif(
-    not all(_installed(name) for name in _PACKAGES),
+    not all(installed(name) for name in _PACKAGES),
     reason="needs pandas, polars, oepandas, oepolars, rdpandas, rdpolars, OpenEye and RDKit",
 )
 

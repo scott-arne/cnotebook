@@ -5,7 +5,6 @@ imported. A meta-path finder placed first on ``sys.meta_path`` makes a toolkit l
 uninstalled; ``importlib.util.find_spec`` sees the same ``ModuleNotFoundError`` an import does.
 """
 
-import importlib.util
 import os
 import subprocess
 import sys
@@ -14,18 +13,12 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import installed
+
 _REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 
 
-def _installed(name: str) -> bool:
-    """True when *name* is importable; a pytest plugin may preload OpenEye with ``__spec__`` unset."""
-    try:
-        return importlib.util.find_spec(name) is not None
-    except ValueError:
-        return True
-
-
-_HAS = {name: _installed(name) for name in ("openeye", "rdkit", "pandas", "polars",
+_HAS = {name: installed(name) for name in ("openeye", "rdkit", "pandas", "polars",
                                             "oepandas", "rdpandas", "oepolars", "rdpolars")}
 
 _BLOCKER = textwrap.dedent("""

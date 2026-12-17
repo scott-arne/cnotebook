@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+import types
 import warnings
 
 import pytest
@@ -111,6 +112,17 @@ class TestGetEngine:
                 "available_engines(); print('rdkit' in sys.modules)")
         out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
         assert out.stdout.strip() == "False"
+
+    def test_find_spec_value_error_counts_a_preimported_toolkit(self, monkeypatch):
+        """find_spec raises ValueError for a module imported with ``__spec__`` unset; it is still importable."""
+        def boom(name, *args):
+            raise ValueError(f"{name}.__spec__ is None")
+
+        with monkeypatch.context() as patched:
+            patched.setattr(engines.importlib.util, "find_spec", boom)
+            patched.setitem(sys.modules, "rdkit", types.ModuleType("rdkit"))
+            patched.delitem(sys.modules, "openeye", raising=False)
+            assert engines.available_engines() == ("rdkit",)
 
 
 class TestPreference:

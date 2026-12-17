@@ -210,6 +210,9 @@ class TestDisplay:
         assert Chem.MolToMolBlock(mol) == before
 
 
+@pytest.mark.filterwarnings(
+    "ignore:Style '.*'. (margin|title_height) .* is outside the:cnotebook.core.errors.CNotebookWarning"
+)
 class TestBounds:
     """Margins and title bands outside OpenEye's ranges are bounded, not fatal."""
 

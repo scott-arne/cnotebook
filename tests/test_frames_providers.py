@@ -168,6 +168,57 @@ class TestRealProviders:
             assert provider.kind_of(dtype) is kind, attribute
 
 
+@pytest.mark.parametrize("package, library, toolkit, kinds", _REAL, ids=[r[0] for r in _REAL])
+class TestProviderMembers:
+    """copy_molecules and make_display_column of each real provider."""
+
+    @staticmethod
+    def _provider_and_column(package, library, toolkit):
+        import cnotebook  # noqa: F401 - installs the hooks
+        from cnotebook.engines import get_engine
+
+        module = pytest.importorskip(package)
+        engine = get_engine(toolkit)
+        mols = [engine.from_smiles("CCO"), None, engine.from_smiles("c1ccccc1")]
+        provider = next(p for p in fp.frame_providers(library) if p.name == package)
+        if library == "pandas":
+            import pandas as pd
+            return provider, pd.Series(mols, index=["a", "b", "c"], dtype=module.MoleculeDtype(), name="m"), mols
+        import polars as pl
+        return provider, pl.Series("m", mols, dtype=module.MoleculeType()), mols
+
+    def test_copy_is_independent_and_keeps_none_rows(self, package, library, toolkit, kinds):
+        provider, column, mols = self._provider_and_column(package, library, toolkit)
+        copy = provider.copy_molecules(column)
+        values = list(copy) if library == "pandas" else copy.to_list()
+        assert values[1] is None
+        assert values[0] is not mols[0] and values[2] is not mols[2]
+        assert type(copy.dtype) is type(column.dtype) and len(copy) == 3
+        if library == "polars":
+            # The pandas providers return a bare series; the caller restores the frame's index and label.
+            assert copy.name == "m"
+
+    def test_display_column_carries_name_rows_and_state(self, package, library, toolkit, kinds):
+        from cnotebook.core.context import CNotebookContext
+        from cnotebook.core.render import make_depiction
+
+        module = pytest.importorskip(package)
+        provider, column, mols = self._provider_and_column(package, library, toolkit)
+        depictions = [None if m is None else make_depiction(m, ctx=CNotebookContext()) for m in mols]
+        if library == "pandas":
+            out = provider.make_display_column("lbl", depictions, column.index)
+            assert (out.name, list(out.index), type(out.dtype)) == ("lbl", ["a", "b", "c"], module.DisplayDtype)
+            assert out.array.metadata["cnotebook_depictions"] is depictions
+            assert out.iloc[1] is None or out.isna().iloc[1]
+        else:
+            from cnotebook.polars_ext import new_token
+
+            token = new_token()
+            out = provider.make_display_column("lbl", depictions, token)
+            assert out.name == "lbl" and out.dtype == module.DisplayType(token)
+            assert out.null_count() == 1 and len(out) == 3
+
+
 class TestVersionGuard:
     """A package older than its protocol-v1 release is reported and left out."""
 

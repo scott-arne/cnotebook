@@ -47,6 +47,10 @@ class TestRdkitColumns:
         df = pl.DataFrame([_rd_series()]).chem.align_depictions("mol", "first")
         assert df.chem.alignment_report("mol") is not None
 
+    def test_query_column_renders(self):
+        df = pl.DataFrame([pl.Series("q", [Chem.MolFromSmarts("c1ccccc1O")], dtype=rdpl.QueryType())])
+        assert pe.render_polars_dataframe(df).count("<img") == 1
+
     def test_copy_molecules_keeps_the_type_and_copies(self):
         """The copy is an rd molecule column holding new Mol objects."""
         df = pl.DataFrame([_rd_series()]).chem.copy_molecules("mol", "copy")
@@ -96,6 +100,15 @@ class TestMixedFrames:
             mixed.chem.set_render_options(image_format="svg")
         assert isinstance(raised.value, TypeError)
         assert raised.value.__class__ is pl.Series.chem.MixedToolkitError
+
+    def test_explicit_names_spanning_toolkits_raise(self, mixed):
+        with pytest.raises(mixed_toolkit_error("polars")):
+            mixed.chem.set_render_options(["oe", "rd"], image_format="svg")
+
+    def test_highlight_using_column_with_a_query_column_of_the_other_toolkit(self, mixed):
+        frame = mixed.with_columns(pl.Series("q", [Chem.MolFromSmarts("c1ccccc1")], dtype=rdpl.QueryType()))
+        with pytest.raises(mixed_toolkit_error("polars")):
+            frame.chem.highlight_using_column("oe", "q")
 
 
 class TestAttach:

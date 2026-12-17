@@ -55,6 +55,26 @@ def test_load_design_unit_bad_base64_raises():
     assert exc.value.format == "oedu"
 
 
+def test_load_design_unit_engine_read_failure_becomes_a_parse_error(monkeypatch):
+    from cnotebook.core import io as cio
+    from cnotebook.core.errors import MoleculeReadError
+
+    class _Engine:
+        def read_design_unit(self, raw):
+            raise MoleculeReadError("Could not read design unit.")
+
+    monkeypatch.setattr(cio, "get_engine", lambda name: _Engine())
+    with pytest.raises(MoleculeParseError, match=r"Could not read design unit\.") as exc:
+        load_design_unit(base64.b64encode(b"junk").decode())
+    assert exc.value.format == "oedu"
+
+
+@requires_openeye
+def test_load_design_unit_unreadable_bytes_raise_the_parse_error():
+    with pytest.raises(MoleculeParseError, match=r"Could not read design unit\."):
+        load_design_unit(base64.b64encode(b"junk").decode())
+
+
 @requires_openeye
 def test_load_inchi_uses_inchi_reader_not_smiles():
     # Benzene InChI; must parse to 6 carbons (would be wrong via OESmilesToMol).

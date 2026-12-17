@@ -57,6 +57,7 @@ class TestRdkitColumns:
         df = pd.DataFrame({"mol": _rd_series()})
         df["mol"].chem.set_render_options(width=150)
         df.chem.copy_molecules("mol", "copy")
+        assert df["copy"].array.metadata["cnotebook"].width == 150
         assert isinstance(df["copy"].dtype, rdpd.MoleculeDtype)
         df["copy"].chem.set_render_options(width=300)
         assert df["mol"].array.metadata["cnotebook"].width == 150
@@ -66,9 +67,12 @@ class TestRdkitColumns:
     def test_highlight_using_column_builds_an_rd_display_column(self):
         """Display columns from rd molecules hold RDKitDisplay objects in an rddisplay column."""
         df = pd.DataFrame({"mol": _rd_series(), "pattern": ["c1ccccc1", "CO", "N"]})
+        df.index = ["a", "b", "c"]  # index= in the constructor would realign the series and null every row
         out = df.chem.highlight_using_column("mol", "pattern")
         assert isinstance(out["highlighted_substructures"].dtype, rdpd.DisplayDtype)
         assert type(out["highlighted_substructures"].iloc[0]).__name__ == "RDKitDisplay"
+        assert list(out["highlighted_substructures"].index) == ["a", "b", "c"]
+        assert len(out["highlighted_substructures"].array.metadata["cnotebook_depictions"]) == 3
 
     def test_fingerprint_similarity_on_rd_column(self):
         """Tanimoto values are floats and both display columns are rddisplay."""
@@ -110,6 +114,10 @@ class TestMixedFrames:
             mixed.chem.set_render_options(image_format="svg")
         assert isinstance(raised.value, TypeError)
         assert raised.value.__class__ is pd.Series.chem.MixedToolkitError
+
+    def test_explicit_names_spanning_toolkits_raise(self, mixed):
+        with pytest.raises(mixed_toolkit_error("pandas")):
+            mixed.chem.set_render_options(molecule_columns=["oe", "rd"], image_format="svg")
 
     def test_highlight_using_column_with_a_query_column_of_the_other_toolkit(self, mixed):
         """An rdquery pattern column cannot highlight OpenEye molecules."""
@@ -162,6 +170,26 @@ class TestAttach:
         monkeypatch.setattr(pe, "_ATTACHED", False)
         pe._attach()
         assert pe._ATTACHED is False
+
+    def test_reattaching_registers_every_method_again(self, monkeypatch):
+        real = pe.chem_namespace("pandas")
+        names = []
+
+        class Spy:
+            @staticmethod
+            def register_series_method(library, name, func, **kwargs):
+                names.append(name)
+                return real.register_series_method(library, name, func, **kwargs)
+
+            @staticmethod
+            def register_dataframe_method(library, name, func, **kwargs):
+                names.append(name)
+                return real.register_dataframe_method(library, name, func, **kwargs)
+
+        monkeypatch.setattr(pe, "chem_namespace", lambda library: Spy)
+        monkeypatch.setattr(pe, "_ATTACHED", False)
+        pe._attach()
+        assert pe._ATTACHED and {"highlight", "copy_molecules", "highlight_using_column"} <= set(names)
 
     def test_registration_failure_is_reported(self, monkeypatch):
         """A namespace that refuses the methods costs the integration, not the import."""

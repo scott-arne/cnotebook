@@ -1,21 +1,3 @@
-# 2026-12-13: test_invalid_engine_in_config_warns does not check the resulting preference
-
-test_invalid_engine_in_config_warns asserts cfg.engine is None but not that the resulting engine preference is "auto".
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 3
-
-# 2026-12-13: available_engines find_spec ValueError fix has no regression test
-
-The find_spec ValueError fix in available_engines (cnotebook/engines/__init__.py) has no direct regression test.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 5
-
-# 2026-12-13: core/io.py read_design_unit error path untested
-
-The core/io.py read_design_unit path that turns MoleculeReadError into MoleculeParseError("Could not read design unit.") is untested; only the bad base64 case is covered.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 9
-
 # 2026-12-13: MolGrid depict_orientation docstring names oedepict constants
 
 The grid.py depict_orientation docstring still names oedepict.OEDepictOrientation_* values.
@@ -87,42 +69,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 Record in spec section 14 that rdpolars write_molecule_csv with smiles_column == molecule_column keeps the SMILES, which fixes an oepolars defect not in F4's list.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 46
-
-# 2026-12-13: No test that import cnotebook leaves DataFrame packages unimported
-
-No cnotebook test asserts that import cnotebook leaves the DataFrame packages unimported (a reviewer probe confirms it today).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 48
-
-# 2026-12-13: No real-provider tests of copy_molecules and make_display_column
-
-There are no real-provider tests of FrameProvider.copy_molecules and make_display_column (copy independence, index, token, metadata, None rows). The Task 49-50 adapters exercise them; check coverage.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 48
-
-# 2026-12-13: pandas adapter tests are weak
-
-test_attach_is_idempotent returns early on _ATTACHED and never re-registers; the rd display-column tests do not check index or cnotebook_depictions metadata; the copy test does not check that the copy took over the source settings.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 49
-
-# 2026-12-13: Mixed-toolkit highlight_using_column guard untested
-
-The highlight_using_column toolkit check and the explicit-names branch of _columns have no mixed-frame test; polars QueryType rendering is classified but never rendered in a test; and the old no-_dataframe_column_contexts assertion was dropped with the deleted attach test.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 50
-
-# 2026-12-13: Contract-test helper duplication and untested fallbacks
-
-The _installed ValueError helper is copied in three test files (conftest candidate), the _render_polars provider-less fallback is untested, and the full suite shows 13 pre-existing test_rdkit_render.py TestBounds warnings.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 51
-
-# 2026-12-13: Packaging test computes extra only for an is-None check
-
-test_built_metadata_carries_the_extras computes `extra` only for an is-None check and then re-evaluates each marker; it also uses local imports.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 53
 
 # 2026-12-13: CI leak detection and browser rows
 

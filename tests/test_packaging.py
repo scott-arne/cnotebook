@@ -5,7 +5,10 @@ are exact rather than existence checks: an entry that is dropped, added or re-fl
 in this suite rather than in a job that only runs on a tag.
 """
 
+import email.parser
 import glob
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -121,10 +124,6 @@ def test_description_and_keywords_name_both_toolkits():
 
 def test_built_metadata_carries_the_extras(tmp_path):
     """The METADATA setuptools builds has the same requirement sets as the table above."""
-    import email.parser
-    import subprocess
-    import sys
-
     # Python 3.12+ environments do not ship setuptools unless something installs it.
     pytest.importorskip("setuptools")
     code = ("import sys; from setuptools import build_meta; "
@@ -138,13 +137,11 @@ def test_built_metadata_carries_the_extras(tmp_path):
     base = []
     for line in metadata.get_all("Requires-Dist") or []:
         req = Requirement(line)
-        extra = next((m for m in _EXTRAS if req.marker is not None and req.marker.evaluate({"extra": m})), None)
-        if extra is None:
+        extras = [name for name in _EXTRAS if req.marker is not None and req.marker.evaluate({"extra": name})]
+        if not extras:
             base.append(req.name)
-            continue
-        for name in _EXTRAS:
-            if req.marker.evaluate({"extra": name}):
-                by_extra.setdefault(name, {})[canonicalize_name(req.name)] = str(req.specifier)
+        for name in extras:
+            by_extra.setdefault(name, {})[canonicalize_name(req.name)] = str(req.specifier)
     assert base == []
     assert set(metadata.get_all("Provides-Extra") or []) == set(_EXTRAS)
     for name, expected in _EXTRAS.items():

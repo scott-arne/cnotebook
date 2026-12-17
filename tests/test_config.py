@@ -389,6 +389,9 @@ def test_invalid_engine_in_config_warns(fresh_config, tmp_path, monkeypatch):
     with pytest.warns(CNotebookWarning, match="render.engine"):
         cfg = fresh_config.load_config()
     assert cfg.engine is None
+    from cnotebook import engines
+
+    assert engines.engine_preference() == "auto"
 
 
 def test_configure_engine(fresh_config, monkeypatch):
