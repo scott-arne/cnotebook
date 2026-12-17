@@ -193,8 +193,8 @@ def main(argv: list[str] | None = None) -> int:
     for number, (name, smiles) in enumerate(parity_corpus(), start=1):
         oemol, rdmol = shared_pair(smiles)
         if args.png:
-            # OpenEye draws an oversampled PNG into the top-left corner of the larger
-            # canvas without scaling it, so the strips use logical-size PNGs.
+            # Entry 106 is fixed (OpenEye PNGs are drawn full size), so this is not a
+            # workaround: the strips show both engines at logical size, as a notebook does.
             pctx = CNotebookContext(image_format="png", device_pixel_ratio=1.0)
             _write_png_strip(args.out / f"{number:02d}-{_slug(name)}.png",
                              [render_molecule(mol, format="png", ctx=pctx) for mol in (oemol, rdmol)],

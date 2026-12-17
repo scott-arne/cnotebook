@@ -1,9 +1,3 @@
-# 2026-12-13: Golden tests do not isolate the environment
-
-tests/test_golden.py produces fixture renders in-process without setting CNOTEBOOK_CONFIG or clearing CNOTEBOOK_ENGINE and the display mode variables, which scripts/golden.py (main() and _isolated_env) both do. The plan mandated it; whether to change it is the user's call.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 1
-
 # 2026-12-13: overlay_default and overlay_ball_and_stick goldens are identical
 
 The overlay_default and overlay_ball_and_stick golden files are byte-identical. This is accurate 4.x behaviour, but the two goldens then pin nothing distinct.
@@ -178,12 +172,6 @@ apply_style's _quiet_toolkit swaps the global OEThrow level around SetMargins, s
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 15
 
-# 2026-12-13: prepare_2d fails on an unsanitized molecule with suppress_hydrogens=False
-
-prepare_2d with suppress_hydrogens=False raises RuntimeError on an unsanitized but valid molecule, because no ring or valence perception happens before _depiction_hydrogen_atoms (cnotebook/engines/rdkit/depict.py:93-107).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 17
-
 # 2026-12-13: prepare_2d docstring breaks the reST field list
 
 The prepare_2d docstring places the sanitization/AddCoords paragraph between the :param fields and :returns:, breaking the reST field list (cnotebook/engines/rdkit/depict.py:78-83). Fix is a 6-line move.
@@ -238,33 +226,15 @@ The subprocess phenol margin test (tests/test_openeye_style.py test_large_margin
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
 
-# 2026-12-13: Linear and tiny molecules get RDKit canvases unlike OpenEye's
-
-Perfectly linear molecules get a tall thin RDKit canvas from RDKit's 2-unit flat-axis fit: CC at fixed scale is 28x50 versus OpenEye 56x63, and auto_scale width=300 gives 300x560 versus 300x77. H2 is 32x8 on RDKit versus 56x63 on OpenEye. A near-flat axis (span under 0.2 px, non-zero) reserves two bond lengths, and non-degenerate canvases grow 1-3 px with auto_scale bonds about 1.5% shorter from stroke padding (cnotebook/engines/rdkit/render.py measure_structure, :76-90). Check against the Task 57 canvas calibration.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
-
 # 2026-12-13: RDKit logs a hydrogen warning for [H]
 
 RDKit logs "not removing hydrogen atom without neighbors" to stderr for [H] under hydrogen suppression; the RDKit logger output is visible in notebooks (cnotebook/engines/rdkit/depict.py prepare_2d).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
 
-# 2026-12-13: NaN coordinates now raise ValueError in measure_structure
-
-A molecule reaching measure_structure with NaN coordinates now raises ValueError instead of rendering blank; per-cell reporting of that error was not checked (cnotebook/engines/rdkit/render.py measure_structure).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
-
 # 2026-12-13: KNOWN_GAPS table in tests/parity.py is loosely validated
 
 The KNOWN_GAPS scale list is a bracketed prefix parsed by regex, and no test checks that gap names exist in parity_corpus() (all 50 corpus entries parse today). The tuples also mix quoting styles (tests/parity.py:188-245,438-445).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 19
-
-# 2026-12-13: Parity gallery renders highlighted output only as SVG
-
-The parity gallery renders highlighted output only as SVG, not PNG, while spec C4 asks for both (scripts/parity_gallery.py:65). Check before the highlighted-gallery review.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 19
 
@@ -279,18 +249,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 The marimo _mime_ test asserts only "max-width:none" (tests/test_rdkit_notebook.py:208-217).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 20
-
-# 2026-12-13: Highlighted RDKit highlights use COLOR style differently from OpenEye
-
-The COLOR style (DEFAULT under the openeye preset) still sets highlight_atoms and atom_radii, so RDKit draws filled discs where OpenEye only recolours (cnotebook/engines/rdkit/highlight.py:303-311). COLOR-recoloured bonds are also about 0.2 px at default size against OpenEye's 1.5x normal width (brief multiplier 2; HIGHLIGHT_DEFAULTS). Calibrate against the parity gallery.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 23
-
-# 2026-12-13: RDKit highlight options are drawing-wide
-
-The last rule's style sets drawing-wide highlight options, and any lasso rule lassos every highlight because RDKit draws them in a single call (cnotebook/engines/rdkit/highlight.py:302). Document this in the highlighting guide.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 23
 
 # 2026-12-13: RDKit highlight style tests are shallow
 
@@ -430,12 +388,6 @@ The parity bond_length metric multiplies both sides by the same median, so the m
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
 
-# 2026-12-13: Fixed scale with width and height skips the non-finite check
-
-With a fixed scale and both width and height set, rendering returns before _measure, so the non-finite-coordinate ValueError no longer fires from layout on that path (cnotebook/engines/rdkit/render.py:197-199).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
-
 # 2026-12-13: Lexicographic tuple comparison in a render test
 
 `(w, h) > (50, 50)` is a lexicographic tuple comparison and passes on width alone (tests/test_rdkit_render.py:1089).
@@ -445,24 +397,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 # 2026-12-13: Square-vs-50px floor switch is hand-fitted
 
 The square-versus-50px floor switch is hand-fitted and mismatches near the switch at non-default scales (OCCO, CC(C)O; n-methylpyridinium at 0.6 is -10.7%) (cnotebook/engines/rdkit/render.py:393). Floor choice can differ near OpenEye's switch point at non-default sizes.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
-
-# 2026-12-13: Ferrocene and cisplatin canvas gaps not investigated
-
-Ferrocene canvas gaps (-16.7% and -19.6%) and cisplatin (-8.1%) are attributed only to "(label placement)" in KNOWN_GAPS; the cause was not investigated (tests/parity.py).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
-
-# 2026-12-13: Structures with large label boxes draw 2-8% smaller on RDKit
-
-RDKit draws structures with large label boxes 2-8% smaller in the fitted panel (glycine-zwitterion, tartaric-acid, omeprazole); these are recorded as "label boxes" gaps. Fixing them needs an explicit RDKit scale.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
-
-# 2026-12-13: CCN at scale 0.6 regressed from the uniform label pad
-
-CCN at 0.6 regressed from +3.8% to +5.7% after the uniform 0.1 em label pad (the NH2 glyph already reaches past OpenEye's box) (tests/test_rdkit_render.py _RULE_DOCUMENTED).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
 
@@ -481,12 +415,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 # 2026-12-13: AutoScale and fixed-scale placement is unasserted and off by a few px
 
 AutoScale placement is unasserted and up to 23 px off for single atoms and flat molecules, and five AutoScale cases moved 2-4 px further from OpenEye (CO auto, nickel-tetracarbonyl, cisplatin, cholesterol 1.5). Fixed-scale placement at 1.5 is off by up to 4.1 px (morphine, testosterone, cholesterol, Na+), with no assertion beyond the 18 placement cases. RDKitDisplay._drawer also draws twice when _placement_shift is nonzero (performance only) (cnotebook/engines/rdkit/display.py _placement_shift, render.py _anchor).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
-
-# 2026-12-13: Parity gallery not regenerated since fix round 1
-
-The parity gallery has not been regenerated since fix round 1; regenerate it before reviewing the highlighted gallery.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
 
@@ -604,12 +532,6 @@ design_unit_image checks the capability before the object kind (cnotebook/core/r
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
 
-# 2026-12-13: Docs pages show only OpenEye
-
-docs quickstart.rst, rendering.rst, molgrid.rst and c3d.rst are unchanged and show only OpenEye; add RDKit examples (spec I2 existing-pages rule).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
-
 # 2026-12-13: RDKit logs unrecognized bond type for some SMARTS query molecules
 
 RDKit logs "unrecognized bond type" to stderr when rendering some SMARTS query molecules (for example `[#6]-[#7,#8]`). Silence or redirect RDKit's logger around query display.
@@ -625,12 +547,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 # 2026-12-13: pandas_available true when a provider was disabled as too old
 
 get_env().pandas_available is true when a provider package is installed but cnotebook disabled it as too old.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
-
-# 2026-12-13: OpenEye HiDPI PNG draws the molecule at 1x in the top-left quarter
-
-OpenEye 2026.1 PNG output at the default device_pixel_ratio 2.0 draws the molecule at 1x in the top-left quarter of the image (reviewer probe: canvas 156x126, drawing bbox 2,10,73,61). Pre-existing in 4.x and on master; not fixed on this branch so that OpenEye output stays byte-identical.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md final review
 
@@ -691,12 +607,6 @@ Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperp
 # 2026-12-15: RDKit highlight example uses the default context
 
 The single-molecule highlight cell of examples/rdkit/01-basics/rdkit_pandas_jupyter.ipynb (cell 7) calls highlight_smarts with the default context, so its image lacks the 250x250 size and atom-index labels the OpenEye cell inherits from its options.
-
-Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 2
-
-# 2026-12-15: Derived style in the RDKit display-options example has no visible effect
-
-examples/rdkit/01-basics/rdkit_pandas_jupyter.ipynb cell 5 derives a style from get_style("openeye") as the brief asked, but RDKit atom notes cannot be coloured through a style, so nothing changes visibly and the cell comment overstates what the style does.
 
 Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 2
 
