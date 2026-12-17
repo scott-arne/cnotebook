@@ -272,10 +272,21 @@ def _label_boxes(mol: Chem.Mol, drawer: Any, glyphs: dict[int, list[tuple[float,
         if index in custom:
             x0, x1, y0, y1 = _openeye_label_box(custom[index], 0, 0, 0, "E", font)
         else:
-            x0, x1, y0, y1 = _openeye_label_box(atom.GetSymbol(), atom.GetTotalNumHs(), atom.GetFormalCharge(),
+            x0, x1, y0, y1 = _openeye_label_box(atom.GetSymbol(), _hydrogen_count(atom), atom.GetFormalCharge(),
                                                 atom.GetIsotope(), _hydrogen_side(mol, atom), font)
         boxes[index] = (centre.x + x0 * font, centre.x + x1 * font, centre.y + y0 * font, centre.y + y1 * font)
     return boxes
+
+
+def _hydrogen_count(atom: Chem.Atom) -> int:
+    """The atom's hydrogens, counting none implicit when its valence was never computed.
+
+    prepare_2d leaves a query molecule unsanitized, so its atoms have no property cache.
+    RDKit 2025.09 then raises (and logs) in ``GetTotalNumHs``; 2026.09 counts only the
+    explicit hydrogens of such query atoms. Reading the explicit count directly gives
+    2026.09's result on both without computing a cache.
+    """
+    return atom.GetNumExplicitHs() if atom.NeedsUpdatePropertyCache() else atom.GetTotalNumHs()
 
 
 def _text_em(text: str, size: float = 1.0) -> float:

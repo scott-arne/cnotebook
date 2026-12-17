@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - RDKit auto scale with both a width and a height set fits the structure to the side that limits it, to the pixel; with one side set it no longer stops a pixel short for some molecules (ethanol)
 - Aligning an RDKit display keeps the width, height and layout options a callback set, follows the context as it was when the display was built, and no longer refits the structure when bond width scaling is on
 - RDKit no longer prints "not removing hydrogen atom without neighbors" for `[H]` or "unrecognized bond type" for some SMARTS query molecules
+- Rendering a SMARTS query molecule no longer raises on RDKit 2025.09
 
 ## [5.2.0] - 2026-12-16
 
