@@ -175,7 +175,17 @@ class RDKitDisplay:
         return text.encode("utf-8")
 
     def _drawer(self, image_format: str, scale: float = 1.0) -> Any:
-        """The finished RDKit drawer; ``GetDrawCoords`` on it gives the drawn atom centres."""
+        """The finished RDKit drawer; ``GetDrawCoords`` on it gives the drawn atom centres.
+
+        With a placement the structure is drawn once to measure its ink and, when that ink
+        needs moving, a second time at the shifted offset. The shift is cached per scale, so
+        repeat draws of this display at that scale draw once. That is all the cache saves:
+        the first draw still draws twice, and :meth:`Depiction.render` draws a fresh
+        ``render_target`` copy whose cache is empty, so it draws twice on every call; only
+        a held display drawn repeatedly saves. MolGrid draw counts are unchanged. The
+        measuring pass stays because the shift is measured in device pixels, and a pass at
+        another scale rounds differently.
+        """
         values = self.draw_options
         margin_x = float(values["marginX"])
         margin_y = float(values["marginY"])
@@ -246,6 +256,10 @@ class RDKitDisplay:
         a callback that invalidated the measurement, highlights); the scale is then read from
         the atom centres of an actual drawing, so it is the one RDKit draws at. RDKit never
         draws above ``fixedBondLength``, so the result is at most ``bond_px``.
+
+        The measured scale is cached on this display, so one display draws once to read it,
+        however often it is asked. A ``Depiction.render`` works on a fresh ``render_target``
+        copy with an empty cache and does not benefit; the first read still costs a draw.
         """
         if self._ink_fits(self.width, self.height - self.title_band()):
             return self.bond_px
