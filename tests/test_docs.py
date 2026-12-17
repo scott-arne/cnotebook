@@ -1,6 +1,8 @@
 """Checks that guard the documented API against the shipped one."""
 
 import re
+import subprocess
+import sys
 import textwrap
 from pathlib import Path
 
@@ -221,7 +223,11 @@ def test_rdkit_query_column_example_runs():
         if line.strip() and not line.startswith("        "):
             break
         lines.append(line)
-    namespace: dict = {}
-    exec(textwrap.dedent("\n".join(lines)), namespace)  # noqa: S102 - the documented example under test
-    assert str(namespace["queries"]["Query"].dtype) == "rdquery"
-    assert len(namespace["queries"]) == 2
+    # A fresh interpreter, because pandas keeps one .chem accessor per session: when an
+    # earlier test has imported oepandas, its accessor would make an OpenEye query column.
+    script = textwrap.dedent("\n".join(lines)) + '\nprint(queries["Query"].dtype, len(queries))\n'
+    result = subprocess.run(
+        [sys.executable, "-c", script], cwd=_REPO_ROOT, capture_output=True, text=True, timeout=300, check=False
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["rdquery", "2"]
