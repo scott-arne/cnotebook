@@ -174,13 +174,6 @@ def _compute_coords(mol: Chem.Mol) -> None:
 def prepare_2d(mol: Chem.Mol, options: PrepareOptions) -> Chem.Mol:
     """Return a copy of *mol* ready for 2D depiction; *mol* is never modified.
 
-    :param mol: Source molecule or query.
-    :param options: Preparation options. ``clear_coords=True`` always recomputes the
-        coordinates; ``False`` and ``None`` keep existing 2D coordinates and compute them
-        when the molecule has none or only 3D ones (as OpenEye does). Only freshly computed
-        coordinates get the default orientation. ``preserve_type`` changes nothing: RDKit
-        has one molecule class.
-
     Molecules that fail sanitization (and empty ones) skip the steps that need a
     sanitized molecule (hydrogen suppression, depiction hydrogens, wedging) but still get
     coordinates and orientation, as in OpenEye. Coordinates come from
@@ -189,6 +182,13 @@ def prepare_2d(mol: Chem.Mol, options: PrepareOptions) -> Chem.Mol:
     to molecules without heavy atoms (``[H][H]``); those fall back to
     ``rdDepictor.Compute2DCoords`` and, should that also give NaN, to a row along x, so
     the prepared copy always has finite coordinates.
+
+    :param mol: Source molecule or query.
+    :param options: Preparation options. ``clear_coords=True`` always recomputes the
+        coordinates; ``False`` and ``None`` keep existing 2D coordinates and compute them
+        when the molecule has none or only 3D ones (as OpenEye does). Only freshly computed
+        coordinates get the default orientation. ``preserve_type`` changes nothing: RDKit
+        has one molecule class.
     :returns: The prepared copy.
     """
     work = Chem.Mol(mol)

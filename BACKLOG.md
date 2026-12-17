@@ -1,38 +1,14 @@
-# 2026-12-13: MolGrid depict_orientation docstring names oedepict constants
-
-The grid.py depict_orientation docstring still names oedepict.OEDepictOrientation_* values.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 10
-
-# 2026-12-13: prepare_2d docstring breaks the reST field list
-
-The prepare_2d docstring places the sanitization/AddCoords paragraph between the :param fields and :returns:, breaking the reST field list (cnotebook/engines/rdkit/depict.py:78-83). Fix is a 6-line move.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 17
-
 # 2026-12-13: Aligning an existing display changes the picture on RDKit only
 
 Aligning an existing display changes the picture on RDKit (the display is re-laid out) but not on OpenEye (display atoms unchanged, 4.x behaviour). This known engine difference should be documented or settled.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 24
 
-# 2026-12-13: SMARTS query molecules fingerprint to None
-
-SMARTS query molecules now fingerprint to None unless a copy sanitizes; this affects only a direct engine call (cnotebook/engines/rdkit/fingerprints.py:84).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 25
-
 # 2026-12-13: Engines differ on an unreadable first SDF record
 
 OpenEye load_molecule still returns a later record when the first SDF record is unreadable, whereas RDKit now raises (cnotebook/engines/openeye/__init__.py:46, documented in Engine.read).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 26
-
-# 2026-12-13: _coerce_item docstring lacks :param: and :returns:
-
-The _coerce_item docstring has no :param: or :returns: fields (cnotebook/grid/grid.py:206).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 27
 
 # 2026-12-13: RDKit halos ignore bond_width_scaling
 
@@ -63,12 +39,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 A callback that swaps in a much larger labelled molecule can still put ink past the canvas through RDKit's own fit (fixed font, shrinking bonds), as the existing too-small-canvas fallback does (cnotebook/engines/rdkit/display.py).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
-
-# 2026-12-13: Spec section 14 note on rdpolars write_molecule_csv
-
-Record in spec section 14 that rdpolars write_molecule_csv with smiles_column == molecule_column keeps the SMILES, which fixes an oepolars defect not in F4's list.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 46
 
 # 2026-12-13: Highlighting shrinks the RDKit structure 6-17%
 

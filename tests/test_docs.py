@@ -231,3 +231,20 @@ def test_rdkit_query_column_example_runs():
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.split() == ["rdquery", "2"]
+
+
+def test_docstring_fields_for_stage_six_text():
+    """The MolGrid, _coerce_item, prepare_2d and make_fingerprint docstrings keep valid reST fields."""
+    pytest.importorskip("rdkit")
+    import inspect
+
+    from cnotebook.engines.rdkit import depict, fingerprints
+    from cnotebook.grid import grid
+
+    orientation = inspect.getdoc(grid.MolGrid.__init__).split(":param depict_orientation:")[1]
+    assert "oedepict" not in orientation.split(":param max_heavy_atoms:")[0]
+    coerce = inspect.getdoc(grid._coerce_item)
+    assert ":param item:" in coerce and ":returns:" in coerce
+    prepare = inspect.getdoc(depict.prepare_2d).splitlines()
+    assert prepare.index(next(line for line in prepare if line.startswith(":returns:"))) == len(prepare) - 1
+    assert "query molecule" in inspect.getdoc(fingerprints.make_fingerprint)

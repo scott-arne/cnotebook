@@ -217,7 +217,11 @@ def _static_asset(name: str) -> str:
 
 
 def _coerce_item(item: Any) -> Any:
-    """A SMILES string becomes a molecule of the default engine (spec D8); anything else is kept."""
+    """A SMILES string becomes a molecule of the default engine (spec D8); anything else is kept.
+
+    :param item: A molecule, a query object or a SMILES string.
+    :returns: The molecule of the default engine for a string; any other item unchanged.
+    """
     if isinstance(item, str):
         return default_engine().from_smiles(item)
     return item
@@ -334,8 +338,10 @@ class MolGrid:
             images. Card labels remain controlled by ``title``.
         :param depict_orientation: Preferred 2D depiction orientation. Defaults
             to :data:`BEST_FIT_ORIENTATION`, which prepares each molecule in
-            whichever orientation renders largest in the card. Pass an explicit
-            ``oedepict.OEDepictOrientation_*`` value to force one orientation.
+            whichever orientation renders largest in the card. Pass an
+            ``Orientation`` member, its name (``"horizontal"``, ``"vertical"``,
+            ``"default"``, ``"square"``) or an ``OEDepictOrientation_*`` integer
+            to force one orientation.
         :param max_heavy_atoms: Maximum heavy atom count to render, or None.
         :param select: Enable selection checkboxes.
         :param information: Enable the per-card information button.
