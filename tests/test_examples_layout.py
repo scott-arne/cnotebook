@@ -4,8 +4,7 @@ The OpenEye and RDKit examples live in two mirrored trees. A file's name starts 
 its engine (``openeye_`` or ``rdkit_``), so the name says which toolkit a notebook uses
 when it is open in Jupyter Lab; without that prefix the two trees have the same
 relative paths. These tests read the files only; they need no kernel, no marimo and no
-OpenEye license, so they run in every pytest job. The RDKit per-pair checks skip
-until the RDKit counterpart of an example exists.
+OpenEye license, so they run in every pytest job.
 """
 
 import ast
@@ -193,14 +192,13 @@ def openeye_imports(path: Path) -> list[str]:
 
 
 def _rdkit_counterpart(rel: str) -> Path:
-    """Locate the RDKit copy of an example, skipping the test while it is missing.
+    """Locate the RDKit copy of an example.
 
     :param rel: Example path relative to an engine directory.
     :returns: The path of the RDKit example.
     """
     path = ENGINE_DIRS["rdkit"] / engine_path("rdkit", rel)
-    if not path.is_file():
-        pytest.skip(f"examples/rdkit/{engine_path('rdkit', rel)} not written yet")
+    assert path.is_file(), f"examples/rdkit/{engine_path('rdkit', rel)} is missing"
     return path
 
 

@@ -128,7 +128,7 @@ def _(mo):
 
     * A row of buttons under the toolbar, one per cluster label (unique values of "Cluster" in the above DataFrame), each with its member count
     * Click a label to show only that cluster and click it again to deselect it; select several labels to see the union of those clusters
-    * If you "Select All" in the "..." menu while filtering on a cluster (or clusters), it will only select from what is filtered.
+    * If you "Select all" in the toolbar while filtering on a cluster (or clusters), it will only select from what is filtered.
 
     /// note |
     The grid does not save state between notebook executions. You'll lose your previous selections and filtering state when the notebook is restarted. Remember to save them! It is possible that this will be enabled in a future update.

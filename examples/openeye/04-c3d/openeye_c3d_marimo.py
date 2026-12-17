@@ -79,7 +79,7 @@ def _(C3D, design_unit_path, du, mo, set_pick):
         .add_design_unit(du, name="complex")
         .set_preset("sites")
         .set_ui(sidebar=True, menubar=True, console=True)
-        .zoom_to("resn 502")
+        .zoom_to("resi 502")
     )
 
     # Register the callback before displaying; this creates the widget and freezes the
@@ -131,7 +131,7 @@ def _(mo):
 
 @app.cell
 def _(mo):
-    zoom_button = mo.ui.run_button(label="Run: zoom resn 502")
+    zoom_button = mo.ui.run_button(label="Run: zoom resi 502")
     zoom_button
     return (zoom_button,)
 
@@ -140,7 +140,7 @@ def _(mo):
 async def _(mo, viewer, zoom_button):
     mo.stop(not zoom_button.value, mo.md("*Press the button to zoom the viewer to the ligand.*"))
 
-    _result = await viewer.execute("zoom resn 502")
+    _result = await viewer.execute("zoom resi 502")
 
     # output is the terminal's lines, so join them; an indented fence inside a
     # triple-quoted mo.md would be dedented into the surrounding markdown

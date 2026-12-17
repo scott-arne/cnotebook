@@ -376,7 +376,7 @@ def _(mo):
 def _(df_with_count, pl):
     # Add a SMARTS column with patterns
     df_with_smarts = df_with_count.with_columns(
-        pl.lit(["cc", "cnc", "ncn"]).alias("SMARTS")
+        pl.Series("SMARTS", [("cc", "cnc", "ncn")[i % 3] for i in range(df_with_count.height)])
     )
     df_with_smarts.head()
     return (df_with_smarts,)

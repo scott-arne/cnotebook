@@ -8,7 +8,8 @@ app = marimo.App(width="medium")
 def _():
     import marimo as mo
     import cnotebook
-    from cnotebook import highlight_smarts, molgrid
+    from cnotebook import molgrid
+    from cnotebook.helpers import create_structure_highlighter
     from cnotebook.context import render_options
     from cnotebook.render import make_depiction
     import pandas as pd
@@ -23,7 +24,7 @@ def _():
         Descriptors,
         EXAMPLES_DIRECTORY,
         cnotebook,
-        highlight_smarts,
+        create_structure_highlighter,
         make_depiction,
         mo,
         molgrid,
@@ -93,19 +94,19 @@ def _(cnotebook, make_depiction, pyrimidine):
             _atom.SetProp("atomNote", str(_atom.GetIdx()))
 
     # Set the depiction options: a 250x250 canvas the structure fills, in the OpenEye style
-    _opts = cnotebook.cnotebook_context.get().copy()
-    _opts.width = 250
-    _opts.height = 250
-    _opts.auto_scale = True
-    _opts.set_style("openeye")
-    _opts.add_callback(_label_atom_indices, engine="rdkit")
+    opts = cnotebook.cnotebook_context.get().copy()
+    opts.width = 250
+    opts.height = 250
+    opts.auto_scale = True
+    opts.set_style("openeye")
+    opts.add_callback(_label_atom_indices, engine="rdkit")
 
     # Create the display object (make_depiction calculates 2D coordinates on a copy of the molecule)
-    _disp = make_depiction(pyrimidine, ctx=_opts).display
+    _disp = make_depiction(pyrimidine, ctx=opts).display
 
     # Display the molecule
     _disp
-    return
+    return (opts,)
 
 
 @app.cell
@@ -117,10 +118,12 @@ def _(mo):
 
 
 @app.cell
-def _(highlight_smarts, pyrimidine):
-    # Highlight the aromatic N-C-N in the molecule, with light blue stick highlighting
-    # on every match; highlight_smarts works on a depiction copy of the molecule
-    _disp = highlight_smarts(pyrimidine, smarts="ncn", style="stick", color="#a0a0ff")
+def _(create_structure_highlighter, make_depiction, opts, pyrimidine):
+    # Highlight the aromatic N-C-N in the molecule, with light blue stick highlighting on every match.
+    # The highlighter is a callback, so the 250x250 canvas and atom-index labels from `opts` still apply.
+    _highlight_opts = opts.copy()
+    _highlight_opts.add_callback(create_structure_highlighter("ncn", color="#a0a0ff", style="stick"), engine="rdkit")
+    _disp = make_depiction(pyrimidine, ctx=_highlight_opts).display
 
     # Display the molecule
     _disp
