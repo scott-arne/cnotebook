@@ -82,12 +82,6 @@ In examples/rdkit/02-molgrid/rdkit_molgrid_jupyter.ipynb the IUPAC Name column b
 
 Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 5
 
-# 2026-12-15: rdpandas/rdpolars read_sdf warns about a Title tag collision
-
-Reading examples/assets/two_series.sdf with rdpandas or rdpolars read_sdf logs "SD tag 'Title' collides with the generated column 'Title'" and adds an empty "Title (SD tag)" column; both RDKit cluster notebooks carry the warning as stderr output. The behaviour is in rdpandas/rdpolars (pandas_extensions.py:572).
-
-Source: [docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md](docs/hyperpowers/specs/2026-12-15-examples-rdkit-design.md), docs/hyperpowers/plans/2026-12-15-examples-rdkit.md, Task 6
-
 # 2026-12-15: Home-directory paths in committed example files
 
 examples/openeye/04-c3d/openeye_c3d_jupyter.ipynb saves stderr with an absolute path to an old worktree's convert.py under the user's home directory, and examples/assets/5FQD_ligand.sdf:140 and 6XK9_ligand.sdf:144 also carry home paths. All predate this branch; scrub them in a separate commit.
