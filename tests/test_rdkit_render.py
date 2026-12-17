@@ -256,6 +256,12 @@ class TestBounds:
         with pytest.warns(Warning, match="title_height"):
             _display(style=OPENEYE.derive("warn-title-low", title_height=2))
 
+    def test_title_height_warning_does_not_name_openeye(self):
+        with pytest.warns(Warning, match="title_height") as record:
+            _display(style=OPENEYE.derive("warn-title-text", title_height=88))
+        assert "OpenEye" not in str(record[0].message)
+        assert "percent range supported; using 25.0" in str(record[0].message)
+
     @pytest.mark.parametrize(("height", "bound"), [(1, TITLE_HEIGHT_RANGE[0]), (88, TITLE_HEIGHT_RANGE[1])])
     def test_title_height_clamps_both_ends(self, height, bound):
         """A title height outside the range gives the layout of the nearest bound."""

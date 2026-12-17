@@ -57,6 +57,15 @@ def _style_fields(display: RDKitDisplay) -> tuple[HighlightStyle, Mapping[str, A
     return style.highlight_style, style.engine_overrides.get("rdkit", {})
 
 
+def _whole_multiplier(key: str, value: float) -> int:
+    """Round a width multiplier to the whole number RDKit's binding accepts, warning once if it was fractional."""
+    whole = round(value)
+    if value != whole:
+        warn_once(f"rdkit-whole-multiplier-{key}-{value}",
+                  f"{key} {value} must be a whole number for RDKit's drawing; using {whole}")
+    return whole
+
+
 def _setting(display: RDKitDisplay, key: str) -> float:
     overrides = _style_fields(display)[1]
     return float(overrides.get(key, HIGHLIGHT_DEFAULTS[key]))
@@ -188,7 +197,7 @@ def _apply_highlight(display: RDKitDisplay, rule: Highlight) -> None:
         options: dict[str, Any] = {
             "continuousHighlight": False,
             "fillHighlights": False,
-            "highlightBondWidthMultiplier": int(_setting(display, "color_bond_width_multiplier")),
+            "highlightBondWidthMultiplier": _whole_multiplier("color_bond_width_multiplier", _setting(display, "color_bond_width_multiplier")),
             "circleAtoms": False,
             "scaleHighlightBondWidth": bool(display.draw_options.get("scaleBondWidth", False)),
         }
@@ -197,7 +206,8 @@ def _apply_highlight(display: RDKitDisplay, rule: Highlight) -> None:
         options = {
             "continuousHighlight": True,
             "fillHighlights": True,
-            "highlightBondWidthMultiplier": int(_setting(display, "highlight_bond_width_multiplier")),
+            "highlightBondWidthMultiplier": _whole_multiplier(
+                "highlight_bond_width_multiplier", _setting(display, "highlight_bond_width_multiplier")),
             "circleAtoms": True,
             # RDKit's continuous halos come out misshapen unless their width follows its scale.
             "scaleHighlightBondWidth": True,
@@ -437,7 +447,7 @@ def _draw_pass(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, drawing: _P
 
     if drawing.multi:
         # RDKit's binding accepts only integer line-width multipliers here (probed on 2026.09)
-        widths = {idx: round(v) for idx, v in display.bond_width_multipliers.items()}
+        widths = {idx: _whole_multiplier("bond_width_multipliers", v) for idx, v in display.bond_width_multipliers.items()}
         drawer.DrawMoleculeWithHighlights(
             display.mol, "",
             {i: [_CLEAR if clear_highlights else c.to_floats() for c in colors] for i, colors in drawing.atoms.items()},

@@ -231,12 +231,24 @@ class Style:
         missing = sorted(set(PLACEHOLDER_KEYS) - set(self.placeholder_colors))
         if missing:
             raise ValueError(f"placeholder_colors is missing {', '.join(missing)}")
+        unknown = sorted(set(self.placeholder_colors) - set(PLACEHOLDER_KEYS))
+        if unknown:
+            raise ValueError(
+                f"placeholder_colors has unknown key(s): {', '.join(unknown)}; "
+                f"known keys: {', '.join(PLACEHOLDER_KEYS)}"
+            )
+        for field_name in ("placeholder_colors", "atom_colors"):
+            for key, value in getattr(self, field_name).items():
+                if not isinstance(value, Color):
+                    raise ValueError(f"{field_name} values must be Color (got {value!r} for {key!r})")  # noqa: TRY004
         # Frozen dataclasses only allow assignment through object.__setattr__.
         object.__setattr__(self, "atom_colors", MappingProxyType(dict(self.atom_colors)))
         object.__setattr__(self, "placeholder_colors", MappingProxyType(dict(self.placeholder_colors)))
-        object.__setattr__(self, "engine_overrides", MappingProxyType(
-            {k: MappingProxyType(dict(v)) for k, v in self.engine_overrides.items()}
-        ))
+        object.__setattr__(self, "engine_overrides", _freeze(self.engine_overrides))
+
+    def __hash__(self) -> int:
+        # Hash by name only: the mapping fields are not hashable, and equal styles share a name.
+        return hash(self.name)
 
     def derive(self, name: str, **changes: Any) -> Style:
         """Return a copy named *name* with *changes* applied.
@@ -272,6 +284,17 @@ class Style:
         return dataclasses.replace(self, name=name, **values)
 
 
+def _freeze(value: Any) -> Any:
+    """Copy *value* into read-only containers at every level."""
+    if isinstance(value, Mapping):
+        return MappingProxyType({k: _freeze(v) for k, v in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze(v) for v in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_freeze(v) for v in value)
+    return value
+
+
 _REGISTRY: dict[str, Style] = {}
 
 
@@ -291,6 +314,16 @@ def register_style(style: Style, *, replace: bool = False) -> None:
     if style.name in _REGISTRY and not replace:
         raise ValueError(f"Style {style.name!r} is already registered; pass replace=True to replace it")
     _REGISTRY[style.name] = style
+
+
+def _unregister_style(name: str) -> None:
+    """Remove the style registered as *name*; an unknown name is ignored.
+
+    :raises ValueError: If *name* is a built-in style.
+    """
+    if name in BUILTIN_STYLES:
+        raise ValueError(f"The built-in style {name!r} cannot be unregistered")
+    _REGISTRY.pop(name, None)
 
 
 def get_style(name_or_style: str | Style) -> Style:

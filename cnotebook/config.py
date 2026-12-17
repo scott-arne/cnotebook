@@ -16,7 +16,7 @@ from cnotebook.core.context import (
 )
 from cnotebook.core.errors import warn
 from cnotebook.core.vocabulary import IMAGE_FORMATS
-from cnotebook.styles import get_style, list_styles, register_style
+from cnotebook.styles import Style, _unregister_style, get_style, list_styles, register_style
 
 UNSET: Any = object()
 """Sentinel default for constructor parameters that resolve through :func:`resolve`."""
@@ -138,8 +138,8 @@ def _render_section(raw: Any, source: str) -> dict[str, Any]:
     return accepted
 
 
-_CONFIG_STYLES: set[str] = set()
-"""Names of styles registered from a config file, which a reload may replace."""
+_CONFIG_STYLES: dict[str, Style] = {}
+"""Styles registered from a config file by name, which a reload may replace or drop."""
 
 
 def _styles_section(raw: Any, source: str) -> None:
@@ -169,7 +169,7 @@ def _styles_section(raw: Any, source: str) -> None:
             warn(f"{where} skipped: {exc}")
             continue
         register_style(style, replace=True)
-        _CONFIG_STYLES.add(name)
+        _CONFIG_STYLES[name] = style
 
 
 def load_config(path: Path | None = None) -> Config:
@@ -184,6 +184,12 @@ def load_config(path: Path | None = None) -> Config:
         c3d={k: v[0] for k, v in DEFAULTS["c3d"].items()},
         molgrid={k: v[0] for k, v in DEFAULTS["molgrid"].items()},
     )
+    # Drop styles the previous load registered, so one the file no longer defines does not
+    # linger; a name that Python re-registered with replace=True belongs to the user.
+    for name in sorted(_CONFIG_STYLES):
+        if get_style(name) is _CONFIG_STYLES[name]:
+            _unregister_style(name)
+    _CONFIG_STYLES.clear()
     target = path if path is not None else _config_path()
     if target is not None:
         source = str(target)

@@ -82,36 +82,6 @@ The toolkit boundary test misses literal dynamic imports (importlib.import_modul
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 12
 
-# 2026-12-13: Frozen Style hash raises TypeError
-
-The frozen Style gets a field-based __hash__ but holds mappings, so hash(style) raises TypeError (cnotebook/styles/__init__.py:137). No planned caller hashes a Style.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 13
-
-# 2026-12-13: Style validation gaps
-
-Style validation accepts unknown placeholder_colors keys silently, does not check font_family against sans/serif/monospace, and leaves mapping colour values untyped when a Style is built directly (cnotebook/styles/__init__.py:121,229-231).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 13
-
-# 2026-12-13: Style.engine_overrides is frozen only one level deep
-
-Nested dicts and lists in Style.engine_overrides stay shared with the caller and mutable, so a registered style can change (cnotebook/styles/__init__.py:217).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 13
-
-# 2026-12-13: Placeholders ignore the resolved style
-
-cnotebook/core/depiction.py:37,274,277 draw placeholders with a hard-coded size of 14 and _DARK_BLUE (including "Invalid Molecule" in dark blue), ignoring ctx.resolved_style. Pre-existing; decide whether spec A6/B1 covers every placeholder.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 14
-
-# 2026-12-13: Config reload keeps styles removed from the file
-
-A config reload never unregisters a style whose [styles.<name>] table was deleted (cnotebook/config.py:53-84), so a new table can derive from a stale base (config.py:141).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 14
-
 # 2026-12-13: Margin test does not assert the margin reaches SetMargins
 
 test_margin_and_background checks only the background; nothing asserts margin=20.0 reached SetMargins (tests/test_openeye_style.py:424-427, cnotebook/engines/openeye/style.py:329-330).
@@ -151,18 +121,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 # 2026-12-13: RDKit render tests are weak on highlights and PNG text
 
 test_highlight_fields_render accepts either colour and skips the red atom highlight; test_png_with_display checks only size, so PNG text-layer compositing is untested (tests/test_rdkit_render.py:1121,1170).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
-
-# 2026-12-13: bond_width_multipliers rounded to int
-
-bond_width_multipliers are rounded to int for DrawMoleculeWithHighlights, so 1.5 silently becomes 2 (cnotebook/engines/rdkit/display.py:272-275).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
-
-# 2026-12-13: RDKit margin and style validation differs from OpenEye
-
-RDKit margins are not clamped to OpenEye's 2.5..50 range (Task 15 clamps there with a warning), so margin 1 or 60 renders differently between engines. The RDKit engine does not validate style.font_family as str, which OpenEye does. The RDKit title_height warning says "range OpenEye supports", which is odd wording for RDKit users, and TITLE_HEIGHT_RANGE/MARGIN_RANGE are not applied by Style validation (cnotebook/engines/rdkit/style.py:42-53, cnotebook/styles/__init__.py).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
 
@@ -301,12 +259,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 # 2026-12-13: RDKit lasso SVG is large
 
 A lasso SVG is about 5x larger than other styles (five radius copies; 151 paths and 41 KB for a 6-atom ring), and each lasso rule makes several drawing calls (cnotebook/engines/rdkit/highlight.py _lasso_copies).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 28
-
-# 2026-12-13: engine_overrides["rdkit"] keys not validated
-
-engine_overrides["rdkit"] keys are not validated, and color_bond_width_multiplier is truncated by int() if fractional (cnotebook/styles/presets.py, cnotebook/engines/rdkit/highlight.py _setting).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 28
 

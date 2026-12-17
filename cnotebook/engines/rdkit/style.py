@@ -21,6 +21,14 @@ LIBERATION_CAP_HEIGHT = 0.688
 TITLE_BASELINE_FACTOR = 0.585
 """OpenEye puts the title baseline this many font sizes below the middle of the title band."""
 
+# Keys of engine_overrides["rdkit"]. highlight.py imports this module, so the highlight keys
+# are written out here; a test keeps them in sync with HIGHLIGHT_DEFAULTS.
+RDKIT_OVERRIDE_KEYS: frozenset[str] = frozenset({
+    "label_font_factor", "title_baseline_shift", "canvas_extra_px", "multiple_bond_offset_factor",
+    "highlight_bond_width_multiplier", "highlight_atom_radius", "stick_atom_radius",
+    "color_bond_width_multiplier", "overlap_bond_width_multiplier", "lasso_width_multiplier",
+})
+
 _SANS_FAMILIES = frozenset({"sans", "arial", "helvetica"})
 
 # RDKit leaves 0.054 label font sizes between a bond's end and a "Cl" label with no extra
@@ -80,7 +88,7 @@ def title_height_percent(style: Style) -> float:
         warn_once(
             f"rdkit-style-title_height-{style.name}-{style.title_height}",
             f"Style {style.name!r}: title_height {style.title_height} is outside the {low} to "
-            f"{high} percent range OpenEye supports; using {height}",
+            f"{high} percent range supported; using {height}",
         )
     return height
 
@@ -93,6 +101,10 @@ def title_font_px(style: Style, ctx: CNotebookContext, total_height: float) -> i
 def _warn_unexpressible(style: Style) -> None:
     # Only values that differ from the openeye preset warn; the preset itself is
     # calibrated for RDKit, so ordinary RDKit notebooks stay quiet (spec section 13, policy 3).
+    for key in _overrides(style):
+        if key not in RDKIT_OVERRIDE_KEYS:
+            warn_once(f"rdkit-style-override-{style.name}-{key}",
+                      f"Style {style.name!r}: engine_overrides['rdkit'] has unknown key {key!r}; it is ignored")
     if style.font_family.lower() not in _SANS_FAMILIES:
         warn_once("rdkit-style-font_family",
                   f"Style {style.name!r}: RDKit draws text with the bundled Liberation Sans; "

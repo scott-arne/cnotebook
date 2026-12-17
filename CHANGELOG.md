@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `Style` is hashable (by name); a `Style` rejects unknown `placeholder_colors` keys and non-colour `placeholder_colors` or `atom_colors` values on construction
+- Fractional RDKit highlight width multipliers and unknown `engine_overrides["rdkit"]` keys warn once
+
 ### Fixed
+- `Style.engine_overrides` is frozen at every level, so a nested list or mapping can no longer be changed after construction
+- Reloading the config file removes the styles that the file no longer defines
+- The path-summary placeholders follow the style's font size and colours
+- The RDKit `title_height` warning no longer talks about OpenEye
 - OpenEye's warning suppression is serialised across threads, so overlapping renders can no longer leave OpenEye's warnings turned off
 - `substructure_matches(max_matches=0)` returns no matches and a negative limit raises `ValueError`, on both engines (it used to return one match)
 - OpenEye `read` reports non-UTF-8 bytes as `MoleculeReadError` and no longer prints parse diagnostics for SMILES and InChI input

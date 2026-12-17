@@ -343,3 +343,62 @@ class TestSummaryImage:
             [("tree", [("has OH", True, "")], ("FAIL", "#B71C1C", "alert"))], format="html",
         )
         assert "#FF0000" in html
+
+
+class _RecordingCanvas:
+    def __init__(self):
+        self.texts = []
+
+    def draw_text(self, x, y, text, *, size, color, align="center", bold=False):
+        self.texts.append((text, size, color))
+
+    def draw_display(self, display, x, y, width, height):
+        raise AssertionError("placeholders draw no displays")
+
+    def finish(self):
+        return RenderedImage(b"", "image/svg+xml", 1, 1)
+
+
+class _StubEngine:
+    def __init__(self, *, valid=True, atoms=3, heavy=1):
+        self.canvas_ = _RecordingCanvas()
+        self.valid, self.atoms, self.heavy = valid, atoms, heavy
+
+    def canvas(self, width, height, fmt):
+        return self.canvas_
+
+    def is_valid(self, mol):
+        return self.valid
+
+    def num_atoms(self, mol):
+        return self.atoms
+
+    def heavy_atom_count(self, mol):
+        return self.heavy
+
+
+def _loud_style():
+    from cnotebook.styles.presets import OPENEYE
+
+    return OPENEYE.derive("loud", placeholder_font_size=20,
+                          placeholder_colors={"empty": "#010203", "invalid": "#040506", "exceeds": "#070809"})
+
+
+@pytest.mark.parametrize(("valid", "atoms", "text", "key"), [
+    (True, 0, "Empty Molecule", "empty"), (False, 3, "Invalid Molecule", "invalid")])
+def test_path_summary_placeholders_follow_the_resolved_style(monkeypatch, valid, atoms, text, key):
+    loud = _loud_style()
+    stub = _StubEngine(valid=valid, atoms=atoms)
+    monkeypatch.setattr(depiction, "_require_engine", lambda mol: stub)
+    depiction.summary_image(object(), [], [], ctx=CNotebookContext(style=loud, image_format="svg"))
+    assert stub.canvas_.texts == [(text, 20.0, loud.placeholder_colors[key])]
+
+
+def test_path_summary_over_limit_placeholder_follows_the_resolved_style(monkeypatch):
+    loud = _loud_style()
+    stub = _StubEngine(heavy=5)
+    monkeypatch.setattr(depiction, "_require_engine", lambda mol: stub)
+    ctx = CNotebookContext(style=loud, image_format="svg")
+    ctx.max_heavy_atoms = 1
+    depiction.summary_image(object(), [], [], ctx=ctx)
+    assert stub.canvas_.texts == [("Exceeds Max Heavy Atoms", 20.0, loud.placeholder_colors["exceeds"])]

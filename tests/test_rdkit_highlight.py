@@ -91,8 +91,46 @@ class TestSingleColourStyles:
         assert disp.highlight_bonds == {_bond_idx(disp, 0, 1): RED}
 
 
+def _style_display(style):
+    ctx = create_local_context(image_format="svg", style=style)
+    rule = Highlight((METHYL_BOND,), RED, HighlightStyle.COLOR)
+    return make_depiction(Chem.MolFromSmiles(TOLUENE), ctx=ctx, rules=(rule,)).display
+
+
 class TestStyleSettings:
     """The display's style supplies DEFAULT and the geometry overrides."""
+
+    def test_fractional_color_multiplier_warns_once_and_rounds(self, fresh_warnings):
+        style = OPENEYE.derive("frac", engine_overrides={"rdkit": {"color_bond_width_multiplier": 1.5}})
+        with pytest.warns(CNotebookWarning, match="color_bond_width_multiplier"):
+            disp = _style_display(style)
+        assert disp.draw_options["highlightBondWidthMultiplier"] == 2
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", CNotebookWarning)
+            _style_display(style)
+
+    def test_unknown_rdkit_override_key_warns_once(self, fresh_warnings):
+        style = OPENEYE.derive("typo", engine_overrides={"rdkit": {"lasso_width_multipler": 3}})
+        with pytest.warns(CNotebookWarning, match="lasso_width_multipler"):
+            _style_display(style)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", CNotebookWarning)
+            _style_display(style)
+
+    def test_known_override_keys_cover_the_defaults_and_the_preset(self):
+        from cnotebook.engines.rdkit.style import RDKIT_OVERRIDE_KEYS
+
+        assert set(HIGHLIGHT_DEFAULTS) <= RDKIT_OVERRIDE_KEYS
+        assert set(OPENEYE.engine_overrides["rdkit"]) <= RDKIT_OVERRIDE_KEYS
+        assert {"label_font_factor", "title_baseline_shift", "canvas_extra_px",
+                "multiple_bond_offset_factor"} <= RDKIT_OVERRIDE_KEYS
+
+    def test_fractional_bond_width_multipliers_warn_and_round(self, fresh_warnings):
+        from cnotebook.engines.rdkit.highlight import _whole_multiplier
+
+        with pytest.warns(CNotebookWarning, match="bond_width_multipliers"):
+            assert _whole_multiplier("bond_width_multipliers", 1.5) == 2
+        assert _whole_multiplier("bond_width_multipliers", 3.0) == 3  # whole values stay silent
 
     def test_unregistered_style_object_supplies_default_and_overrides(self):
         """A Style passed as an object needs no registration; its highlight settings apply."""

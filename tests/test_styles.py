@@ -113,6 +113,49 @@ class TestStyleValidation:
             Style(**kwargs)
 
 
+def _kwargs(**changes):
+    values = {f.name: getattr(OPENEYE, f.name) for f in dataclasses.fields(Style)}
+    return {**values, "name": "direct", **changes}
+
+
+class TestHashAndValidation:
+    """Style hashing, deep freezing of engine_overrides and mapping validation."""
+
+    def test_hash_is_the_name_hash(self):
+        assert hash(OPENEYE) == hash("openeye")
+        a, b = OPENEYE.derive("same", bond_width=3.0), OPENEYE.derive("same", bond_width=4.0)
+        assert hash(a) == hash(b)
+        assert a != b
+        assert {OPENEYE: 1}[OPENEYE] == 1
+
+    def test_engine_overrides_are_frozen_to_every_level(self):
+        source = {"rdkit": {"tags": ["a"], "nested": {"k": 1}}}
+        style = OPENEYE.derive("deep", engine_overrides=source)
+        source["rdkit"]["tags"].append("b")
+        source["rdkit"]["nested"]["k"] = 2
+        assert style.engine_overrides["rdkit"]["tags"] == ("a",)
+        assert style.engine_overrides["rdkit"]["nested"]["k"] == 1
+        with pytest.raises(TypeError):
+            style.engine_overrides["rdkit"]["nested"]["k"] = 3
+
+    def test_unknown_placeholder_colors_key_is_rejected(self):
+        colors = {**OPENEYE.placeholder_colors, "emtpy": Color(0, 0, 0)}
+        with pytest.raises(ValueError, match="placeholder_colors.*emtpy"):
+            Style(**_kwargs(placeholder_colors=colors))
+        with pytest.raises(ValueError, match="emtpy"):
+            OPENEYE.derive("x", placeholder_colors={"emtpy": "#000000"})
+
+    @pytest.mark.parametrize("field", ["placeholder_colors", "atom_colors"])
+    def test_mapping_values_must_be_colors(self, field):
+        bad = dict(getattr(OPENEYE, field))
+        bad[next(iter(bad))] = "#ff0000"
+        with pytest.raises(ValueError, match=field):
+            Style(**_kwargs(**{field: bad}))
+
+    def test_font_family_stays_open(self):
+        assert Style(**_kwargs(font_family="Comic Sans MS")).font_family == "Comic Sans MS"
+
+
 class TestHelpers:
     """hydrogen_flags() and coerce_field()."""
 

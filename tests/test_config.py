@@ -418,7 +418,7 @@ class TestStyleTables:
         from cnotebook import styles
 
         before = dict(styles._REGISTRY)
-        before_config = set(fresh_config._CONFIG_STYLES)
+        before_config = dict(fresh_config._CONFIG_STYLES)
         yield
         styles._REGISTRY.clear()
         styles._REGISTRY.update(before)
@@ -488,6 +488,32 @@ class TestStyleTables:
         self._load(tmp_path, '[styles.poster]\nbase = "openeye"\nbond_width = 3\n')
         self._load(tmp_path, '[styles.poster]\nbase = "openeye"\nbond_width = 4\n')
         assert get_style("poster").bond_width == 4.0
+
+    def test_reload_unregisters_styles_removed_from_the_file(self, tmp_path):
+        from cnotebook.styles import list_styles, register_style
+        from cnotebook.styles.presets import OPENEYE
+
+        register_style(OPENEYE.derive("from-python", bond_width=2.0))
+        self._load(tmp_path, '[styles.gone]\nbase = "openeye"\n')
+        assert "gone" in list_styles()
+        with pytest.warns(CNotebookWarning, match="gone"):
+            self._load(tmp_path, '[styles.later]\nbase = "gone"\n')  # the stale base is no longer there
+        assert "gone" not in list_styles()
+        assert "later" not in list_styles()
+        assert "from-python" in list_styles()
+        assert "openeye" in list_styles()
+
+    def test_reload_keeps_a_config_style_replaced_from_python(self, tmp_path):
+        """A name the file registered and Python then replaced belongs to the user."""
+        from cnotebook.styles import get_style, list_styles, register_style
+        from cnotebook.styles.presets import OPENEYE
+
+        self._load(tmp_path, '[styles.mine]\nbase = "openeye"\n')
+        mine = OPENEYE.derive("mine", bond_width=3.0)
+        register_style(mine, replace=True)
+        self._load(tmp_path, "")
+        assert "mine" in list_styles()
+        assert get_style("mine") is mine
 
     def test_configure_style(self):
         """configure(style=...) validates and applies the option."""

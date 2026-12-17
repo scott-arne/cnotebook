@@ -33,7 +33,6 @@ Terminal = tuple[str, Any, str]
 
 # oechem.OEBlack and oechem.OEDarkBlue, the 4.x text colours
 _BLACK = Color(0, 0, 0)
-_DARK_BLUE = Color(0, 0, 128)
 
 
 def _resolve_ctx(ctx: CNotebookContext | None) -> CNotebookContext:
@@ -273,13 +272,17 @@ def summary_image(
     engine = _require_engine(mol)
     canvas = engine.canvas(width, height, fmt)
     cell_width, cell_height = width / 2, height
+    placeholder = render_ctx.resolved_style
     if not engine.is_valid(mol) or engine.num_atoms(mol) == 0:
         # Empty/invalid: draw a placeholder label rather than a display on 0 atoms
         label = "Empty Molecule" if engine.num_atoms(mol) == 0 else "Invalid Molecule"
-        canvas.draw_text(cell_width / 2, cell_height / 2, label, size=14, color=_DARK_BLUE, align="center")
+        key = "empty" if engine.num_atoms(mol) == 0 else "invalid"
+        canvas.draw_text(cell_width / 2, cell_height / 2, label, size=placeholder.placeholder_font_size,
+                         color=placeholder.placeholder_colors[key], align="center")
     elif _beyond_limit(engine, mol, render_ctx):
         canvas.draw_text(
-            cell_width / 2, cell_height / 2, "Exceeds Max Heavy Atoms", size=14, color=_DARK_BLUE, align="center",
+            cell_width / 2, cell_height / 2, "Exceeds Max Heavy Atoms", size=placeholder.placeholder_font_size,
+            color=placeholder.placeholder_colors["exceeds"], align="center",
         )
     else:
         # The molecule is fitted to its half of the canvas with the context's title and font settings
