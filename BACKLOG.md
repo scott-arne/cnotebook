@@ -388,6 +388,12 @@ The parity bond_length metric multiplies both sides by the same median, so the m
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
 
+# 2026-12-13: Fixed scale with width and height skips the non-finite check
+
+With a fixed scale and both width and height set, rendering returns before _measure, so the non-finite-coordinate ValueError no longer fires from layout on that path (cnotebook/engines/rdkit/render.py:197-199).
+
+Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
+
 # 2026-12-13: Lexicographic tuple comparison in a render test
 
 `(w, h) > (50, 50)` is a lexicographic tuple comparison and passes on width alone (tests/test_rdkit_render.py:1089).
