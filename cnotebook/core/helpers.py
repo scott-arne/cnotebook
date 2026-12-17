@@ -188,6 +188,7 @@ class StructureHighlighter:
                     f"match {engine.name} molecules"
                 )
             if engine.name in self._rejected:
+                self._warn_rejected(engine)
                 return None
             try:
                 with engine.quiet():
@@ -196,13 +197,17 @@ class StructureHighlighter:
                 if not self._compiled_somewhere:
                     raise
                 self._rejected.add(engine.name)
-                warn_once(
-                    f"highlighter-smarts-{engine.name}-{self.query}",
-                    f"The pattern {self.query!r} does not parse with the {engine.name} engine "
-                    "and was not highlighted",
-                )
+                self._warn_rejected(engine)
                 return None
         return compiled
+
+    def _warn_rejected(self, engine: Engine) -> None:
+        """Warn once per engine and pattern that *engine* cannot parse the pattern."""
+        warn_once(
+            f"highlighter-smarts-{engine.name}-{self.query}",
+            f"The pattern {self.query!r} does not parse with the {engine.name} engine "
+            "and was not highlighted",
+        )
 
     def rule_for(self, engine: Engine, mol: Any, style: Style | None = None) -> DisplayRule:
         """Build the display rule for *mol*'s matches.

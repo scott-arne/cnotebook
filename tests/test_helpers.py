@@ -313,6 +313,26 @@ class TestCreateStructureHighlighter:
         assert len(calls) == 1
         assert capfd.readouterr().err == ""
 
+    def test_pattern_rejected_at_creation_by_the_render_engine_warns_once(self, monkeypatch):
+        pytest.importorskip("rdkit.Chem")
+        from cnotebook.core import errors
+        from cnotebook.core import helpers as helpers_module
+        from cnotebook.core.context import create_local_context
+        from cnotebook.core.render import make_depiction
+
+        monkeypatch.setattr(errors, "_WARNED_KEYS", set())
+        monkeypatch.setattr(helpers_module, "default_engine", lambda: get_engine("openeye"))
+        highlighter = create_structure_highlighter("[C;z2]")  # OpenEye rejects, RDKit parses
+        mol = oechem.OEGraphMol()
+        oechem.OESmilesToMol(mol, "OCN")
+        display = make_depiction(mol, ctx=create_local_context(image_format="svg")).display
+        with pytest.warns(CNotebookWarning, match=re.escape("[C;z2]")) as caught:
+            highlighter(display)
+        assert len(caught) == 1
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", CNotebookWarning)
+            highlighter(display)
+
     def test_pattern_only_the_render_engine_parses_is_accepted_and_highlights(self, monkeypatch):
         # OpenEye is the default engine, the pattern is RDKit-only, and the molecule is RDKit.
         Chem = pytest.importorskip("rdkit.Chem")
