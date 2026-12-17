@@ -131,6 +131,10 @@ def _measure(mol: Chem.Mol, values: dict[str, Any], font_file: str) -> _Extent:
     into the margins, as OpenEye's text and lines do; layout keeps it on the canvas, and
     the display draws it at ``fixedBondLength`` as long as it fits.
 
+    The measurement is not cached across renders (backlog decision 21): the scratch canvas
+    already grows with the molecule (``_scratch_side``), and a cache would need
+    invalidation for an unmeasured gain.
+
     An axis along which nothing extends (the bond of a horizontal ``CC``) measures
     2 coordinate units: RDKit gives such an axis that range when it fits the drawing to
     the panel, so a thinner panel would make it shrink the whole molecule.

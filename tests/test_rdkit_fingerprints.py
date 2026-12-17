@@ -12,6 +12,7 @@ from cnotebook.core.columnops import fingerprint_similarity
 from cnotebook.core.context import create_local_context
 from cnotebook.core.errors import CNotebookWarning, EngineCapabilityError
 from cnotebook.core.types import OVERLAP_GRADIENT_STOPS, BondColors, FingerprintSpec
+from cnotebook.engines.rdkit import fingerprints as fpmod
 
 TOLUENE = Chem.MolFromSmiles("Cc1ccccc1")
 PHENOL = Chem.MolFromSmiles("Oc1ccccc1")
@@ -149,6 +150,23 @@ class TestTanimotoAndOverlap:
         """A molecule with no atoms gives None, the engine contract for an invalid fingerprint."""
         assert rd.fingerprint(Chem.Mol(), FingerprintSpec()) is None
 
+    @pytest.mark.parametrize("call", ["fingerprint_overlap", "fingerprint_overlap_detail"])
+    def test_each_fingerprint_is_generated_once_per_pair(self, rd, monkeypatch, call):
+        calls = []
+        make = fpmod._generator
+
+        class Counting:
+            def __init__(self, inner):
+                self.inner = inner
+
+            def GetFingerprint(self, mol, **kwargs):
+                calls.append(mol.GetNumAtoms())
+                return self.inner.GetFingerprint(mol, **kwargs)
+
+        monkeypatch.setattr(fpmod, "_generator", lambda spec, kind: Counting(make(spec, kind)))
+        getattr(fpmod, call)(TOLUENE, PHENOL, FingerprintSpec(type="circular"))
+        assert len(calls) == 2   # was 6 for the detail call
+
 
 def _unsanitized(smiles):
     return Chem.MolFromSmiles(smiles, sanitize=False)
@@ -210,6 +228,20 @@ class TestUnsanitizedMolecules:
 
 
 class TestFingerprintSimilarity:
+    def test_implicit_alignment_uses_a_one_second_mcs_timeout(self, rd, monkeypatch):
+        from cnotebook.engines.base import MCSOptions
+
+        seen = []
+        real = rd.align_to_mcs
+
+        def spy(mol, ref, options=MCSOptions()):
+            seen.append(options)
+            return real(mol, ref, options)
+
+        monkeypatch.setattr(rd, "align_to_mcs", spy)
+        fingerprint_similarity([PHENOL, TOLUENE], TOLUENE, ctx=create_local_context())
+        assert seen and all(o.timeout == 1.0 for o in seen)
+
     """The column operation on RDKit molecules."""
 
     def test_default_fptype_adapts_to_rdkit(self):

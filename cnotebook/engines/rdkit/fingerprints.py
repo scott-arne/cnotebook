@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from typing import Any
 
 from rdkit import Chem, DataStructs
 from rdkit.Chem import MACCSkeys, rdFingerprintGenerator
@@ -100,17 +101,19 @@ def _pair(mol: Chem.Mol, bond_idx: int) -> tuple[int, int]:
     return (a, b) if a < b else (b, a)
 
 
-def _bond_counts(generator: rdFingerprintGenerator.FingerprintGenerator64, kind: str, ref: Chem.Mol,
-                 mol: Chem.Mol) -> dict[tuple[int, int], int]:
-    """Per-bond counts of *mol*'s features shared with *ref*; both must be sanitized."""
-    shared_candidates = set(generator.GetFingerprint(ref).GetOnBits())
+def _fingerprint_with_output(generator: rdFingerprintGenerator.FingerprintGenerator64, kind: str,
+                             mol: Chem.Mol) -> tuple[DataStructs.ExplicitBitVect, Any]:
+    """*mol*'s fingerprint and the bit-to-bond tracing the generator filled in during the same call."""
     output = rdFingerprintGenerator.AdditionalOutput()
     if kind == "path":
         output.AllocateBitPaths()
     else:
         output.AllocateBitInfoMap()
-    shared = shared_candidates & set(generator.GetFingerprint(mol, additionalOutput=output).GetOnBits())
+    return generator.GetFingerprint(mol, additionalOutput=output), output
 
+
+def _bond_counts(kind: str, mol: Chem.Mol, output: Any, shared: set[int]) -> dict[tuple[int, int], int]:
+    """Per-bond counts of *mol*'s features in the *shared* bits; *mol* must be sanitized."""
     counts: Counter[tuple[int, int]] = Counter()
     if kind == "path":
         for bit, paths in output.GetBitPaths().items():
@@ -157,7 +160,12 @@ def fingerprint_overlap(ref: Chem.Mol, mol: Chem.Mol, spec: FingerprintSpec) -> 
     pair = _sanitized_pair(ref, mol)
     if pair is None:
         return None
-    return _bond_counts(_generator(spec, kind), kind, *pair)
+    ref_work, mol_work = pair
+    generator = _generator(spec, kind)
+    ref_fp, _ = _fingerprint_with_output(generator, kind, ref_work)
+    mol_fp, mol_output = _fingerprint_with_output(generator, kind, mol_work)
+    shared = set(ref_fp.GetOnBits()) & set(mol_fp.GetOnBits())
+    return _bond_counts(kind, mol_work, mol_output, shared)
 
 
 def fingerprint_overlap_detail(ref: Chem.Mol, mol: Chem.Mol, spec: FingerprintSpec) -> FingerprintOverlap | None:
@@ -175,9 +183,11 @@ def fingerprint_overlap_detail(ref: Chem.Mol, mol: Chem.Mol, spec: FingerprintSp
         return None
     ref_work, mol_work = pair
     generator = _generator(spec, kind)
-    shared = set(generator.GetFingerprint(ref_work).GetOnBits()) & set(generator.GetFingerprint(mol_work).GetOnBits())
+    ref_fp, ref_output = _fingerprint_with_output(generator, kind, ref_work)
+    mol_fp, mol_output = _fingerprint_with_output(generator, kind, mol_work)
+    shared = set(ref_fp.GetOnBits()) & set(mol_fp.GetOnBits())
     return FingerprintOverlap(
-        ref_bonds=_bond_counts(generator, kind, mol_work, ref_work),
-        mol_bonds=_bond_counts(generator, kind, ref_work, mol_work),
+        ref_bonds=_bond_counts(kind, ref_work, ref_output, shared),
+        mol_bonds=_bond_counts(kind, mol_work, mol_output, shared),
         count=len(shared),
     )

@@ -52,12 +52,6 @@ The prepare_2d docstring places the sanitization/AddCoords paragraph between the
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 17
 
-# 2026-12-13: measure_structure uses a fixed 4000 px scratch canvas
-
-measure_structure uses a fixed 4000 px scratch canvas, so very large structures at large scale may be shrunk and mis-measured, and every fixed-scale render draws twice (cnotebook/engines/rdkit/render.py:501-513).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 18
-
 # 2026-12-13: RDKit render tests are weak on highlights and PNG text
 
 test_highlight_fields_render accepts either colour and skips the red atom highlight; test_png_with_display checks only size, so PNG text-layer compositing is untested (tests/test_rdkit_render.py:1121,1170).
@@ -100,18 +94,6 @@ Aligning an existing display changes the picture on RDKit (the display is re-lai
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 24
 
-# 2026-12-13: fingerprint_similarity on RDKit runs one FMCS per coloured row
-
-fingerprint_similarity on RDKit runs one FMCS per coloured row with default MCSOptions (2 s timeout); consider a shorter timeout (cnotebook/core/columnops.py:56-59).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 25
-
-# 2026-12-13: fingerprint_overlap_detail computes each fingerprint three times per pair
-
-fingerprint_overlap_detail computes each fingerprint three times per pair (brief code) (cnotebook/engines/rdkit/fingerprints.py:273-280).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 25
-
 # 2026-12-13: Overlap tests have no independent oracle for bond-to-count attribution
 
 The overlap tests do not prove exact bond-to-count attribution because there is no independent oracle (tests/test_rdkit_fingerprints.py:100).
@@ -148,12 +130,6 @@ The _coerce_item docstring has no :param: or :returns: fields (cnotebook/grid/gr
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 27
 
-# 2026-12-13: display_scale draws once per call for non-fitting ink
-
-display_scale costs one SVG draw per call for a display whose ink does not fit, including each best-fit candidate (cnotebook/engines/rdkit/display.py:270).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 27
-
 # 2026-12-13: Summary-image tests are shallow
 
 The summary-image tests assert only non-empty bytes, MIME types and generic markup, not highlights or path text (tests/test_rdkit_summary.py:20).
@@ -169,12 +145,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 # 2026-12-13: Capability table has partial row coverage
 
 tests/test_capabilities.py lacks rows for design-unit display, columns and C3D on RDKit, OEB/OEDB/OEDU writing, the bond_type mask, MOL2 limits, convert_conformers, an RDKit scalar grid raising, and MolGrid selection.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 28
-
-# 2026-12-13: RDKit lasso SVG is large
-
-A lasso SVG is about 5x larger than other styles (five radius copies; 151 paths and 41 KB for a 6-atom ring), and each lasso rule makes several drawing calls (cnotebook/engines/rdkit/highlight.py _lasso_copies).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 28
 
@@ -211,12 +181,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 # 2026-12-13: One or two sides set under auto scale changes the fitted bond length
 
 With one or both sides set under auto scale, the boxed extent changes the fitted bond length, so "drawing unchanged" holds only on the default-scale path (it moves toward OpenEye) (cnotebook/engines/rdkit/render.py autoscaled, _fill_side). Recorded as an accepted difference in the spec Decisions.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
-
-# 2026-12-13: AutoScale and fixed-scale placement is unasserted and off by a few px
-
-AutoScale placement is unasserted and up to 23 px off for single atoms and flat molecules, and five AutoScale cases moved 2-4 px further from OpenEye (CO auto, nickel-tetracarbonyl, cisplatin, cholesterol 1.5). Fixed-scale placement at 1.5 is off by up to 4.1 px (morphine, testosterone, cholesterol, Na+), with no assertion beyond the 18 placement cases. RDKitDisplay._drawer also draws twice when _placement_shift is nonzero (performance only) (cnotebook/engines/rdkit/display.py _placement_shift, render.py _anchor).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy as _copy
 import hashlib
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import TYPE_CHECKING, Any
 
 from rdkit import Chem
@@ -105,6 +105,19 @@ class RDKitDisplay:
     layout: Callable[[Chem.Mol], RDKitDisplay] | None = field(default=None, repr=False, compare=False)
     style: Style | None = field(default=None, repr=False, compare=False)
     laid_out: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+    _cache: dict[tuple[Any, ...], Any] = field(default_factory=dict, init=False, repr=False, compare=False)
+
+    def _layout_key(self) -> tuple[Any, ...]:
+        """Fingerprint of everything a drawing of this display depends on.
+
+        Callbacks mutate fields in place (``draw_options``, the highlight dictionaries), so
+        the key is built from the current values on every use and the cache needs no
+        invalidation. The molecule is covered by :func:`measured_key` (coordinates and drawn
+        properties); ``layout`` and ``style`` do not affect a drawing of this display.
+        """
+        skipped = {"mol", "layout", "style", "_cache"}
+        return (measured_key(self.mol, self.draw_options, self.font_file),
+                *(repr(getattr(self, f.name)) for f in fields(self) if f.name not in skipped))
 
     def copy(self) -> RDKitDisplay:
         """Deep copy, including the molecule, so a callback cannot reach the original."""
@@ -211,11 +224,18 @@ class RDKitDisplay:
             drawer.FinishDrawing()
             return drawer
 
+        if not (full_scale and "placement" in values):
+            return draw((offset_x, offset_y))
+        shift_key = ("shift", scale, self._layout_key())
+        cached_shift = self._cache.get(shift_key)
+        if cached_shift is not None:
+            # A repeat render of an unchanged display skips the pre-pass that finds the shift.
+            return draw((offset_x + cached_shift[0], offset_y + cached_shift[1]))
         drawer = draw((offset_x, offset_y))
-        if full_scale and "placement" in values:
-            shift = self._placement_shift(drawer, scale, top, band)
-            if shift != (0, 0):
-                drawer = draw((offset_x + shift[0], offset_y + shift[1]))
+        shift = self._placement_shift(drawer, scale, top, band)
+        self._cache[shift_key] = shift
+        if shift != (0, 0):
+            drawer = draw((offset_x + shift[0], offset_y + shift[1]))
         return drawer
 
     def drawn_bond_px(self) -> float:
@@ -238,10 +258,16 @@ class RDKitDisplay:
         if spans[axis] < 1e-4:
             # One point (or atoms on top of each other): there is no drawn length to read.
             return self.bond_px
+        scale_key = ("scale", self._layout_key())
+        cached = self._cache.get(scale_key)
+        if cached is not None:
+            return float(cached)
         drawer = self._drawer("svg")
         drawn = [(p.x, p.y)[axis] for p in (drawer.GetDrawCoords(i) for i in range(self.mol.GetNumAtoms()))]
         px_per_unit = (max(drawn) - min(drawn)) / float(spans[axis])
-        return min(self.bond_px, px_per_unit * bond_unit_length(self.mol))
+        result = min(self.bond_px, px_per_unit * bond_unit_length(self.mol))
+        self._cache[scale_key] = result
+        return result
 
     def _placement_shift(self, drawer: Any, scale: float, top: float, band: float) -> tuple[int, int]:
         """Device pixels to move the structure by so it sits where OpenEye puts it.

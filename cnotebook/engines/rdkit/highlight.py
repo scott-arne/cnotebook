@@ -351,6 +351,9 @@ def _lasso_copies(display: RDKitDisplay, drawing: _Pass) -> list[_Pass]:
     outlines, centred on RDKit's own and less than an outline apart, so that no gap shows.
     The band beside each bond is ``lasso_width_multiplier`` outlines wide; around the atoms
     it is a little wider, because the lines move by less than the radius.
+
+    The several copies are kept on purpose: fewer passes or one wide stroke would change
+    how the lasso looks (decision 22).
     """
     if not drawing.multi or drawing.options.get("multiColourHighlightStyle") != "lasso":
         return [drawing]

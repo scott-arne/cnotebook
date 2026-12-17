@@ -37,7 +37,7 @@ from cnotebook.core.types import (
     overlap_gradient,
 )
 from cnotebook.engines import Engine, default_engine, engine_for, find_molecule_engine
-from cnotebook.engines.base import Capability, PrepareOptions
+from cnotebook.engines.base import Capability, MCSOptions, PrepareOptions
 
 # Cell values may hold several SMARTS patterns separated by pipes, newlines or tabs. Commas are
 # not delimiters: they are valid SMARTS, as in the atom list [C,N].
@@ -45,6 +45,9 @@ SMARTS_DELIMITER_RE = re.compile(r"\s*[|\r\n\t]+\s*")
 
 # Every context option a copy has to carry over, taken from the constructor so that an option
 # added to CNotebookContext later cannot be dropped silently by _detached_context
+_SIMILARITY_MCS = MCSOptions(timeout=1.0)
+# 1 s is the shortest timeout RDKit honours (Decision 23); OpenEye ignores it.
+
 _CONTEXT_OPTIONS = tuple(
     name for name in inspect.signature(CNotebookContext).parameters if name != "scope"
 )
@@ -596,7 +599,7 @@ def fingerprint_similarity(
             if Capability.FINGERPRINT_ALIGNER in engine.capabilities:
                 engine.align_to_fingerprint(target_prepared, ref_prepared, spec, 0.0)
             else:
-                engine.align_to_mcs(target_prepared, ref_prepared)
+                engine.align_to_mcs(target_prepared, ref_prepared, _SIMILARITY_MCS)
 
         # Depictions are built without context callbacks; the formatters apply those per render
         result.reference.append(Depiction(

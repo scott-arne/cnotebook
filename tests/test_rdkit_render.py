@@ -1114,6 +1114,25 @@ _MINIMUM_PLACEMENT = [("C", 0.6), ("[He]", 0.6), ("[Na+]", 0.6), ("O", 0.6), ("C
                       ("C#CC", 1.0), ("C#CC", 1.5), ("CC#CC", 0.6), ("CC#CC", 1.0), ("C=C=C", 1.0)]
 
 
+def _placement_offset(smiles, **options):
+    """RDKit minus OpenEye atom centroid, canvas size difference split, in px."""
+    from tests.parity import shared_pair
+
+    oe_engine = _openeye_engine()
+    oemol, rdmol = shared_pair(smiles)
+    ctx = CNotebookContext(image_format="svg", **options)
+    oe_disp, rd_disp = make_depiction(oemol, ctx=ctx).display, make_depiction(rdmol, ctx=ctx).display
+    (oe_x, oe_y), (rd_x, rd_y) = _oe_atom_centroid(oe_disp), _rd_atom_centroid(rd_disp)
+    oe_w, oe_h = oe_engine.display_size(oe_disp)
+    return rd_x - (rd_disp.width - oe_w) / 2 - oe_x, rd_y - (rd_disp.height - oe_h) / 2 - oe_y
+
+
+_CHOLESTEROL = "C[C@H](CCCC(C)C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CC=C4[C@@]3(CC[C@@H](C4)O)C)C"
+_MORPHINE = "CN1CC[C@]23c4c5ccc(O)c4O[C@H]2[C@@H](O)C=C[C@H]3[C@H]1C5"
+_TESTOSTERONE = "C[C@]12CC[C@H]3[C@@H](CCC4=CC(=O)CC[C@]34C)[C@@H]1CC[C@@H]2O"
+_NICKEL_CARBONYL = "[C-]#[O+].[C-]#[O+].[C-]#[O+].[C-]#[O+].[Ni]"
+
+
 class TestLabelledPlacement:
     """Where labelled molecules sit on the canvas, against OpenEye on the same coordinates."""
 
@@ -1156,6 +1175,74 @@ class TestLabelledPlacement:
         oe_w, oe_h = oe_engine.display_size(oe_disp)
         assert rd_x - (rd_disp.width - oe_w) / 2 == pytest.approx(oe_x, abs=1.0)
         assert rd_y - (rd_disp.height - oe_h) / 2 == pytest.approx(oe_y, abs=1.0)
+
+    # Pinned as measured; the large offsets are the entry's known gap, so a fix fails the test and the pin moves.
+    @pytest.mark.parametrize(("smiles", "dx", "dy"), [
+        ("C", -3.39, 0.16), ("[He]", -0.12, 0.46), ("[Na+]", -0.48, -0.39), ("CO", -8.55, -0.27),
+        ("CC", 0.0, -0.30), ("O", 13.94, -0.98), ("[Ni]", 0.45, 0.0), ("N.N.Cl[Pt]Cl", 4.13, 0.41),
+        (_NICKEL_CARBONYL, 11.49, 0.12),
+    ])
+    def test_autoscale_placement_is_pinned(self, smiles, dx, dy):
+        assert _placement_offset(smiles, auto_scale=True) == pytest.approx((dx, dy), abs=1.0)
+
+    @pytest.mark.parametrize(("smiles", "dx", "dy"), [
+        (_CHOLESTEROL, 0.98, -2.83), (_MORPHINE, -2.14, 3.52), (_TESTOSTERONE, 1.90, -4.14), ("[Na+]", -5.07, 0.37),
+    ])
+    def test_fixed_scale_placement_at_1_5_is_pinned(self, smiles, dx, dy):
+        assert _placement_offset(smiles, structure_scale=1.5) == pytest.approx((dx, dy), abs=1.0)
+
+
+class TestDrawCost:
+    """The expensive RDKit drawer calls are not repeated for an unchanged display."""
+
+    @staticmethod
+    def _count_svg_drawers(monkeypatch):
+        from rdkit.Chem.Draw import rdMolDraw2D
+
+        made = []
+        real = rdMolDraw2D.MolDraw2DSVG
+        monkeypatch.setattr(rdMolDraw2D, "MolDraw2DSVG", lambda *a, **k: made.append(1) or real(*a, **k))
+        return made
+
+    def test_display_scale_of_a_non_fitting_display_draws_once(self, monkeypatch):
+        disp, _ = _display(_mol("c1ccccc1O"))
+        small = disp.copy()
+        small.width, small.height = disp.width / 2, disp.height / 2     # the ink no longer fits
+        made = self._count_svg_drawers(monkeypatch)
+        first = ENGINE.display_scale(small)
+        assert ENGINE.display_scale(small) == first
+        assert len(made) == 1                                           # was 2
+        small.width = disp.width / 3
+        ENGINE.display_scale(small)
+        assert len(made) == 2                                           # a changed display is redrawn
+
+    def test_in_place_option_and_highlight_changes_invalidate_the_cache(self, monkeypatch):
+        # A callback that mutates draw_options or a highlight dict in place between two
+        # calls must get a fresh drawing, not the cached one.
+        disp, _ = _display(_mol("c1ccccc1O"))
+        small = disp.copy()
+        small.width, small.height = disp.width / 2, disp.height / 2
+        made = self._count_svg_drawers(monkeypatch)
+        ENGINE.display_scale(small)
+        drawn = len(made)
+        small.draw_options["bondLineWidth"] = 4.0
+        ENGINE.display_scale(small)
+        assert len(made) > drawn
+        drawn = len(made)
+        small.highlight_atoms[0] = Color(255, 0, 0)
+        ENGINE.display_scale(small)
+        assert len(made) > drawn
+        drawn = len(made)
+        ENGINE.display_scale(small)
+        assert len(made) == drawn                                       # unchanged again: cached
+
+    def test_repeat_render_reuses_the_placement_shift(self, monkeypatch):
+        disp, _ = _display(_mol("CCO"), auto_scale=True)
+        assert "placement" in disp.draw_options
+        made = self._count_svg_drawers(monkeypatch)
+        disp.render("svg")
+        disp.render("svg")
+        assert len(made) == 3                                           # was 4: 2 on the first render, 1 on the repeat
 
 
 class TestCarbonLabels:
