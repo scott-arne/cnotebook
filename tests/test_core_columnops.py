@@ -585,3 +585,29 @@ def test_fingerprint_similarity_does_not_glyph_atom_only_fingerprints():
         )
     glyphed = bonded.target[0]
     assert _stroke_colors(glyphed.to_html(ctx)) > _stroke_colors(_unglyphed_html(glyphed, ctx))
+
+
+def test_highlight_on_an_rdkit_column_does_not_compile_on_the_default_engine(monkeypatch):
+    # The column already parsed the pattern with its own engine, so creating the highlighter
+    # must not import the default toolkit (OpenEye under auto when both are installed)
+    Chem = pytest.importorskip("rdkit.Chem")
+    from types import SimpleNamespace
+
+    from cnotebook.core import helpers as helpers_module
+
+    openeye = get_engine("openeye")
+    calls = []
+
+    def from_smarts(text):
+        calls.append(text)
+        return openeye.from_smarts(text)
+
+    stub = SimpleNamespace(name="openeye", from_smarts=from_smarts, quiet=openeye.quiet)
+    monkeypatch.setattr(helpers_module, "default_engine", lambda: stub)
+    col = ListColumnAdapter([Chem.MolFromSmiles("c1ccccc1O")])
+    columnops.highlight(col, "c1ccccc1")
+    assert calls == []
+    [entry] = col.get_context(create=False).callback_entries
+    display = make_depiction(Chem.MolFromSmiles("c1ccccc1O"), ctx=create_local_context(image_format="svg")).display
+    entry.func(display)
+    assert display.highlight_atoms or display.multi_highlights

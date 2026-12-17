@@ -1,6 +1,6 @@
 import logging
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, TypeAlias
 
 from cnotebook.core.context import DEFERRED, CNotebookContext, cnotebook_context
@@ -125,10 +125,20 @@ class StructureHighlighter:
     :param color: Single colour, or a palette (cycled by the overlay style); ``None`` takes
         the ``highlight_palette`` of the style the display was drawn with.
     :param style: Highlight style.
+    :param _compiled: Internal. Queries a caller already compiled from the string *query*, by
+        engine name; given, creation parses nothing, so a column that validated the pattern with
+        its own engine does not import the default toolkit.
     :raises TypeError: If *query* is neither a string nor a query object.
     """
 
-    def __init__(self, query: Any, color: Color | Palette | None, style: HighlightStyle) -> None:
+    def __init__(
+            self,
+            query: Any,
+            color: Color | Palette | None,
+            style: HighlightStyle,
+            *,
+            _compiled: Mapping[str, Any] | None = None,
+    ) -> None:
         self.query = query
         self.color = color
         self.style = style
@@ -137,7 +147,10 @@ class StructureHighlighter:
         self._rejected: set[str] = set()
         self.cnotebook_engine: str | None = None
         if isinstance(query, str):
-            self._compile_at_creation(query)
+            if _compiled:
+                self._compiled.update(_compiled)
+            else:
+                self._compile_at_creation(query)
         else:
             found = engine_for(query)
             if found is None or found[1] not in (ObjectKind.QUERY, ObjectKind.MOLECULE):
@@ -246,6 +259,8 @@ def create_structure_highlighter(
         query: Any,
         color: Any = None,
         style: Any = "overlay_default",
+        *,
+        _compiled: Mapping[str, Any] | None = None,
 ) -> StructureHighlighter:
     """Create a callback that highlights SMARTS or query matches on a native display.
 
@@ -260,12 +275,14 @@ def create_structure_highlighter(
     :raises TypeError: For an unsupported query, colour or style type.
     :raises ValueError: For a SMARTS string that no available engine parses.
     """
+    # _compiled is internal: column highlighting passes the query it compiled with the column
+    # engine (see StructureHighlighter)
     parsed_color = None if color is None else parse_highlight_color(color)
     parsed_style = parse_highlight_style(style)
     if parsed_style is HighlightStyle.OVERLAY_BALL_AND_STICK and isinstance(parsed_color, Color):
         warn("Overlay coloring is not compatible with a single color. Falling back to standard highlighting")
         parsed_style = HighlightStyle.BALL_AND_STICK
-    return StructureHighlighter(query, parsed_color, parsed_style)
+    return StructureHighlighter(query, parsed_color, parsed_style, _compiled=_compiled)
 
 
 def _default_highlight_context() -> CNotebookContext:

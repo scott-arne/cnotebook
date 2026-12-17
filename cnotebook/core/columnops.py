@@ -153,26 +153,27 @@ def _is_pattern(value: Any) -> bool:
     return found is not None and found[1] in (ObjectKind.QUERY, ObjectKind.MOLECULE)
 
 
-def _highlight_query(pattern: Any, engine: Engine) -> Any:
+def _highlight_query(pattern: Any, engine: Engine) -> tuple[Any, dict[str, Any] | None]:
     """Validate one highlight pattern before it can reach a column context.
 
     :param pattern: SMARTS string or a query object.
     :param engine: Engine of the column the pattern will highlight.
-    :returns: The pattern itself; strings stay strings so the highlighter compiles them per engine.
+    :returns: The pattern itself, so strings stay strings and the highlighter compiles them per
+        engine, and for a string the query compiled for *engine*, by engine name (else ``None``).
     :raises ValueError: If the pattern cannot be parsed, or is not a valid query.
     """
     if isinstance(pattern, str):
         # The toolkit only prints a parse diagnostic, so the ValueError below is the contract
         with engine.quiet():
             try:
-                engine.from_smarts(pattern)
+                compiled = engine.from_smarts(pattern)
             except ValueError:
                 raise ValueError(f"Invalid SMARTS pattern for highlighting: {pattern!r}") from None
-        return pattern
+        return pattern, {engine.name: compiled}
     owner = engine_for(pattern)
     if owner is None or not owner[0].is_valid_query(pattern):
         raise ValueError(f"Invalid {type(pattern).__name__} pattern for highlighting")
-    return pattern
+    return pattern, None
 
 
 def parse_color(value: Any) -> Color | Palette:
@@ -224,9 +225,11 @@ def highlight(
     queries = [_highlight_query(item, engine) for item in patterns]
     parse_highlight_style(style)
     parsed_color = None if color is None else parse_color(color)
+    # Passing the column engine's compiled query keeps creation from parsing the pattern with
+    # the default engine, which would import the other toolkit for a single-toolkit column
     callbacks = [
-        create_structure_highlighter(query=query, color=parsed_color, style=style)
-        for query in queries
+        create_structure_highlighter(query=query, color=parsed_color, style=style, _compiled=compiled)
+        for query, compiled in queries
     ]
     report = align_depictions(col, ref, method=method, **align_kwargs) if ref is not None else None
 
