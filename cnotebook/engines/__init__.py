@@ -33,7 +33,7 @@ _INSTALL_HINT = "install cnotebook[openeye] or cnotebook[rdkit]"
 # ("oechem"), not "openeye.oechem". An explicit set, so an unrelated "oe..." package is not
 # taken for OpenEye; a test checks it against the installed openeye package.
 _OPENEYE_MODULES: frozenset[str] = frozenset({
-    "openeye", "oebioisostere", "oechem", "oedepict", "oedocking", "oeet", "oeff", "oegrapheme",
+    "openeye", "oebioisostere", "oechem", "oedepict", "oedocking", "oeet", "oefastrocs", "oeff", "oegrapheme",
     "oegraphsim", "oegrid", "oeiupac", "oemedchem", "oemolprop", "oeomega", "oequacpac", "oesaiph",
     "oeshape", "oesitehopper", "oespicoli", "oespruce", "oestats", "oeszmap", "oeszybki", "oezap",
 })
