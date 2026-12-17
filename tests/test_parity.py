@@ -1,5 +1,7 @@
 """OpenEye and RDKit drawings of the same coordinates agree within the C4 tolerances."""
 
+import re
+
 import pytest
 
 pytest.importorskip("openeye.oedepict")
@@ -8,7 +10,18 @@ pytest.importorskip("rdkit.Chem")
 from cnotebook.core.context import CNotebookContext
 from cnotebook.core.render import make_depiction, render_molecule
 from cnotebook.styles import OPENEYE
-from tests.parity import TOLERANCES, drawing_unit_px, failures, known_gap, measure_pair, parity_corpus, shared_pair
+from tests.parity import (
+    KNOWN_GAPS,
+    PARITY_SCALES,
+    TOLERANCES,
+    drawing_unit_px,
+    failures,
+    known_gap,
+    measure_pair,
+    parity_corpus,
+    parse_rdkit_svg,
+    shared_pair,
+)
 
 _METRICS = (*TOLERANCES, "wrong_colours")
 _CASES = [
@@ -16,7 +29,7 @@ _CASES = [
                  marks=[pytest.mark.xfail(strict=True, reason=known_gap(name, metric, scale))]
                  if known_gap(name, metric, scale) else [])
     for name, smiles in parity_corpus()
-    for scale in (0.6, 1.0)
+    for scale in PARITY_SCALES
     for metric in _METRICS
 ]
 _cache: dict[tuple[str, float], dict[str, float]] = {}
@@ -102,3 +115,73 @@ class TestUntitledCanvas:
         assert rd_disp.title == ""
         assert rd_disp.width == pytest.approx(oe_disp.GetWidth(), rel=TOLERANCES["canvas_width"])
         assert rd_disp.height == pytest.approx(oe_disp.GetHeight(), rel=TOLERANCES["canvas_height"])
+
+
+class TestKnownGaps:
+    def test_every_gap_names_a_corpus_molecule_metric_and_scale(self):
+        names = {name for name, _smiles in parity_corpus()}
+        for (name, metric), gap in KNOWN_GAPS.items():
+            assert name in names, name
+            assert metric in _METRICS, (name, metric)
+            assert gap.scales and set(gap.scales) <= set(PARITY_SCALES), (name, metric)
+
+    def test_a_gap_applies_only_at_its_scales(self):
+        assert known_gap("atp", "title_bottom", 0.6) and known_gap("atp", "title_bottom", 1.0)
+        assert known_gap("atorvastatin", "title_bottom", 1.0)
+        assert known_gap("atorvastatin", "title_bottom", 0.6) is None
+
+
+class TestParserCoverage:
+    PENICILLIN = dict(parity_corpus())["penicillin-g"]
+
+    def _svgs(self):
+        oemol, rdmol = shared_pair(self.PENICILLIN)
+        ctx = CNotebookContext(image_format="svg")
+        return (render_molecule(oemol, format="svg", ctx=ctx).decode(),
+                render_molecule(rdmol, format="svg", ctx=ctx).decode(), rdmol)
+
+    def test_wedges_are_parsed(self):
+        _oe, rd_svg, _mol = self._svgs()
+        geometry = parse_rdkit_svg(rd_svg)
+        assert len(geometry.segments) + len(geometry.wedges) == len(re.findall(r"<path class='bond-", rd_svg)) == 54
+        assert len(geometry.wedges) == 2
+
+    def test_every_glyph_of_an_atom_is_colour_checked(self):
+        oe_svg, rd_svg, rdmol = self._svgs()
+        assert measure_pair(oe_svg, rd_svg, rdmol, OPENEYE)["wrong_colours"] == 0
+        # atom 6 draws two glyph paths; recolour the second one
+        paths = list(re.finditer(r"(<path class='atom-6' d='[^']+' fill=')(#[0-9A-Fa-f]{6})", rd_svg))
+        assert len(paths) == 2
+        second = paths[1]
+        broken = rd_svg[:second.start(2)] + "#00FF00" + rd_svg[second.end(2):]
+        assert measure_pair(oe_svg, broken, rdmol, OPENEYE)["wrong_colours"] >= 1
+
+    def test_a_wedge_in_the_wrong_colour_is_counted(self):
+        oe_svg, rd_svg, rdmol = self._svgs()
+        broken = rd_svg.replace("fill:#0000FF;fill-rule:evenodd;fill-opacity:1;stroke:#0000FF",
+                                "fill:#00FF00;fill-rule:evenodd;fill-opacity:1;stroke:#00FF00", 1)
+        assert broken != rd_svg
+        assert measure_pair(oe_svg, broken, rdmol, OPENEYE)["wrong_colours"] >= 1
+
+    def test_a_parser_that_captures_no_bonds_fails_loudly(self):
+        oe_svg, rd_svg, rdmol = self._svgs()
+        stripped = re.sub(r"<path class='bond-[^>]*>", "", rd_svg)
+        with pytest.raises(AssertionError, match="parsed no bond segments"):
+            measure_pair(oe_svg, stripped, rdmol, OPENEYE)
+
+    @pytest.mark.parametrize("name", ["alkane-c120", "polyglycine-30"])
+    def test_a_placeholder_on_both_sides_is_not_a_parser_failure(self, name):
+        oemol, rdmol = shared_pair(dict(parity_corpus())[name])
+        ctx = CNotebookContext(image_format="svg")
+        metrics = measure_pair(render_molecule(oemol, format="svg", ctx=ctx).decode(),
+                               render_molecule(rdmol, format="svg", ctx=ctx).decode(), rdmol, OPENEYE)
+        assert "bond_length" not in metrics
+
+
+def test_bond_length_metric_is_the_ratio_of_drawing_units():
+    oemol, rdmol = shared_pair("CCO")
+    ctx = CNotebookContext(image_format="svg")
+    metrics = measure_pair(render_molecule(oemol, format="svg", ctx=ctx).decode(),
+                           render_molecule(rdmol, format="svg", ctx=ctx).decode(), rdmol, OPENEYE,
+                           oe_unit_px=20.0, rd_unit_px=25.0)
+    assert metrics["bond_length"] == pytest.approx(0.25)

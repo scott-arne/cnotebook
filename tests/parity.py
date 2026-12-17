@@ -3,12 +3,11 @@
 Both engines get the same 2D coordinates: OpenEye prepares the molecule, and RDKit reads
 OpenEye's molblock. The helpers then compare what each engine drew.
 
-The drawn bond length is the median bond length of those shared coordinates times each
-engine's drawing scale in pixels per coordinate unit, read from the atom centres each engine
-drew: OpenEye's display atom positions, and the centres RDKit's drawer reports after fitting
-the structure into its panel (RDKit shrinks the structure below ``fixedBondLength`` when
-it does not fit the panel). Measuring drawn segments instead counted label-shortened
-and inner double-bond lines as short bonds.
+The bond-length metric is the ratio of the two drawing scales (pixels per coordinate unit),
+both read from the atom centres each engine drew: OpenEye's display atom positions, and the
+centres RDKit's drawer reports after fitting the structure into its panel (RDKit shrinks the
+structure below ``fixedBondLength`` when it does not fit the panel). Measuring drawn segments
+instead counted label-shortened and inner double-bond lines as short bonds.
 """
 
 from __future__ import annotations
@@ -39,19 +38,29 @@ TOLERANCES: dict[str, float] = {
     "title_bottom": 2.0,
 }
 
-KNOWN_GAPS: dict[tuple[str, str], str] = {
-    ("atorvastatin", "title_bottom"): "[1.0] 1.0: +2.82px (title box)",
-    ("atp", "title_bottom"): "[0.6 1.0] 0.6: +3.80px; 1.0: +6.74px (title box)",
-    ("atp", "title_top"): "[0.6 1.0] 0.6: -3.80px; 1.0: -6.39px (title box)",
-    ("capsaicin", "title_bottom"): "[1.0] 1.0: +2.10px (title box)",
-    ("penicillin-g", "title_bottom"): "[1.0] 1.0: +2.95px (title box)",
-    ("penicillin-g", "title_top"): "[1.0] 1.0: -2.45px (title box)",
-    ("tartaric-acid", "stroke_width"): "[1.0] 1.0: -1.00px (stroke width)",
+PARITY_SCALES = (0.6, 1.0)
+"""Structure scales at which every corpus molecule is compared."""
+
+
+@dataclass(frozen=True)
+class KnownGap:
+    scales: tuple[float, ...]
+    note: str
+
+
+KNOWN_GAPS: dict[tuple[str, str], KnownGap] = {
+    ("atorvastatin", "title_bottom"): KnownGap((1.0,), "1.0: +2.82px (title box)"),
+    ("atp", "title_bottom"): KnownGap((0.6, 1.0), "0.6: +3.80px; 1.0: +6.74px (title box)"),
+    ("atp", "title_top"): KnownGap((0.6, 1.0), "0.6: -3.80px; 1.0: -6.39px (title box)"),
+    ("capsaicin", "title_bottom"): KnownGap((1.0,), "1.0: +2.10px (title box)"),
+    ("penicillin-g", "title_bottom"): KnownGap((1.0,), "1.0: +2.95px (title box)"),
+    ("penicillin-g", "title_top"): KnownGap((1.0,), "1.0: -2.45px (title box)"),
+    ("tartaric-acid", "stroke_width"): KnownGap((1.0,), "1.0: -1.00px (stroke width)"),
 }
 """(corpus molecule name, metric) pairs that miss a tolerance.
 
-Each value starts with the structure scales at which the gap is open, in brackets, and then
-records RDKit relative to OpenEye at each (ratio for sizes, pixels for the title box). The tests mark
+Each entry lists the scales at which the gap is open and records RDKit relative to OpenEye
+at each (ratio for sizes, pixels for the title box). The tests mark
 those cases strict xfail, so a gap that closes fails loudly and must be removed here. Causes:
 
 - title box: the title sits at a different height; accepted at the Task 22 checkpoint.
@@ -90,12 +99,21 @@ class Segment:
 
 
 @dataclass
+class Wedge:
+    points: list[tuple[float, float]]
+    fill: Color
+    stroke: Color
+    atoms: tuple[int, int]
+
+
+@dataclass
 class SvgGeometry:
     width: float
     height: float
     segments: list[Segment] = field(default_factory=list)
+    wedges: list[Wedge] = field(default_factory=list)
     label_heights: list[float] = field(default_factory=list)
-    atom_label_colors: dict[int, Color] = field(default_factory=dict)
+    atom_label_colors: dict[int, list[Color]] = field(default_factory=dict)
     atom_label_heights: dict[int, float] = field(default_factory=dict)
     title_top: float | None = None
     title_bottom: float | None = None
@@ -144,10 +162,15 @@ def parse_rdkit_svg(svg: str) -> SvgGeometry:
         a, b = int(m.group(1)), int(m.group(2))
         x1, y1, x2, y2 = map(float, m.group(3, 4, 5, 6))
         geometry.segments.append(Segment(x1, y1, x2, y2, _color(m.group(7)), float(m.group(8)), (a, b)))
+    for m in re.finditer(r"<path class='bond-\d+ atom-(\d+) atom-(\d+)' d='(M [^']*Z)' "
+                         r"style='fill:(#[0-9A-Fa-f]{6});[^']*?stroke:(#[0-9A-Fa-f]{6});", svg):
+        points = [(float(x), float(y)) for x, y in re.findall(r"(-?[\d.]+),(-?[\d.]+)", m.group(3))]
+        geometry.wedges.append(Wedge(points, _color(m.group(4)), _color(m.group(5)),
+                                     (int(m.group(1)), int(m.group(2)))))
     for m in re.finditer(r"<path class='atom-(\d+)' d='([^']+)' fill='(#[0-9A-Fa-f]{6})'", svg):
         atom = int(m.group(1))
         top, bottom = _bbox_y(m.group(2))
-        geometry.atom_label_colors.setdefault(atom, _color(m.group(3)))
+        geometry.atom_label_colors.setdefault(atom, []).append(_color(m.group(3)))
         geometry.atom_label_heights[atom] = max(geometry.atom_label_heights.get(atom, 0.0), bottom - top)
     title_boxes = [_bbox_y(d) for d in re.findall(r"<path d='([^']*)' fill='#[0-9A-Fa-f]{6}'", svg) if d.strip()]
     if title_boxes:
@@ -155,14 +178,6 @@ def parse_rdkit_svg(svg: str) -> SvgGeometry:
         geometry.title_bottom = max(bottom for _, bottom in title_boxes)
         geometry.title_top = min(top for top, bottom in title_boxes if geometry.title_bottom - bottom < 3.0)
     return geometry
-
-
-def _bond_lengths(mol) -> list[float]:
-    """Coordinate lengths of *mol*'s bonds (zero-length bonds left out)."""
-    conf = mol.GetConformer()
-    lengths = [(conf.GetAtomPosition(b.GetBeginAtomIdx()) - conf.GetAtomPosition(b.GetEndAtomIdx())).Length()
-               for b in mol.GetBonds()]
-    return [length for length in lengths if length > 1e-6]
 
 
 def drawing_unit_px(display) -> float | None:
@@ -258,11 +273,14 @@ def measure_pair(oe_svg: str, rd_svg: str, rd_mol, style, *, oe_unit_px: float |
         "canvas_width": rd.width / oe.width - 1.0,
         "canvas_height": rd.height / oe.height - 1.0,
     }
-    # Placeholders (molecules over the size limit) draw no bonds.
-    lengths = _bond_lengths(rd_mol) if oe.segments and rd.segments else []
-    if lengths and oe_unit_px and rd_unit_px:
-        median = statistics.median(lengths)
-        metrics["bond_length"] = (median * rd_unit_px) / (median * oe_unit_px) - 1.0
+    # Placeholders (molecules over the size limit) draw no bonds, so they pass only when
+    # neither SVG contains a bond element.
+    if rd_mol.GetNumBonds() and (not oe.segments or not rd.segments) and (
+            "<line " in oe_svg or "class='bond-" in rd_svg):
+        raise AssertionError(f"parsed no bond segments (OpenEye {len(oe.segments)}, "
+                             f"RDKit {len(rd.segments)}); the parser or the drawing is broken")
+    if oe.segments and rd.segments and oe_unit_px and rd_unit_px:
+        metrics["bond_length"] = rd_unit_px / oe_unit_px - 1.0
     if oe.segments and rd.segments:
         metrics["stroke_width"] = (statistics.mode(s.width for s in rd.segments)
                                    - statistics.mode(s.width for s in oe.segments))
@@ -274,28 +292,28 @@ def measure_pair(oe_svg: str, rd_svg: str, rd_mol, style, *, oe_unit_px: float |
         metrics["title_top"] = rd.title_top - oe.title_top
         metrics["title_bottom"] = (rd.title_bottom or 0.0) - (oe.title_bottom or 0.0)
     wrong = 0
-    for atom, color in rd.atom_label_colors.items():
+    for atom, colors in rd.atom_label_colors.items():
         z = _atomic_num(rd_mol, atom)
-        if color != style.atom_colors.get(z, style.default_atom_color):
-            wrong += 1
+        expected = style.atom_colors.get(z, style.default_atom_color)
+        wrong += sum(color != expected for color in colors)
     for segment in rd.segments:
         assert segment.atoms is not None
         allowed = {style.atom_colors.get(_atomic_num(rd_mol, i), style.default_atom_color)
                    for i in segment.atoms} | {style.bond_color}
         if segment.color not in allowed:
             wrong += 1
+    for wedge in rd.wedges:
+        allowed = {style.atom_colors.get(_atomic_num(rd_mol, i), style.default_atom_color)
+                   for i in wedge.atoms} | {style.bond_color}
+        wrong += (wedge.fill not in allowed) + (wedge.stroke not in allowed)
     metrics["wrong_colours"] = float(wrong)
     return metrics
 
 
 def known_gap(name: str, metric: str, scale: float) -> str | None:
     """The recorded gap for a corpus molecule, metric and structure scale, or ``None``."""
-    reason = KNOWN_GAPS.get((name, metric))
-    if reason is None:
-        return None
-    scales = re.match(r"\[([\d. ]+)\]", reason)
-    assert scales, f"KNOWN_GAPS entry for {(name, metric)} lacks its scale list"
-    return reason if str(scale) in scales.group(1).split() else None
+    gap = KNOWN_GAPS.get((name, metric))
+    return gap.note if gap is not None and scale in gap.scales else None
 
 
 def failures(metrics: dict[str, float]) -> list[str]:

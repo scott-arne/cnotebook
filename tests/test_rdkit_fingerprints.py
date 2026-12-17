@@ -16,6 +16,8 @@ from cnotebook.engines.rdkit import fingerprints as fpmod
 
 TOLUENE = Chem.MolFromSmiles("Cc1ccccc1")
 PHENOL = Chem.MolFromSmiles("Oc1ccccc1")
+SPEC = FingerprintSpec(type="circular", num_bits=2048, max_distance=1)
+ETHANOL, PROPANE = Chem.MolFromSmiles("CCO"), Chem.MolFromSmiles("CCC")
 
 
 @pytest.fixture
@@ -127,6 +129,20 @@ class TestTanimotoAndOverlap:
         assert ring <= set(overlap)
         assert all(count > 0 for count in overlap.values())
         assert all(a < b for a, b in overlap)
+
+    def test_overlap_attribution_matches_a_hand_count(self, rd):
+        """Morgan radius 1 on CCO and CCC, counted by hand: only CH3, CH2 and CH3-CH2 are shared."""
+        assert rd.fingerprint_overlap(ETHANOL, ETHANOL, SPEC) == {(0, 1): 2, (1, 2): 2}
+        assert rd.fingerprint_overlap(ETHANOL, PROPANE, SPEC) == {(0, 1): 1, (1, 2): 1}
+
+    def test_overlap_detail_attribution_matches_a_hand_count(self, rd):
+        """The detail form carries the same hand count per side, plus the shared-feature total."""
+        detail = rd.fingerprint_overlap_detail(ETHANOL, PROPANE, SPEC)
+        assert detail.mol_bonds == {(0, 1): 1, (1, 2): 1}
+        assert detail.ref_bonds == {(0, 1): 1}
+        assert detail.count == 3
+        same = rd.fingerprint_overlap_detail(ETHANOL, ETHANOL, SPEC)
+        assert (same.ref_bonds, same.mol_bonds, same.count) == ({(0, 1): 2, (1, 2): 2}, {(0, 1): 2, (1, 2): 2}, 6)
 
     def test_maccs_overlap_is_not_attributable(self, rd):
         """MACCS keys cannot be traced to bonds."""

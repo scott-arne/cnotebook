@@ -28,29 +28,11 @@ The prepare_2d docstring places the sanitization/AddCoords paragraph between the
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 17
 
-# 2026-12-13: KNOWN_GAPS table in tests/parity.py is loosely validated
-
-The KNOWN_GAPS scale list is a bracketed prefix parsed by regex, and no test checks that gap names exist in parity_corpus() (all 50 corpus entries parse today). The tuples also mix quoting styles (tests/parity.py:188-245,438-445).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 19
-
-# 2026-12-13: Parity SVG parser gaps
-
-In tests/parity.py: wrong_colours keeps only the first glyph path per atom label, so a wrong later glyph passes (line 181); the RDKit parser takes only two-point bond paths, so wedge polygons are not colour-checked (penicillin-g has 54 bond paths and 52 parse; line 175); and colour, bond and label parity pass vacuously if the SVG parser captures nothing, with no coverage invariants (line 170).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 19
-
 # 2026-12-13: Aligning an existing display changes the picture on RDKit only
 
 Aligning an existing display changes the picture on RDKit (the display is re-laid out) but not on OpenEye (display atoms unchanged, 4.x behaviour). This known engine difference should be documented or settled.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 24
-
-# 2026-12-13: Overlap tests have no independent oracle for bond-to-count attribution
-
-The overlap tests do not prove exact bond-to-count attribution because there is no independent oracle (tests/test_rdkit_fingerprints.py:100).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 25
 
 # 2026-12-13: SMARTS query molecules fingerprint to None
 
@@ -75,12 +57,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 With bond_width_scaling on, RDKit halos keep the unscaled width (up to about 20% off OpenEye) and the lasso band does not follow the stroke. Under auto_scale, strokes may differ by 1 px from RDKit's shorter drawn bond.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 28
-
-# 2026-12-13: Parity bond_length metric cancels the median
-
-The parity bond_length metric multiplies both sides by the same median, so the median cancels and the metric is weaker than it looks (tests/parity.py:860-861).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 57
 
 # 2026-12-13: Square-vs-50px floor switch is hand-fitted
 
