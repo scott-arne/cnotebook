@@ -189,8 +189,9 @@ class RDKitEngine:
     def align_to_mcs(self, mol: Any, ref: Any, options: MCSOptions = _DEFAULT_MCS) -> bool:
         return _match.align_to_mcs(mol, ref, options)
 
-    def align_to_fingerprint(self, mol: Any, ref: Any, spec: FingerprintSpec, threshold: float) -> bool:
-        _match.align_to_fingerprint(mol, ref, spec, threshold)
+    def align_to_fingerprint(self, mol: Any, ref: Any, spec: FingerprintSpec, threshold: float, *,
+                             ref_fp: Any = None, fp: Any = None) -> bool:
+        _match.align_to_fingerprint(mol, ref, spec, threshold, ref_fp=ref_fp, fp=fp)
 
     # fingerprints
     def fingerprint(self, mol: Any, spec: FingerprintSpec) -> Any:

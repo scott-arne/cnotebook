@@ -16,23 +16,11 @@ The find_spec ValueError fix in available_engines (cnotebook/engines/__init__.py
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 5
 
-# 2026-12-13: OEFingerprintAligner fingerprints molecules repeatedly
-
-OEFingerprintAligner fingerprints each aligned molecule three times and the reference twice (cnotebook/engines/openeye/match.py:1124, cnotebook/core/align.py:642); 4.x built the reference fingerprint once. Efficiency only.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 6
-
 # 2026-12-13: core/io.py read_design_unit error path untested
 
 The core/io.py read_design_unit path that turns MoleculeReadError into MoleculeParseError("Could not read design unit.") is untested; only the bad base64 case is covered.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 9
-
-# 2026-12-13: OpenEye has_substructure builds one OESubSearch per molecule
-
-OpenEye has_substructure builds an OESubSearch per molecule from an OEQMol (cnotebook/engines/openeye/match.py:110), about 3x slower than 4.x's single search (about 11 us per molecule). The brief mandated the code.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 10
 
 # 2026-12-13: MolGrid depict_orientation docstring names oedepict constants
 

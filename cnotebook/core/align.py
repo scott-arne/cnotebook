@@ -326,6 +326,9 @@ class OEFingerprintAligner(Aligner):
     features between molecules and aligns based on the fingerprint overlap.
     """
 
+    # Class default: existing tests build the object with ``__new__``
+    _validated: tuple[Any, Any] | None = None
+
     def __init__(
             self,
             refmol: Any,
@@ -387,6 +390,7 @@ class OEFingerprintAligner(Aligner):
         fp = engine.fingerprint(mol, self._spec)
         if fp is None:
             return False
+        self._validated = (mol, fp)
         sim = engine.tanimoto(fp, self.reffp)
         log.debug("Fingerprint Tanimoto similarity: %.3f (threshold: %.3f)", sim, self.threshold)
         return sim >= self.threshold
@@ -397,7 +401,10 @@ class OEFingerprintAligner(Aligner):
 
         engine = _same_engine(self._engine, mol)
         # validate() applied the threshold already; 0.0 lets the engine skip it here
-        result = engine.align_to_fingerprint(mol, self.refmol, self.fptype, 0.0)
+        # Reuse validate()'s fingerprint when it was taken from this very molecule
+        fp = self._validated[1] if self._validated is not None and self._validated[0] is mol else None
+        self._validated = None
+        result = engine.align_to_fingerprint(mol, self.refmol, self.fptype, 0.0, ref_fp=self.reffp, fp=fp)
         log.debug("Aligned depiction (fingerprint) returned: %s", result)
         return result
 

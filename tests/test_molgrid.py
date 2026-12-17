@@ -732,6 +732,23 @@ def test_molgrid_search_smarts_no_match(simple_mol):
     assert matches == []
 
 
+def test_molgrid_search_smarts_builds_one_search(sample_molecules, monkeypatch):
+    """The pattern is compiled once per search, not once per molecule."""
+    from cnotebook import MolGrid
+
+    built = []
+
+    class CountingSearch(oechem.OESubSearch):
+        def __init__(self, *args):
+            built.append(args)
+            super().__init__(*args)
+
+    monkeypatch.setattr(oechem, "OESubSearch", CountingSearch)
+    grid = MolGrid(sample_molecules)
+    assert grid._search_smarts("c1ccccc1") == [2, 3, 4]
+    assert len(built) == 1   # was 5
+
+
 def test_molgrid_search_smarts_invalid_pattern(simple_mol):
     """Test _search_smarts handles invalid SMARTS gracefully."""
     from cnotebook import MolGrid

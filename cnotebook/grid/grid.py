@@ -906,7 +906,9 @@ class MolGrid:
             # A blank pattern parses to an empty query, which 4.x rejected as invalid
             if engine.num_atoms(query) == 0:
                 return [], f"Invalid SMARTS pattern: {pattern}"
-            queries[name] = query
+            # Engines that can precompile a query (OpenEye) do it once here, not per molecule
+            compile_query = getattr(engine, "compile_query", None)
+            queries[name] = compile_query(query) if compile_query is not None else query
 
         matches: list[int] = []
         for idx, mol in enumerate(self._molecules):

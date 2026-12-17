@@ -46,6 +46,10 @@ class MatchMixin:
             return oechem.OESubSearch(query, oechem.OEExprOpts_DefaultAtoms, oechem.OEExprOpts_DefaultBonds)
         return query
 
+    def compile_query(self, query: Any) -> Any:
+        """A search object for *query*, built once so :meth:`has_substructure` reuses it per molecule."""
+        return self._subsearch(query)
+
     def substructure_matches(self, mol: Any, query: Any, *, unique: bool = True,
                              max_matches: int | None = None, prepare: bool = False) -> list[Match]:
         """Matches of *query* in *mol*, in OpenEye's order, each with the match's own bonds.
@@ -155,15 +159,18 @@ class MatchMixin:
         search = self.mcs_reference(ref, options).native if isinstance(ref, oechem.OEMolBase) else ref
         return bool(oedepict.OEPrepareAlignedDepiction(mol, search).IsValid())
 
-    def align_to_fingerprint(self, mol: Any, ref: Any, spec: FingerprintSpec, threshold: float) -> bool:
+    def align_to_fingerprint(self, mol: Any, ref: Any, spec: FingerprintSpec, threshold: float, *,
+                             ref_fp: Any = None, fp: Any = None) -> bool:
         """Lay *mol* out along its fingerprint overlap with *ref* when they are similar enough.
 
         :param ref: Prepared reference; its coordinates drive the layout.
+        :param ref_fp: Fingerprint of *ref*, used as given; computed when ``None``.
+        :param fp: Fingerprint of *mol*, likewise.
         :returns: ``False`` without touching *mol* when either fingerprint is invalid or the
             Tanimoto similarity is below *threshold*.
         """
-        ref_fp = self.fingerprint(ref, spec)
-        fp = self.fingerprint(mol, spec)
+        ref_fp = ref_fp if ref_fp is not None else self.fingerprint(ref, spec)
+        fp = fp if fp is not None else self.fingerprint(mol, spec)
         if ref_fp is None or fp is None or self.tanimoto(fp, ref_fp) < threshold:
             return False
         overlaps = oegraphsim.OEGetFPOverlap(ref, mol, ref_fp.GetFPTypeBase())

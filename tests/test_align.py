@@ -667,6 +667,27 @@ class TestOEFingerprintAlignerExtended:
         oechem.OESmilesToMol(target, "C(C)C")  # propane
         assert aligner.validate(target) is False
 
+    def test_call_fingerprints_each_target_once(self, monkeypatch):
+        """Validate and align share one fingerprint per target; the reference is not refingerprinted."""
+        ref = oechem.OEGraphMol()
+        oechem.OESmilesToMol(ref, "c1ccccc1")
+        aligner = OEFingerprintAligner(ref, threshold=0.1)
+        seen = []
+        real = aligner._engine.fingerprint
+
+        def spy(mol, spec):
+            seen.append(mol)
+            return real(mol, spec)
+
+        monkeypatch.setattr(aligner._engine, "fingerprint", spy)
+        targets = []
+        for smiles in ("Cc1ccccc1", "Oc1ccccc1", "Nc1ccccc1"):
+            target = oechem.OEGraphMol()
+            oechem.OESmilesToMol(target, smiles)
+            targets.append(target)
+        assert all(aligner(target) for target in targets)
+        assert [id(m) for m in seen] == [id(t) for t in targets]   # 3 calls, was 9
+
 
 class TestFingerprintMakerAdditionalTypes:
     """Test fingerprint_maker with maccs and lingo types."""

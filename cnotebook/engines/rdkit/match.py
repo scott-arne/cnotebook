@@ -223,7 +223,8 @@ def align_to_mcs(mol: Chem.Mol, ref: Chem.Mol, options: MCSOptions) -> bool:
     return True
 
 
-def align_to_fingerprint(mol: Chem.Mol, ref: Chem.Mol, spec: FingerprintSpec, threshold: float) -> NoReturn:
+def align_to_fingerprint(mol: Chem.Mol, ref: Chem.Mol, spec: FingerprintSpec, threshold: float, *,
+                         ref_fp: Any = None, fp: Any = None) -> NoReturn:
     """RDKit has no fingerprint-overlap alignment.
 
     :raises EngineCapabilityError: Always.

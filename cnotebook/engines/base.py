@@ -217,7 +217,8 @@ class Engine(Protocol):
         """Whether *query* matches *mol*, with the toolkit's search perception.
 
         :param mol: Molecule to search; never modified.
-        :param query: Compiled query from :meth:`from_smarts`.
+        :param query: Compiled query from :meth:`from_smarts`. An engine may define
+            ``compile_query(query)``; MolGrid calls it once per search and passes the result as *query*.
         :returns: True when there is at least one match.
         """
         ...
@@ -227,7 +228,14 @@ class Engine(Protocol):
     def mcs_reference(self, ref: Any, options: MCSOptions = MCSOptions()) -> AlignmentReference: ...
     def align_to_substructure(self, mol: Any, query: Any) -> bool: ...
     def align_to_mcs(self, mol: Any, ref: Any, options: MCSOptions = MCSOptions()) -> bool: ...
-    def align_to_fingerprint(self, mol: Any, ref: Any, spec: FingerprintSpec, threshold: float) -> bool: ...
+    def align_to_fingerprint(self, mol: Any, ref: Any, spec: FingerprintSpec, threshold: float, *,
+                             ref_fp: Any = None, fp: Any = None) -> bool:
+        """Lay *mol* out along its fingerprint overlap with *ref*.
+
+        :param ref_fp: Fingerprint of *ref* when the caller already has it; computed when ``None``.
+        :param fp: Fingerprint of *mol*, likewise.
+        """
+        ...
 
     # fingerprints
     def fingerprint(self, mol: Any, spec: FingerprintSpec) -> Any: ...
