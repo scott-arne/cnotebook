@@ -432,6 +432,16 @@ class TestStyleTables:
         path.write_text(text)
         return load_config(path)
 
+    def test_unregistered_config_style_does_not_break_reload(self, tmp_path):
+        """Unregistering a config-owned style must not crash the next reload."""
+        from cnotebook.styles import _unregister_style, list_styles
+
+        self._load(tmp_path, '[styles.gone]\nbase = "openeye"\n')
+        assert "gone" in list_styles()
+        _unregister_style("gone")
+        self._load(tmp_path, "")
+        assert "gone" not in list_styles()
+
     def test_table_registers_style(self, tmp_path):
         """A table with a base and overrides registers a derived style."""
         from cnotebook.styles import get_style

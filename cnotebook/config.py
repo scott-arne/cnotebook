@@ -187,7 +187,8 @@ def load_config(path: Path | None = None) -> Config:
     # Drop styles the previous load registered, so one the file no longer defines does not
     # linger; a name that Python re-registered with replace=True belongs to the user.
     for name in sorted(_CONFIG_STYLES):
-        if get_style(name) is _CONFIG_STYLES[name]:
+        # A name already unregistered by the user is simply forgotten.
+        if name in list_styles() and get_style(name) is _CONFIG_STYLES[name]:
             _unregister_style(name)
     _CONFIG_STYLES.clear()
     target = path if path is not None else _config_path()

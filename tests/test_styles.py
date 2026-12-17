@@ -318,3 +318,9 @@ class TestOpenEyePresetMatchesToolkit:
         assert separations, svg
         measured = min(separations) / self.oedepict.OEScale_Default
         assert measured == pytest.approx(OPENEYE.double_bond_offset, abs=0.005)
+
+
+def test_non_string_unknown_placeholder_key_is_value_error():
+    colors = {**OPENEYE.placeholder_colors, 7: Color(0, 0, 0)}
+    with pytest.raises(ValueError, match="placeholder_colors"):
+        Style(**_kwargs(placeholder_colors=colors))

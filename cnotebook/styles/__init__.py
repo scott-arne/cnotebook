@@ -231,10 +231,12 @@ class Style:
         missing = sorted(set(PLACEHOLDER_KEYS) - set(self.placeholder_colors))
         if missing:
             raise ValueError(f"placeholder_colors is missing {', '.join(missing)}")
-        unknown = sorted(set(self.placeholder_colors) - set(PLACEHOLDER_KEYS))
+        unknown = sorted(
+            (k for k in self.placeholder_colors if k not in PLACEHOLDER_KEYS), key=repr
+        )
         if unknown:
             raise ValueError(
-                f"placeholder_colors has unknown key(s): {', '.join(unknown)}; "
+                f"placeholder_colors has unknown key(s): {', '.join(map(repr, unknown))}; "
                 f"known keys: {', '.join(PLACEHOLDER_KEYS)}"
             )
         for field_name in ("placeholder_colors", "atom_colors"):
