@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Paths are resolved from this file; see the note in molgrid.test.js.
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -10,7 +10,10 @@ const SOURCE = readFileSync(SCRIPT_PATH, "utf8");
 // Recent Node versions define a localStorage getter on globalThis that returns undefined
 // unless --localstorage-file is given, which hides the happy-dom one. happy-dom's
 // sessionStorage is the same Storage class, so it stands in for localStorage here.
-if (typeof globalThis.localStorage === "undefined") {
+// The descriptor is inspected rather than the value because reading Node's getter
+// prints an ExperimentalWarning.
+const desc = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+if (desc && desc.get) {
   Object.defineProperty(globalThis, "localStorage", { value: sessionStorage, configurable: true });
 }
 
@@ -38,14 +41,29 @@ function pageshow(persisted) {
   window.dispatchEvent(event);
 }
 
+// Every run() adds window listeners; they are recorded so that afterEach can remove
+// them and a later test does not see an earlier run's handlers fire.
+const added = [];
+
 describe("engine-switch", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    const realAdd = window.addEventListener.bind(window);
+    vi.spyOn(window, "addEventListener").mockImplementation((type, fn, opts) => {
+      added.push([type, fn, opts]);
+      realAdd(type, fn, opts);
+    });
     localStorage.clear();
     document.documentElement.classList.remove("engine-js");
     delete document.documentElement.dataset.engine;
     history.replaceState(null, "", "/page.html");
     Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  afterEach(() => {
+    for (const [type, fn, opts] of added.splice(0)) {
+      window.removeEventListener(type, fn, opts);
+    }
   });
 
   it("prefers the query parameter over storage and saves it", () => {
@@ -118,6 +136,37 @@ describe("engine-switch", () => {
     location.hash = "#rd-target";
     window.dispatchEvent(new HashChangeEvent("hashchange"));
     expect(engine()).toBe("rdkit");
+  });
+
+  it("leaves no listener from an earlier run attached", () => {
+    run();
+    const spy = Element.prototype.scrollIntoView;
+    // A stale listener skips scrollIntoView once the first one has switched the
+    // engine, but every listener looks the target up first, so the lookups count them.
+    const lookup = vi.spyOn(document, "getElementById");
+    location.hash = "#rd-target";
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(lookup.mock.calls.filter(([id]) => id === "rd-target")).toHaveLength(1);
+  });
+
+  it("rewrites a stale query parameter when the fragment target switches the engine", () => {
+    run("/page.html?engine=openeye#rd-target");
+    expect(engine()).toBe("rdkit");
+    expect(location.search).toContain("engine=rdkit");
+    expect(location.search).not.toContain("engine=openeye");
+  });
+
+  it("rewrites the query parameter on a hashchange into the other engine's block", () => {
+    run("/page.html?engine=openeye");
+    location.hash = "#rd-target";
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    expect(location.search).toContain("engine=rdkit");
+  });
+
+  it("adds no query parameter when the page had none", () => {
+    run("/page.html#rd-target");
+    expect(location.search).toBe("");
   });
 
   it("follows storage when restored from the back-forward cache", () => {

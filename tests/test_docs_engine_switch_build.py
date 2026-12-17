@@ -115,7 +115,10 @@ def test_blocks_carry_engine_classes(html_build):
     index = (html_build / "index.html").read_text()
     assert re.search(r'class="[^"]*\bengine-block\b[^"]*\bengine-openeye\b', index)
     assert re.search(r'class="[^"]*\bengine-block\b[^"]*\bengine-rdkit\b', index)
-    assert index.count("engine-rdkit") >= 2  # the paired and the unpaired block
+    # The paired and the unpaired block; counting class attributes, not the bare
+    # string, so a repeated class name inside one attribute cannot pass for two.
+    assert len(re.findall(r'class="[^"]*\bengine-block\b[^"]*\bengine-rdkit\b', index)) == 2
+    assert len(re.findall(r'class="[^"]*\bengine-block\b[^"]*\bengine-openeye\b', index)) == 1
 
 
 def test_blocks_start_with_their_label(html_build):

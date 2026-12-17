@@ -61,6 +61,16 @@
     return isEngine(stored) ? stored : "openeye";
   }
 
+  function writeQuery(engine) {
+    var params = new URLSearchParams(window.location.search);
+    params.set("engine", engine);
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + "?" + params.toString() + window.location.hash
+    );
+  }
+
   // A link to an anchor inside the hidden engine would land on nothing, so
   // switch to the engine that owns the target and bring it into view.
   function revealFragmentTarget() {
@@ -82,20 +92,13 @@
       var engine = ENGINES[i];
       if (engine !== currentEngine() && block.classList.contains("engine-" + engine)) {
         setEngine(engine);
+        if (new URLSearchParams(window.location.search).has("engine")) {
+          writeQuery(engine);
+        }
         target.scrollIntoView();
         return;
       }
     }
-  }
-
-  function writeQuery(engine) {
-    var params = new URLSearchParams(window.location.search);
-    params.set("engine", engine);
-    window.history.replaceState(
-      null,
-      "",
-      window.location.pathname + "?" + params.toString() + window.location.hash
-    );
   }
 
   function onChange(event) {

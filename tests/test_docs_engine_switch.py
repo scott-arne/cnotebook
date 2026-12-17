@@ -160,7 +160,7 @@ def _headings(lines: list[str]) -> list[tuple[int, str]]:
     return headings
 
 
-def section_title(lines: list[str], index: int) -> str | None:
+def section_title(lines: list[str], index: int, headings: list[tuple[int, str]] | None = None) -> str | None:
     """Return the title of the section that line ``index`` belongs to.
 
     A heading's own lines (overline, text and underline) belong to the section
@@ -168,10 +168,14 @@ def section_title(lines: list[str], index: int) -> str | None:
 
     :param lines: The source split into lines.
     :param index: A 0-based line index.
+    :param headings: ``_headings(lines)``, passed by callers that look up many
+        lines of one page so the map is built once; computed when omitted.
     :returns: The nearest heading text at or above ``index``, or None.
     """
+    if headings is None:
+        headings = _headings(lines)
     title = None
-    for first, text in _headings(lines):
+    for first, text in headings:
         if first > index:
             break
         title = text
@@ -250,16 +254,42 @@ def leakage_errors(path: str, text: str) -> list[str]:
     inside: set[int] = set()
     for block in parse_engine_blocks(text):
         inside.update(range(block.start, block.end))
+    headings = _headings(lines)
     errors = []
     for index, line in enumerate(lines):
         if index in inside:
             continue
-        if path == "docs/dataframes.rst" and section_title(lines, index) == EXEMPT_SECTION:
+        if path == "docs/dataframes.rst" and section_title(lines, index, headings) == EXEMPT_SECTION:
             continue
         stripped = _URL.sub("", line)
         found = [match.group(0) for pattern in _LEAKAGE_PATTERNS for match in pattern.finditer(stripped)]
         if found:
             errors.append(f"{path}:{index + 1}: toolkit identifiers in shared text: {', '.join(found)}")
+    return errors
+
+
+def readme_pairing_errors(text: str) -> list[str]:
+    """Check that README engine examples are closed OpenEye/RDKit ``<details>`` pairs.
+
+    :param text: The README source.
+    :returns: One message per problem: a ``<details>`` that starts open, an
+        unpaired OpenEye or RDKit one, or one whose summary names neither engine.
+    """
+    lines = text.split("\n")
+    pairs = _pairs("README.md", text)
+    paired_openeye = {oe for oe, _ in pairs}
+    paired_rdkit = {rd for _, rd in pairs}
+    errors = []
+    for block in _readme_details(lines):
+        where = f"README.md:{block.start + 1}"
+        if block.is_open:
+            errors.append(f"{where}: <details> must start closed")
+        if block.engine is None:
+            errors.append(f"{where}: <details> summary is not one of the two engine summaries")
+        if block.engine == "openeye" and (block.start, block.end) not in paired_openeye:
+            errors.append(f"{where}: OpenEye <details> is not followed by an RDKit one")
+        if block.engine == "rdkit" and (block.start, block.end) not in paired_rdkit:
+            errors.append(f"{where}: RDKit <details> has no OpenEye one before it")
     return errors
 
 
@@ -507,6 +537,19 @@ def test_section_title_handles_overlines_and_heading_lines():
     assert section_title(["Short", "--", "", "text"], 3) is None
 
 
+def test_leakage_builds_the_heading_map_once(monkeypatch):
+    calls = []
+    real = _headings
+    monkeypatch.setattr("tests.test_docs_engine_switch._headings", lambda lines: calls.append(1) or real(lines))
+    leakage_errors("docs/dataframes.rst", "Title\n=====\n\n" + "plain line\n" * 50)
+    assert len(calls) == 1
+
+
+def test_readme_pairing_rejects_a_nonstandard_summary():
+    text = "<details>\n<summary><b>Open Eye</b></summary>\n</details>\n"
+    assert any("summary" in e for e in readme_pairing_errors(text))
+
+
 # Page and manifest checks
 
 NEUTRAL_PAGES = {
@@ -538,6 +581,8 @@ def test_converted_pages_have_no_leakage():
     """Shared text on converted pages names no toolkit API."""
     errors = []
     for path in CONVERTED_PAGES:
+        # README.md names both toolkits on purpose (install extras, feature list), so the
+        # shared-text leakage rule applies to the .rst pages only.
         if not path.endswith(".rst"):
             continue
         assert path not in NEUTRAL_PAGES, f"{path} is engine-neutral and must not be converted"
@@ -550,8 +595,6 @@ def test_converted_pages_have_a_pair_per_output():
     manifest = load_manifest()
     errors = []
     for path in CONVERTED_PAGES:
-        if not path.endswith(".rst"):
-            continue
         pairs = len(_pairs(path, _read(path)))
         outputs = sum(1 for entry in manifest if path in entry["used_by"] and entry["kind"] != "shared")
         if pairs < outputs:
@@ -659,20 +702,7 @@ def test_unavailable_outputs_carry_the_note():
 
 def test_readme_details_come_in_pairs():
     """README engine examples are closed OpenEye/RDKit pairs, OpenEye first."""
-    text = _read("README.md")
-    lines = text.split("\n")
-    pairs = _pairs("README.md", text)
-    paired_openeye = {oe for oe, _ in pairs}
-    paired_rdkit = {rd for _, rd in pairs}
-    errors = []
-    for block in _readme_details(lines):
-        if block.is_open:
-            errors.append(f"README.md:{block.start + 1}: <details> must start closed")
-        if block.engine == "openeye" and (block.start, block.end) not in paired_openeye:
-            errors.append(f"README.md:{block.start + 1}: OpenEye <details> is not followed by an RDKit one")
-        if block.engine == "rdkit" and (block.start, block.end) not in paired_rdkit:
-            errors.append(f"README.md:{block.start + 1}: RDKit <details> has no OpenEye one before it")
-    assert errors == []
+    assert readme_pairing_errors(_read("README.md")) == []
 
 
 # Completeness checks
