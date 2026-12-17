@@ -29,9 +29,10 @@
  * scripts/render_doc_examples.py writes the job file and runs this script, so the job
  * contract above is an interface: change both together.
  */
+import { realpathSync } from "node:fs";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import { dirname, isAbsolute } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** Argument types per verb; "string" args must be non-empty, "number" args non-negative. */
 const VERBS = {
@@ -69,7 +70,8 @@ function checkAction(action, fail) {
     fail("actions", "each action must be a non-empty array [verb, ...args]");
   }
   const [verb, ...args] = action;
-  if (!Object.hasOwn(VERBS, verb)) {
+  // Object.hasOwn coerces its key, so ["click"] would pass as "click" without this check.
+  if (typeof verb !== "string" || !Object.hasOwn(VERBS, verb)) {
     fail("actions", `unknown action verb ${JSON.stringify(verb)}`);
   }
   const expected = VERBS[verb];
@@ -202,6 +204,10 @@ export async function main(argv, { loadPlaywright = () => import("playwright") }
     console.error(`capture failed: ${argv[0]}: ${error.message}`);
     return 1;
   }
+  if (jobs.length === 0) {
+    console.error(`capture failed: ${argv[0]}: job file has no jobs`);
+    return 1;
+  }
   let browser;
   try {
     const { chromium } = await loadPlaywright();
@@ -227,11 +233,18 @@ export async function main(argv, { loadPlaywright = () => import("playwright") }
       console.log(`captured ${job.id}: ${job.output}`);
     }
   } finally {
-    await browser.close();
+    // A failing close must not replace the job result the loop above returns.
+    try {
+      await browser.close();
+    } catch (error) {
+      console.error(`capture failed: browser.close: ${error.message}`);
+    }
   }
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Both sides are resolved to real paths, so the script also runs when started through a
+// symlink (or a symlinked directory such as macOS's /var -> /private/var).
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   process.exitCode = await main(process.argv.slice(2));
 }

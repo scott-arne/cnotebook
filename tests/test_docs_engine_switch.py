@@ -1,18 +1,38 @@
 """Source checks for the OpenEye/RDKit engine blocks and the docs output manifest.
 
-These tests read the docs sources and ``docs/engine_outputs.toml`` only; they
-need neither Sphinx nor cnotebook, so they run in every pytest job.
+These tests read the docs sources and ``docs/engine_outputs.toml``, and check the
+manifest with the rules of ``scripts/render_doc_examples.py``; they need neither
+Sphinx nor cnotebook, so they run in every pytest job.
 """
 
 import fnmatch
+import importlib.util
 import itertools
 import posixpath
 import re
+import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _load_generator():
+    """Load ``scripts/render_doc_examples.py``, whose manifest rules these checks apply."""
+    spec = importlib.util.spec_from_file_location("render_doc_examples", _REPO_ROOT / "scripts" / "render_doc_examples.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    # Registered before execution: @dataclass resolves the defining module through sys.modules.
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+gen = _load_generator()
+# One schema for the manifest: the generator's, which also rejects the actions the
+# capture script would reject.
+_entry_problems = gen._entry_problems
 
 # Pages whose page-level checks (leakage, outputs, pair counts) are enforced.
 # Each conversion task appends its repo-relative path here.
@@ -38,11 +58,6 @@ ENGINES = {"openeye", "rdkit"}
 EXEMPT_SECTION = "RDKit columns (rdpandas and rdpolars)"
 
 UNAVAILABLE_NOTE = "Not available with RDKit"
-
-KINDS = {"depiction", "table", "c3d-page", "screenshot", "unavailable", "shared"}
-_GENERATED_KINDS = {"depiction", "table", "c3d-page", "screenshot"}
-_SCREENSHOT_KEYS = {"viewport", "scale", "capture", "actions", "wait_for"}
-_ENTRY_KEYS = {"id", "kind", "used_by", "openeye", "rdkit", "source"} | _SCREENSHOT_KEYS
 
 _DOC_EXCLUDED_DIRS = ("_build", "hyperpowers", "plans", "superpowers")
 
@@ -390,73 +405,6 @@ def _matches(entry: dict, target: str) -> bool:
     if entry["kind"] == "shared":
         return fnmatch.fnmatchcase(target, openeye)
     return target == openeye
-
-
-def _is_string_list(value: object) -> bool:
-    return isinstance(value, list) and all(isinstance(item, str) for item in value)
-
-
-def _is_number(value: object) -> bool:
-    return isinstance(value, int | float) and not isinstance(value, bool)
-
-
-def _entry_problems(entry: dict) -> list[str]:
-    """Return the schema problems of one manifest entry."""
-    problems = [f"unknown key {key!r}" for key in sorted(set(entry) - _ENTRY_KEYS)]
-    kind = entry.get("kind")
-    if not isinstance(entry.get("id"), str) or not entry["id"]:
-        problems.append("id must be a non-empty string")
-    if kind not in KINDS:
-        return [*problems, f"kind {kind!r} is not one of {sorted(KINDS)}"]
-    used_by = entry.get("used_by")
-    if not _is_string_list(used_by) or not used_by:
-        problems.append("used_by must be a non-empty list of paths")
-    else:
-        problems.extend(f"used_by path {path} does not exist" for path in used_by if not (_REPO_ROOT / path).is_file())
-    if kind == "table":
-        if "openeye" in entry:
-            problems.append("table entries have no openeye key")
-    elif not isinstance(entry.get("openeye"), str):
-        problems.append("openeye is required")
-    problems.extend(
-        f"{key} must be a relative path without '..'"
-        for key in ("openeye", "rdkit")
-        if isinstance(entry.get(key), str)
-        and (posixpath.isabs(entry[key]) or ".." in entry[key].split("/"))
-    )
-    if kind in _GENERATED_KINDS:
-        rdkit = entry.get("rdkit")
-        if not isinstance(rdkit, str) or not rdkit.startswith("_static/rdkit/"):
-            problems.append("rdkit must be a path starting _static/rdkit/")
-        if kind == "table" and rdkit != f"_static/rdkit/tables/{entry.get('id')}.html":
-            problems.append(f"table rdkit must be _static/rdkit/tables/{entry.get('id')}.html")
-        if not isinstance(entry.get("source"), str):
-            problems.append("source is required")
-    else:
-        problems.extend(f"{key} is not allowed for kind {kind}" for key in ("rdkit", "source") if key in entry)
-    if kind == "screenshot":
-        viewport = entry.get("viewport")
-        if not (
-            isinstance(viewport, list)
-            and len(viewport) == 2
-            and all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in viewport)
-        ):
-            problems.append("viewport must be [width, height] of positive integers")
-        if not (_is_number(entry.get("scale")) and entry["scale"] > 0):
-            problems.append("scale must be a positive number")
-        for key in ("capture", "wait_for"):
-            if key in entry and not isinstance(entry[key], str):
-                problems.append(f"{key} must be a CSS selector string")
-        actions = entry.get("actions", [])
-        # A wait takes its milliseconds as a number: the capture script rejects a string.
-        if not isinstance(actions, list) or not all(
-            isinstance(a, list) and a and isinstance(a[0], str) and all(isinstance(x, str) or _is_number(x) for x in a[1:])
-            for a in actions
-        ):
-            problems.append("actions must be a list of [verb, args...] lists of strings and numbers")
-    else:
-        problems.extend(f"{key} is only allowed for screenshots" for key in sorted(_SCREENSHOT_KEYS & set(entry)))
-    return problems
 
 
 PAIR = ".. engine:: openeye\n\n    a\n\n.. engine:: rdkit\n\n    b\n"

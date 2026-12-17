@@ -13,16 +13,20 @@ Screenshots are taken by scripts/capture_doc_screens.mjs.
 
 --only limits the run to the given ids. --check renders the text outputs (table and
 c3d-page) into a temporary directory instead and exits 1 listing the ids whose text
-differs from the committed files; PNGs are not compared.
+differs from the committed files; PNGs are not compared, nor the text chunks (such as
+the RDKit version) of PNGs a table embeds.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import importlib.util
 import json
 import re
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -52,11 +56,20 @@ TEXT_KINDS = ("table", "c3d-page")
 # The size rule cnotebook/core/viewer3d.py:render_html writes after the GUI stylesheet.
 _FIXED_APP_SIZE = re.compile(r"^#app \{ width: \d+px; height: \d+px; \}\n", re.MULTILINE)
 
-# The manifest rules below mirror _entry_problems in tests/test_docs_engine_switch.py;
-# change both together.
 _KINDS = {*GENERATED_KINDS, "unavailable", "shared"}
 _SCREENSHOT_KEYS = {"viewport", "scale", "capture", "actions", "wait_for"}
 _ENTRY_KEYS = {"id", "kind", "used_by", "openeye", "rdkit", "source"} | _SCREENSHOT_KEYS
+
+# Argument kinds per action verb, as VERBS in scripts/capture_doc_screens.mjs has them
+# (tests/test_render_doc_examples.py checks the two agree): "string" is a non-empty
+# string, "text" any string and "number" a non-negative number.
+_VERBS: dict[str, tuple[str, ...]] = {
+    "click": ("string",),
+    "type": ("string", "text"),
+    "select": ("string", "text"),
+    "press": ("string",),
+    "wait": ("number",),
+}
 
 # The wrapper the inline OpenEye tables in the docs carry (docs/dataframes.rst), so the
 # RDKit tables pick up the same notebook output styling from custom.css.
@@ -70,6 +83,12 @@ TABLE_CLOSE = "</div>"
 # is killed. Starting includes importing the toolkits, which is slow on a cold cache.
 MARIMO_START_TIMEOUT = 120.0
 SERVER_STOP_TIMEOUT = 5.0
+# Seconds one run of the capture script may take before it is killed.
+CAPTURE_TIMEOUT = 300.0
+
+_PNG_DATA_URI = re.compile(r"data:image/png;base64,([A-Za-z0-9+/=]+)")
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_PNG_TEXT_CHUNKS = {b"tEXt", b"zTXt", b"iTXt"}
 
 
 class ManifestError(Exception):
@@ -107,13 +126,21 @@ def _is_number(value: object) -> bool:
 
 
 def _is_action(value: object) -> bool:
-    """Whether *value* is ``[verb, *args]`` with a string verb and string or number args."""
-    return (
-        isinstance(value, list)
-        and len(value) > 0
-        and isinstance(value[0], str)
-        and all(isinstance(arg, str) or _is_number(arg) for arg in value[1:])
-    )
+    """Whether *value* is an action the capture script accepts: a known verb and its arguments."""
+    if not isinstance(value, list) or not value or not isinstance(value[0], str) or value[0] not in _VERBS:
+        return False
+    kinds = _VERBS[value[0]]
+    args = value[1:]
+    if len(args) != len(kinds):
+        return False
+    for kind, arg in zip(kinds, args, strict=True):
+        if kind == "string" and not (isinstance(arg, str) and arg):
+            return False
+        if kind == "text" and not isinstance(arg, str):
+            return False
+        if kind == "number" and not (_is_number(arg) and arg >= 0):
+            return False
+    return True
 
 
 def _entry_problems(entry: dict[str, Any]) -> list[str]:
@@ -169,7 +196,7 @@ def _entry_problems(entry: dict[str, Any]) -> list[str]:
                 problems.append(f"{key} must be a CSS selector string")
         actions = entry.get("actions", [])
         if not isinstance(actions, list) or not all(_is_action(a) for a in actions):
-            problems.append("actions must be a list of [verb, args...] lists of strings and numbers")
+            problems.append(f"actions must be a list of [verb, args...] with a verb from {sorted(_VERBS)} and its arguments")
     else:
         problems.extend(f"{key} is only allowed for screenshots" for key in sorted(_SCREENSHOT_KEYS & set(entry)))
     return problems
@@ -425,9 +452,17 @@ def _capture(entry: OutputEntry, obj: Any, target: Path) -> None:
         with _screenshot_page(obj, directory) as page:
             job = build_screenshot_job(entry, page, target.resolve())
             job_file.write_text(json.dumps({"jobs": [job]}, indent=2), encoding="utf-8")
-            result = subprocess.run(
-                ["node", str(CAPTURE_SCRIPT), str(job_file)], cwd=ROOT, capture_output=True, text=True, check=False
-            )
+            try:
+                result = subprocess.run(
+                    ["node", str(CAPTURE_SCRIPT), str(job_file)],
+                    cwd=ROOT,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=CAPTURE_TIMEOUT,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise RuntimeError(f"capture timed out after {CAPTURE_TIMEOUT:g} s") from exc
         if result.returncode != 0:
             raise RuntimeError((result.stderr or result.stdout).strip() or f"capture exited {result.returncode}")
 
@@ -495,8 +530,47 @@ def render_entry(entry: OutputEntry, docs_root: Path = DOCS) -> Path:
     return target
 
 
+def _strip_png_text(png: bytes) -> bytes:
+    """Return *png* without its ``tEXt``, ``zTXt`` and ``iTXt`` chunks; other data is returned unchanged."""
+    if not png.startswith(_PNG_SIGNATURE):
+        return png
+    kept = [_PNG_SIGNATURE]
+    offset = len(_PNG_SIGNATURE)
+    while offset + 8 <= len(png):
+        (length,) = struct.unpack(">I", png[offset : offset + 4])
+        end = offset + 12 + length
+        if png[offset + 4 : offset + 8] not in _PNG_TEXT_CHUNKS:
+            kept.append(png[offset:end])
+        offset = end
+    kept.append(png[offset:])
+    return b"".join(kept)
+
+
+def _without_png_text(text: str) -> str:
+    """Drop the text chunks of every base64 PNG embedded in *text*.
+
+    RDKit stores its version in a ``zTXt`` chunk of every PNG it draws, so a table that
+    embeds PNG depictions changes with each RDKit release although its images do not.
+
+    :param text: HTML holding ``data:image/png;base64,...`` URIs.
+    :returns: The text with each PNG re-encoded without its text chunks.
+    """
+
+    def strip(match: re.Match[str]) -> str:
+        try:
+            png = base64.b64decode(match.group(1), validate=True)
+        except binascii.Error:
+            return match.group(0)
+        return "data:image/png;base64," + base64.b64encode(_strip_png_text(png)).decode("ascii")
+
+    return _PNG_DATA_URI.sub(strip, text)
+
+
 def check_text_outputs(entries: Sequence[OutputEntry]) -> list[str]:
     """Render the text entries afresh and compare them with the committed files.
+
+    The text chunks of embedded PNGs are left out of the comparison, so a new RDKit
+    version alone does not make a table stale.
 
     :param entries: Entries to consider; only ``TEXT_KINDS`` are rendered.
     :returns: Ids whose fresh output differs from, or is missing under, ``DOCS``.
@@ -509,7 +583,9 @@ def check_text_outputs(entries: Sequence[OutputEntry]) -> list[str]:
                 continue
             fresh = render_entry(entry, Path(tmp))
             committed = DOCS / entry.rdkit
-            if not committed.is_file() or committed.read_bytes() != fresh.read_bytes():
+            if not committed.is_file() or _without_png_text(
+                committed.read_text(encoding="utf-8")
+            ) != _without_png_text(fresh.read_text(encoding="utf-8")):
                 changed.append(entry.id)
     return changed
 

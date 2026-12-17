@@ -1,7 +1,10 @@
 """Checks that guard the documented API against the shipped one."""
 
 import re
+import textwrap
 from pathlib import Path
+
+import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -203,3 +206,22 @@ def test_installation_names_every_extra():
     text = (_REPO_ROOT / "docs/installation.rst").read_text()
     for extra in ("openeye", "rdkit", "oepandas", "oepolars", "rdpandas", "rdpolars", "notebook", "all"):
         assert f"cnotebook[{extra}]" in text, extra
+
+
+def test_rdkit_query_column_example_runs():
+    """The rdpandas query-column example in the dataframes guide runs and makes query columns."""
+    pytest.importorskip("rdkit")
+    pytest.importorskip("rdpandas")
+    text = (_REPO_ROOT / "docs/dataframes.rst").read_text()
+    after = text.split("rdpandas query columns use", 1)[1]
+    body = after.split(".. code-block:: python", 1)[1]
+    lines = []
+    for line in body.split("\n")[1:]:
+        # The block ends at the first non-blank line indented no deeper than the directive.
+        if line.strip() and not line.startswith("        "):
+            break
+        lines.append(line)
+    namespace: dict = {}
+    exec(textwrap.dedent("\n".join(lines)), namespace)  # noqa: S102 - the documented example under test
+    assert str(namespace["queries"]["Query"].dtype) == "rdquery"
+    assert len(namespace["queries"]) == 2

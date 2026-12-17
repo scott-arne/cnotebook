@@ -10,10 +10,16 @@ The 1JFF cache tests load ``scripts/doc_examples/readme.py`` and replace its dow
 a stub, so they need RDKit but no network.
 """
 
+import base64
 import importlib.util
 import io
+import os
 import re
+import shutil
+import struct
 import sys
+import zlib
+from contextlib import contextmanager
 from pathlib import Path
 from types import ModuleType
 
@@ -349,3 +355,100 @@ def test_failed_1jff_download_leaves_no_file(monkeypatch, tmp_path, response):
         readme.c3d_1jff()
     assert not cache.exists()
     assert not list(cache.parent.glob("*.part"))
+
+
+# A valid screenshot entry without actions; tests append an ``actions`` line.
+_SHOT = (
+    '[[output]]\nid = "shot"\nkind = "screenshot"\nopeneye = "_static/small_molgrid.png"\n'
+    'rdkit = "_static/rdkit/small_molgrid.png"\nused_by = ["docs/quickstart.rst"]\n'
+    'source = "scripts/doc_examples/quickstart.py:grid"\nviewport = [900, 400]\nscale = 1.0\n'
+)
+
+
+def test_manifest_accepts_numeric_wait_actions(tmp_path):
+    path = _write_manifest(tmp_path, _SHOT + 'actions = [["wait", 500], ["click", ".a"]]\n')
+    assert gen.load_manifest(path)[0].actions == (("wait", 500), ("click", ".a"))
+
+
+@pytest.mark.parametrize("actions", [
+    '[["hover", ".a"]]', '[["click"]]', '[["click", ".a", ".b"]]', '[["wait", -1]]', '[["wait", true]]',
+    '[["click", ""]]', '[["press", 5]]'])
+def test_manifest_rejects_actions_the_capture_script_would_reject(tmp_path, actions):
+    with pytest.raises(gen.ManifestError, match="actions"):
+        gen.load_manifest(_write_manifest(tmp_path, _SHOT + f"actions = {actions}\n"))
+
+
+def test_verbs_match_the_capture_script():
+    text = (_ROOT / "scripts" / "capture_doc_screens.mjs").read_text()
+    block = text.split("const VERBS = {", 1)[1].split("};", 1)[0]
+    parsed = {m[1]: tuple(re.findall(r'"(\w+)"', m[2])) for m in re.finditer(r"(\w+): \[([^\]]*)\]", block)}
+    assert parsed == gen._VERBS
+
+
+def test_server_that_exits_before_answering_is_reported_with_its_log(monkeypatch, tmp_path):
+    started = _recording_popen(monkeypatch)
+    command = [sys.executable, "-c", "print('boom'); raise SystemExit(3)"]
+    with pytest.raises(RuntimeError, match="exited with 3 before") as info, gen._serve(
+            command, f"http://127.0.0.1:{gen._free_port()}/", tmp_path / "s.log", timeout=30):
+        pytest.fail("the server never answered")
+    assert "boom" in str(info.value) and started[0].poll() is not None
+
+
+def test_valid_1jff_cache_is_used_without_a_download(monkeypatch, tmp_path):
+    readme = _readme_examples()
+    cache = tmp_path / "1JFF.pdb"
+    cache.write_bytes(_PDB_WITH_TA1)
+    monkeypatch.setattr(readme, "PDB_1JFF_CACHE", cache)
+    monkeypatch.setattr(readme.urllib.request, "urlopen", lambda *a, **k: pytest.fail("downloaded"))
+    assert readme.c3d_1jff() is not None
+
+
+def test_concurrent_cache_misses_do_not_share_a_part_file(monkeypatch, tmp_path):
+    readme = _readme_examples()
+    cache = tmp_path / "1JFF.pdb"
+    # The partial download of another process that is fetching at the same time.
+    other = cache.with_name(f"{cache.name}.{os.getpid() + 1}.part")
+    other.write_bytes(b"another process")
+    monkeypatch.setattr(readme, "PDB_1JFF_CACHE", cache)
+    monkeypatch.setattr(readme.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(_PDB_WITH_TA1))
+    readme.c3d_1jff()
+    assert cache.read_bytes() == _PDB_WITH_TA1 and other.read_bytes() == b"another process"
+
+
+@contextmanager
+def _page_stub(obj, directory):
+    yield "x"
+
+
+def test_capture_that_hangs_times_out(monkeypatch, tmp_path):
+    if shutil.which("node") is None:
+        pytest.skip("node is not installed")
+    hang = tmp_path / "hang.mjs"
+    hang.write_text("await new Promise((r) => setTimeout(r, 60000));\n")
+    monkeypatch.setattr(gen, "CAPTURE_SCRIPT", hang)
+    monkeypatch.setattr(gen, "CAPTURE_TIMEOUT", 1.0)
+    monkeypatch.setattr(gen, "_screenshot_page", _page_stub)
+    entry = _entry("slow", "screenshot", rdkit="_static/rdkit/slow.png", source="x.py:f", viewport=(900, 400), scale=1.0)
+    with pytest.raises(RuntimeError, match="timed out after 1"):
+        gen._capture(entry, object(), tmp_path / "slow.png")
+
+
+def _png_chunk(kind: bytes, data: bytes) -> bytes:
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+def _html_with_png_text(value: str) -> str:
+    """Return an ``<img>`` holding a 1x1 PNG whose ``zTXt`` chunk carries *value*."""
+    png = (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0))
+        + _png_chunk(b"zTXt", b"Software\x00\x00" + zlib.compress(value.encode()))
+        + _png_chunk(b"IDAT", zlib.compress(b"\x00\x00"))
+        + _png_chunk(b"IEND", b"")
+    )
+    return f'<td><img src="data:image/png;base64,{base64.b64encode(png).decode()}"></td>'
+
+
+def test_png_text_chunks_do_not_make_a_table_stale():
+    a, b = _html_with_png_text("rdkit 2026.09.3"), _html_with_png_text("rdkit 2027.03.1")
+    assert a != b and gen._without_png_text(a) == gen._without_png_text(b)
