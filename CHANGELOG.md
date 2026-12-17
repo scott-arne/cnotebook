@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `create_structure_highlighter` raises `ValueError` for a SMARTS string that neither available toolkit parses, where it used to fail in every cell; a SMARTS string that one toolkit compiles and the other rejects warns once and leaves that molecule unhighlighted
 - `build_highlight_column` raises `MixedToolkitError` for a query object of the other toolkit, where it used to drop it silently
 - `display_style` is optional for third-party engines: highlights without a colour use the configured style
-- `from cnotebook.align import *` exports `atom_fp_typemap`, `bond_fp_typemap`, `get_atom_mask` and `get_bond_mask` again when OpenEye is installed; without OpenEye it exports the aligner names only. It no longer re-exports the other names it picked up from `cnotebook.core.align` (`FINGERPRINT_TYPES`, `AlignmentReference`, `FingerprintSpec`, `MCSOptions`, `MCSFunc`); import those explicitly
+- `from cnotebook.align import *` exports `atom_fp_typemap`, `bond_fp_typemap`, `get_atom_mask` and `get_bond_mask` again when the OpenEye engine can be used (installed and licensed); otherwise it exports the aligner names only. It no longer re-exports the other names it picked up from `cnotebook.core.align` (`FINGERPRINT_TYPES`, `AlignmentReference`, `FingerprintSpec`, `MCSOptions`, `MCSFunc`); import those explicitly
 
 ### Fixed
 - `Style.engine_overrides` is frozen at every level, so a nested list or mapping can no longer be changed after construction

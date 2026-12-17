@@ -186,18 +186,34 @@ def test_align_star_import_exports_the_mask_helpers():
 
 def test_align_star_import_works_without_openeye(monkeypatch):
     # Review Focus and the decision 10 correction: an RDKit-only install can star-import.
-    import importlib
-
-    import cnotebook.align
+    # cnotebook.align computes __all__ at star-import time, so no reload is needed.
     from cnotebook import engines
 
     monkeypatch.setattr(engines, "available_engines", lambda: ("rdkit",))
-    try:
-        importlib.reload(cnotebook.align)
-        namespace: dict = {}
-        exec("from cnotebook.align import *", namespace)  # noqa: S102 - the statement under test
-        assert "Aligner" in namespace and "create_aligner" in namespace
-        assert "get_atom_mask" not in namespace
-    finally:
-        monkeypatch.undo()
-        importlib.reload(cnotebook.align)
+    namespace: dict = {}
+    exec("from cnotebook.align import *", namespace)  # noqa: S102 - the statement under test
+    assert "Aligner" in namespace and "create_aligner" in namespace
+    assert "get_atom_mask" not in namespace
+
+
+def test_align_star_import_works_with_an_unlicensed_openeye():
+    # OpenEye installed but unlicensed: the engine package raises EngineUnavailableError on
+    # import, so the four helpers cannot be resolved and a star import must leave them out.
+    # A child process keeps the patched licence check out of this session's engine registry.
+    pytest.importorskip("openeye.oechem")
+    code = (
+        "import sys\n"
+        "from openeye import oechem\n"
+        "oechem.OEChemIsLicensed = lambda *args, **kwargs: False\n"
+        "import cnotebook.align\n"
+        "assert 'cnotebook.engines.openeye' not in sys.modules\n"
+        "namespace = {}\n"
+        "exec('from cnotebook.align import *', namespace)\n"
+        "print(sorted(name for name in namespace if not name.startswith('__')))\n"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip().splitlines()[-1] == str(sorted([
+        "Aligner", "OEFingerprintAligner", "OEMCSSearchAligner", "OESubSearchAligner",
+        "create_aligner", "fingerprint_maker",
+    ]))
