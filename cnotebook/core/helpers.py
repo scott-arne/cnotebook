@@ -134,6 +134,8 @@ class StructureHighlighter:
         self.style = style
         self._compiled: dict[str, Any] = {}
         self._compiled_somewhere = False
+        # Engines whose parse of the string pattern already failed, so a render does not retry it
+        self._rejected: set[str] = set()
         self.cnotebook_engine: str | None = None
         if isinstance(query, str):
             self._compile_at_creation(query)
@@ -167,7 +169,9 @@ class StructureHighlighter:
             try:
                 with engine.quiet():
                     self._compiled[engine.name] = engine.from_smarts(query)
+                break
             except ValueError as error:
+                self._rejected.add(engine.name)
                 if default_error is None:
                     default_error = error
         self._compiled_somewhere = bool(self._compiled)
@@ -183,11 +187,15 @@ class StructureHighlighter:
                     f"This highlighter's query belongs to {self.cnotebook_engine} and cannot "
                     f"match {engine.name} molecules"
                 )
+            if engine.name in self._rejected:
+                return None
             try:
-                compiled = self._compiled[engine.name] = engine.from_smarts(self.query)
+                with engine.quiet():
+                    compiled = self._compiled[engine.name] = engine.from_smarts(self.query)
             except ValueError:
                 if not self._compiled_somewhere:
                     raise
+                self._rejected.add(engine.name)
                 warn_once(
                     f"highlighter-smarts-{engine.name}-{self.query}",
                     f"The pattern {self.query!r} does not parse with the {engine.name} engine "

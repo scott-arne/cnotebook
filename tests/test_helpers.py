@@ -1,3 +1,4 @@
+import contextlib
 import re
 import warnings
 
@@ -275,6 +276,43 @@ class TestCreateStructureHighlighter:
             warnings.simplefilter("error", CNotebookWarning)
             highlighter(display)  # one warning per pattern
 
+    def test_valid_pattern_compiles_only_on_the_default_engine(self, monkeypatch):
+        pytest.importorskip("rdkit.Chem")
+        from cnotebook.core import helpers as helpers_module
+
+        monkeypatch.setattr(helpers_module, "default_engine", lambda: get_engine("openeye"))
+        assert list(create_structure_highlighter("c1ccccc1")._compiled) == ["openeye"]
+
+    def test_other_engine_is_tried_only_after_the_default_rejects(self, monkeypatch):
+        pytest.importorskip("rdkit.Chem")
+        from cnotebook.core import helpers as helpers_module
+
+        monkeypatch.setattr(helpers_module, "default_engine", lambda: get_engine("openeye"))
+        assert list(create_structure_highlighter("[C;z2]")._compiled) == ["rdkit"]
+
+    def test_rejected_pattern_is_parsed_once_and_stays_quiet(self, monkeypatch, capfd):
+        Chem = pytest.importorskip("rdkit.Chem")
+        from cnotebook.core import errors
+        from cnotebook.core import helpers as helpers_module
+        from cnotebook.core.context import create_local_context
+        from cnotebook.core.render import make_depiction
+
+        monkeypatch.setattr(errors, "_WARNED_KEYS", set())
+        monkeypatch.setattr(helpers_module, "default_engine", lambda: get_engine("openeye"))
+        highlighter = create_structure_highlighter("C/?C")
+        rdkit_engine = get_engine("rdkit")
+        calls = []
+        original = rdkit_engine.from_smarts
+        monkeypatch.setattr(rdkit_engine, "from_smarts", lambda q: calls.append(q) or original(q))
+        display = make_depiction(Chem.MolFromSmiles("C/C=C/C"), ctx=create_local_context(image_format="svg")).display
+        capfd.readouterr()
+        with pytest.warns(CNotebookWarning):
+            highlighter(display)
+        highlighter(display)
+        highlighter(display)
+        assert len(calls) == 1
+        assert capfd.readouterr().err == ""
+
     def test_pattern_only_the_render_engine_parses_is_accepted_and_highlights(self, monkeypatch):
         # OpenEye is the default engine, the pattern is RDKit-only, and the molecule is RDKit.
         Chem = pytest.importorskip("rdkit.Chem")
@@ -300,7 +338,7 @@ class TestCreateStructureHighlighter:
 
         applied = []
         stub = SimpleNamespace(
-            name="stub", from_smarts=lambda text: text,
+            name="stub", from_smarts=lambda text: text, quiet=contextlib.nullcontext,
             display_molecule=lambda display: "mol",
             substructure_matches=lambda mol, query, unique=True: (),
             apply_rule=lambda display, rule: applied.append(rule),
