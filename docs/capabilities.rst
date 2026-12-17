@@ -98,8 +98,9 @@ With an unreadable first SDF record, OpenEye ``load_molecule`` returns a later r
 records it cannot parse without saying so. RDKit raises instead, so a caller reading the first record never gets a
 later one in its place. Make the first record readable.
 
-With ``bond_width_scaling`` on, RDKit halos keep the unscaled stroke width and can be up to about 20% off OpenEye,
-and the lasso band does not follow the scaled stroke. Under ``auto_scale``, strokes can differ by 1 px because RDKit
+With ``bond_width_scaling`` on, RDKit halos scale with the drawing by RDKit's own rule rather than OpenEye's, so
+they can be up to about 20% off OpenEye, and the lasso band does not follow the scaled stroke. Under ``auto_scale``,
+strokes can differ by 1 px because RDKit
 draws a slightly shorter bond. For the ``color`` highlight style, whose halo is a stroke, a probe of one molecule
 found the RDKit halo 12.5% wider than OpenEye's at structure scales 1.0 and 1.25 (4.5 px against 4.0 px), 3.8% wider at
 3.0, and equal at 0.8, 1.5 and 2.0. With ``bond_width_scaling`` off the halos were equal (3.0 px) at every scale probed,
