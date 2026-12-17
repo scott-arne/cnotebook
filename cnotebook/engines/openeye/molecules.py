@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
+from contextlib import AbstractContextManager
 from typing import Any, Literal
 
 from openeye import oechem, oedepict
 
 from cnotebook.core.types import Match, ObjectKind
+from cnotebook.engines.openeye.quiet import quiet_toolkit
 
 
 class MoleculeMixin:
@@ -58,7 +59,11 @@ class MoleculeMixin:
         return str(mol.GetTitle())
 
     def sd_data(self, mol: Any) -> dict[str, str]:
-        return {pair.GetTag(): pair.GetValue() for pair in oechem.OEGetSDDataPairs(mol)}
+        """SD tags and values; a repeated tag keeps its first value, as ``OEGetSDData`` does."""
+        data: dict[str, str] = {}
+        for pair in oechem.OEGetSDDataPairs(mol):
+            data.setdefault(pair.GetTag(), pair.GetValue())
+        return data
 
     def to_smiles(self, mol: Any) -> str:
         return str(oechem.OEMolToSmiles(mol))
@@ -98,12 +103,10 @@ class MoleculeMixin:
         present = tuple(atom.GetIdx() for atom in mol.GetAtoms() if atom.GetIdx() in wanted)
         return Match(atoms=present, bonds=self.induced_bonds(mol, present))
 
-    @contextmanager
-    def quiet(self) -> Iterator[None]:
-        """Silence OpenEye's own warnings for a block that reports its problems itself."""
-        level = oechem.OEThrow.GetLevel()
-        oechem.OEThrow.SetLevel(oechem.OEErrorLevel_Error)
-        try:
-            yield
-        finally:
-            oechem.OEThrow.SetLevel(level)
+    def quiet(self) -> AbstractContextManager[None]:
+        """Silence OpenEye's own warnings for a block that reports its problems itself.
+
+        See :func:`~cnotebook.engines.openeye.quiet.quiet_toolkit`: blocks in different
+        threads run one at a time.
+        """
+        return quiet_toolkit()

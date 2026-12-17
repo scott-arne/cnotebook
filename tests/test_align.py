@@ -589,6 +589,14 @@ class TestOESubSearchAlignerInit:
         assert aligner.validate(mol) is False
 
 
+    def test_ss_is_assignable_like_mcss(self):
+        aligner = OESubSearchAligner("c1ccccc1")
+        replacement = oechem.OESubSearch("[#8]")
+        aligner.ss = replacement
+        assert aligner.ss is replacement
+        ethanol = oechem.OEGraphMol(); oechem.OESmilesToMol(ethanol, "CCO")
+        assert aligner.validate(ethanol) is True      # the pattern is now the oxygen, not the ring
+
 class TestOEMCSSearchAlignerInit:
     """Test the OEMCSSearchAligner initialization and validate method."""
 

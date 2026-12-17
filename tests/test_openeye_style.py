@@ -210,3 +210,13 @@ def test_non_string_font_family_is_rejected():
     """font_family must be a string, so apply_style never sees another type."""
     with pytest.raises(ValueError, match="font_family"):
         OPENEYE.derive("bad", font_family=123)
+
+
+def test_apply_style_masks_set_margins_through_the_shared_helper(monkeypatch):
+    from contextlib import nullcontext
+
+    from cnotebook.engines.openeye import style as oe_style
+    calls = []
+    monkeypatch.setattr(oe_style, "quiet_toolkit", lambda: calls.append(1) or nullcontext())
+    apply_style(oedepict.OE2DMolDisplayOptions(), OPENEYE.derive("m", margin=20.0))
+    assert calls == [1]

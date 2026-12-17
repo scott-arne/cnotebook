@@ -223,6 +223,23 @@ def _coerce_item(item: Any) -> Any:
     return item
 
 
+def _grid_engine(mol: Any) -> Engine | None:
+    """The engine that draws *mol* in a grid cell, or ``None`` for an empty placeholder.
+
+    Like :func:`find_molecule_engine`, but an OpenEye search object (``OESubSearch``,
+    ``OEMCSSearch``) is a query with no atoms or title to show, so it gets the placeholder
+    too. It is told apart by probing for atoms, since this module must not import a toolkit.
+    """
+    engine = find_molecule_engine(mol)
+    if engine is None or engine.kind(mol) is ObjectKind.MOLECULE:
+        return engine
+    try:
+        engine.num_atoms(mol)
+    except (AttributeError, TypeError):
+        return None
+    return engine
+
+
 class MolGrid:
     """Interactive molecule grid (live widget by default, static HTML on request)."""
 
@@ -578,7 +595,7 @@ class MolGrid:
                 return frame.iloc[idx][column]
             return frame.row(idx, named=True)[column]
 
-        engine = find_molecule_engine(mol)
+        engine = _grid_engine(mol)
         if engine is None:
             return None
         if field == "Title":
@@ -603,7 +620,7 @@ class MolGrid:
         ]))
         out: list[dict[str, Any]] = []
         for idx, mol in enumerate(self._molecules):
-            engine = find_molecule_engine(mol)
+            engine = _grid_engine(mol)
             valid = engine is not None and engine.is_valid(mol)
             title = None
             if self.title is True:
@@ -690,7 +707,7 @@ class MolGrid:
         :param orientation: ``Orientation``, its name, or an ``OEDepictOrientation_`` value.
         :returns: Prepared molecule copy.
         """
-        engine = find_molecule_engine(mol)
+        engine = _grid_engine(mol)
         assert engine is not None
         render_mol = prepare_depiction_copy(mol, clear_coords=True)
         # OpenEye's OEPrepareDepictionOptions defaults, which 4.x used with only the orientation set
@@ -717,7 +734,7 @@ class MolGrid:
         :param prepared: Depiction-prepared molecule.
         :returns: Capped fitting scale for this molecule in the grid card.
         """
-        engine = find_molecule_engine(prepared)
+        engine = _grid_engine(prepared)
         assert engine is not None
         fit_ctx = CNotebookContext(
             width=self.width, height=self.height, min_width=None, min_height=None,
@@ -765,7 +782,7 @@ class MolGrid:
         :returns: Prepared molecule copy, or the input for anything that cannot be depicted
             (placeholders are rendered from the original).
         """
-        engine = find_molecule_engine(mol)
+        engine = _grid_engine(mol)
         if engine is None or not (engine.is_valid(mol) and engine.num_atoms(mol) > 0):
             return mol
         if self.depict_orientation == BEST_FIT_ORIENTATION:
@@ -799,7 +816,7 @@ class MolGrid:
         """
         if ctx is None:
             ctx = self._create_render_context()
-        engine = find_molecule_engine(mol)
+        engine = _grid_engine(mol)
         assert engine is not None
         depiction = Depiction(engine, mol, ctx, apply_callbacks=False)
         # Fixed-scale mode (the grid default) tightens the margin so molecules that must shrink
@@ -827,7 +844,7 @@ class MolGrid:
 
         ctx = self._create_render_context()
         mol = self._molecules[idx]
-        engine = find_molecule_engine(mol)
+        engine = _grid_engine(mol)
         render_mol = self._prepare_molecule_for_rendering(mol)
         if (
             engine is not None
@@ -872,7 +889,7 @@ class MolGrid:
         """
         engines: dict[str, Engine] = {}
         for mol in self._molecules:
-            engine = find_molecule_engine(mol)
+            engine = _grid_engine(mol)
             if engine is not None:
                 engines.setdefault(engine.name, engine)
         if not engines:
@@ -1030,7 +1047,7 @@ class MolGrid:
         labels = self.cluster_labels()
 
         for idx, mol in enumerate(self._molecules):
-            engine = find_molecule_engine(mol)
+            engine = _grid_engine(mol)
             valid = engine is not None and engine.is_valid(mol)
             item: dict[str, Any] = {
                 "index": idx,

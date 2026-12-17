@@ -1,5 +1,7 @@
 """The OpenEye engine reproduces 4.x drawing calls byte for byte."""
 
+import contextlib
+
 import pytest
 
 pytest.importorskip("openeye")
@@ -516,3 +518,77 @@ class TestPngDensity:
         data = render_molecule(_mol("c1ccccc1O"), format="png", ctx=CNotebookContext(device_pixel_ratio=dpr))
         pos = data.find(b"pHYs")
         assert pos > 0 and data[pos + 4:pos + 13] == struct.pack(">IIB", 5669, 5669, 1)
+
+
+class TestQuietToolkit:
+    def test_overlapping_threads_restore_the_original_level(self):
+        import threading
+
+        from cnotebook.engines.openeye.quiet import quiet_toolkit
+
+        original = oechem.OEThrow.GetLevel()
+        oechem.OEThrow.SetLevel(oechem.OEErrorLevel_Warning)
+        a_inside, b_inside, release_a = (threading.Event() for _ in range(3))
+
+        def hold():
+            with quiet_toolkit():
+                a_inside.set()
+                release_a.wait(5)
+
+        def overlap():
+            with quiet_toolkit():
+                b_inside.set()
+
+        try:
+            a = threading.Thread(target=hold); a.start()
+            assert a_inside.wait(5)
+            b = threading.Thread(target=overlap); b.start()
+            assert not b_inside.wait(0.2)  # b is blocked while a holds the helper
+            release_a.set()
+            assert b_inside.wait(5)        # b enters once a has left
+            a.join(5); b.join(5)
+            assert not a.is_alive() and not b.is_alive()
+            assert oechem.OEThrow.GetLevel() == oechem.OEErrorLevel_Warning
+        finally:
+            oechem.OEThrow.SetLevel(original)
+
+    def test_only_the_outermost_exit_restores(self):
+        from cnotebook.engines.openeye.quiet import quiet_toolkit
+        original = oechem.OEThrow.GetLevel()
+        oechem.OEThrow.SetLevel(oechem.OEErrorLevel_Warning)
+        try:
+            with quiet_toolkit():
+                with quiet_toolkit():
+                    pass
+                assert oechem.OEThrow.GetLevel() == oechem.OEErrorLevel_Error
+            assert oechem.OEThrow.GetLevel() == oechem.OEErrorLevel_Warning
+        finally:
+            oechem.OEThrow.SetLevel(original)
+
+    def test_engine_quiet_uses_the_shared_helper(self, engine, monkeypatch):
+        from cnotebook.engines.openeye import molecules
+        calls = []
+        monkeypatch.setattr(molecules, "quiet_toolkit", lambda: calls.append(1) or contextlib.nullcontext())
+        with engine.quiet():
+            pass
+        assert calls == [1]
+
+    def test_a_paused_read_generator_does_not_block_another_thread(self, engine):
+        # Review Focus: quiet_toolkit must never be held across a generator yield.
+        import threading
+
+        from cnotebook.engines.openeye.io import read
+
+        sdf = engine.to_sdf(engine.from_smiles("CCO")) + engine.to_sdf(engine.from_smiles("CCN"))
+        paused = read(sdf, "sdf")
+        assert next(paused) is not None          # suspended at its first yield, in this thread
+        counts: list[int] = []
+
+        def consume():
+            counts.extend(engine.num_atoms(m) for m in read(sdf, "sdf"))
+
+        other = threading.Thread(target=consume)
+        other.start()
+        other.join(5)
+        assert not other.is_alive() and counts == [3, 3]
+        assert len(list(paused)) == 1             # the paused generator still finishes

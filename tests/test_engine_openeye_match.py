@@ -244,3 +244,20 @@ class TestFingerprints:
         spec = FingerprintSpec("lingo")
         assert engine.fingerprint_overlap_detail(_mol("CCO"), _mol("CCN"), spec) is None
         assert engine.fingerprint_overlap(_mol("CCO"), _mol("CCN"), spec) is None
+
+
+def test_max_matches_zero_returns_nothing(engine):
+    assert engine.substructure_matches(_mol("c1ccccc1"), "c", max_matches=0) == []
+
+
+def test_negative_max_matches_raises(engine):
+    with pytest.raises(ValueError, match="max_matches"):
+        engine.substructure_matches(_mol("c1ccccc1"), "c", max_matches=-1)
+
+
+def test_is_valid_query_stays_strict_for_duck_typed_queries(engine):
+    class Duck:
+        def Match(self, *args):
+            return []
+    assert engine.is_valid_query(Duck()) is False          # Decision 6: strict list kept
+    assert engine.substructure_matches(_mol("CC"), Duck()) == []   # while matching accepts it

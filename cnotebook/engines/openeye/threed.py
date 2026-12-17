@@ -87,7 +87,7 @@ def scalar_grid_to_ccp4(grid: object) -> tuple[bytes, str | None]:
     from openeye import oegrid
 
     if not isinstance(grid, oegrid.OEScalarGrid):
-        raise TypeError(f"Expected a local map path or oegrid.OEScalarGrid, got {type(grid).__name__}")
+        raise TypeError(f"Expected an oegrid.OEScalarGrid, got {type(grid).__name__}")
     title = grid.GetTitle() if grid.IsTitleSet() else None
     with tempfile.NamedTemporaryFile(suffix=".ccp4") as temp_file:
         stream = oechem.oeofstream()

@@ -42,6 +42,17 @@ class TestRead:
             list(get_engine("openeye").read("garbage", "inchi"))
 
 
+    @pytest.mark.parametrize("fmt", ["smiles", "inchi"])
+    def test_non_utf8_bytes_raise_the_typed_error(self, fmt):
+        with pytest.raises(MoleculeReadError, match="UTF-8"):
+            list(get_engine("openeye").read(b"\xff\xfe", fmt))
+
+    @pytest.mark.parametrize(("text", "fmt"), [("CC(\n", "smiles"), ("InChI=bogus", "inchi")])
+    def test_parse_diagnostics_stay_off_stderr(self, capfd, text, fmt):
+        with pytest.raises(MoleculeReadError):
+            list(get_engine("openeye").read(text, fmt))
+        assert capfd.readouterr().err == ""
+
 class TestConvert:
     """3D conversion methods."""
 
@@ -62,6 +73,10 @@ class TestConvert:
         mol = _mol("CCO")
         assert get_engine("openeye").ensure_3d(mol, generate=False) == (mol, False)
 
+
+    def test_scalar_grid_type_error_names_only_the_grid(self):
+        with pytest.raises(TypeError, match=r"^Expected an oegrid\.OEScalarGrid, got object$"):
+            get_engine("openeye").scalar_grid_to_ccp4(object())
 
 class TestViewerIsToolkitFree:
     """The 3D viewer payload builder does not import conversion code."""

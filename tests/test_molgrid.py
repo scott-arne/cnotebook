@@ -892,6 +892,22 @@ def test_molgrid_get_field_value_sd_data(mol_with_sd_data):
     assert value == "46.07"
 
 
+def test_molgrid_field_value_returns_the_first_of_a_repeated_tag(simple_mol):
+    oechem.OESetSDData(simple_mol, "A", "1"); oechem.OEAddSDData(simple_mol, "A", "2")
+    assert MolGrid([simple_mol])._get_field_value(0, simple_mol, "A") == "1"
+    assert get_engine("openeye").sd_data(simple_mol)["A"] == "1"
+
+
+def test_molgrid_draws_search_objects_as_empty_placeholders(simple_mol):
+    items = [simple_mol, oechem.OESubSearch("c"), oechem.OEMCSSearch(oechem.OEMCSType_Approximate)]
+    grid = MolGrid(items, title=True)
+    rows = grid.items()
+    assert [r["smiles"] for r in rows[1:]] == ["", ""] and rows[1]["title"] is None
+    assert grid._get_field_value(1, items[1], "Title") is None
+    assert grid.render_item(1) and grid.render_item(2)
+    grid._prepare_data()   # the static path reads the same fields
+
+
 def test_molgrid_get_field_value_missing(simple_mol):
     """Test _get_field_value returns None for missing field."""
     from cnotebook import MolGrid

@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Iterator
-from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 from openeye import oechem, oedepict
 
 from cnotebook.core.errors import warn_once
 from cnotebook.engines.openeye.convert import oe_color
+from cnotebook.engines.openeye.quiet import quiet_toolkit
 from cnotebook.styles import MARGIN_RANGE, TITLE_HEIGHT_RANGE, Style, hydrogen_flags
 from cnotebook.styles.presets import OPENEYE
 
@@ -49,17 +48,6 @@ _NOT_DISPLAY_OPTIONS = frozenset({
     "name", "description", "bond_length", "bond_width_scaling", "highlight_color", "highlight_palette",
     "contrast_palette", "highlight_style", "placeholder_font_size", "placeholder_colors", "engine_overrides",
 })
-
-
-@contextmanager
-def _quiet_toolkit() -> Iterator[None]:
-    """Silence OpenEye's own warnings for a call whose problems this module reports itself."""
-    level = oechem.OEThrow.GetLevel()
-    oechem.OEThrow.SetLevel(oechem.OEErrorLevel_Error)
-    try:
-        yield
-    finally:
-        oechem.OEThrow.SetLevel(level)
 
 
 def changed_fields(style: Style) -> frozenset[str]:
@@ -165,5 +153,5 @@ def apply_style(opts: oedepict.OE2DMolDisplayOptions, style: Style) -> None:
                 f"Style {style.name!r}: margin {style.margin} is outside the {low} to "
                 f"{high} percent range supported; using {margin}",
             )
-        with _quiet_toolkit():
+        with quiet_toolkit():
             opts.SetMargins(margin)

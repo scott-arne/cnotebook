@@ -22,12 +22,6 @@ test_invalid_engine_in_config_warns asserts cfg.engine is None but not that the 
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 3
 
-# 2026-12-13: OpenEye quiet() is not thread-safe
-
-The OpenEye quiet() context manager saves and restores the process-wide OEThrow level without a lock, so overlapping contexts can leave the level suppressed (cnotebook/engines/openeye/molecules.py:94).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 4
-
 # 2026-12-13: available_engines find_spec ValueError fix has no regression test
 
 The find_spec ValueError fix in available_engines (cnotebook/engines/__init__.py) has no direct regression test.
@@ -37,24 +31,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 # 2026-12-13: OEFingerprintAligner fingerprints molecules repeatedly
 
 OEFingerprintAligner fingerprints each aligned molecule three times and the reference twice (cnotebook/engines/openeye/match.py:1124, cnotebook/core/align.py:642); 4.x built the reference fingerprint once. Efficiency only.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 6
-
-# 2026-12-13: is_valid_query rejects duck-typed queries that substructure_matches accepts
-
-is_valid_query rejects duck-typed objects that have a Match method, while substructure_matches accepts them (cnotebook/engines/openeye/match.py:1053). The asymmetry matches the brief.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 6
-
-# 2026-12-13: OESubSearchAligner.ss is read-only
-
-OESubSearchAligner.ss is now read-only (cnotebook/core/align.py:391); an external 4.x caller that assigns aligner.ss gets AttributeError.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 6
-
-# 2026-12-13: substructure_matches with max_matches=0 or a negative limit returns one match
-
-substructure_matches(max_matches=0) and negative limits still return one match (cnotebook/engines/openeye/match.py:49-63).
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 6
 
@@ -81,30 +57,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 The core/io.py read_design_unit path that turns MoleculeReadError into MoleculeParseError("Could not read design unit.") is untested; only the bad base64 case is covered.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 9
-
-# 2026-12-13: convert_map engine TypeError names a local map path
-
-The engine TypeError in cnotebook/engines/openeye/threed.py:87 says "local map path", which is a convert_map concept. The text is the brief's verbatim, so changing it needs the user's say.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 9
-
-# 2026-12-13: OpenEye read() leaks UnicodeDecodeError and parse diagnostics
-
-engines/openeye/io.py read() lets UnicodeDecodeError escape for non-UTF-8 bytes on smiles/inchi input, and OpenEye parse diagnostics reach stderr.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 9
-
-# 2026-12-13: MolGrid reads the last value of a repeated SD tag
-
-MolGrid _field_value reads engine.sd_data(mol).get(field). OpenEyeEngine.sd_data (cnotebook/engines/openeye/molecules.py:61) keeps the LAST value of a repeated SD tag where 4.x OEGetSDData returned the first, and it builds the full tag dict for every field.
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 10
-
-# 2026-12-13: MolGrid raises AttributeError for OESubSearch/OEMCSSearch items
-
-An OESubSearch or OEMCSSearch item in MolGrid now raises AttributeError (title and num_atoms on a QUERY-kind search object) where 4.x rendered an empty placeholder (grid.py items, _prepare_molecule_for_rendering, _field_value).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 10
 
 # 2026-12-13: OpenEye has_substructure builds one OESubSearch per molecule
 
@@ -163,12 +115,6 @@ Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpow
 # 2026-12-13: Margin test does not assert the margin reaches SetMargins
 
 test_margin_and_background checks only the background; nothing asserts margin=20.0 reached SetMargins (tests/test_openeye_style.py:424-427, cnotebook/engines/openeye/style.py:329-330).
-
-Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 15
-
-# 2026-12-13: apply_style swaps the global OEThrow level
-
-apply_style's _quiet_toolkit swaps the global OEThrow level around SetMargins, so another thread's diagnostics in that window are lost. OpenEye's maximum margin was not probed.
 
 Source: [docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md](docs/hyperpowers/specs/2026-12-09-rdkit-engine-design.md), docs/hyperpowers/plans/2026-12-09-rdkit-engine.md Task 15
 

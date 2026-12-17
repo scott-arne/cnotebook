@@ -50,10 +50,14 @@ class MatchMixin:
                              max_matches: int | None = None, prepare: bool = False) -> list[Match]:
         """Matches of *query* in *mol*, in OpenEye's order, each with the match's own bonds.
 
+        :param max_matches: Stop after this many matches; ``None`` returns all of them and ``0``
+            returns none.
         :param prepare: Run ``OEPrepareSearch`` first, on a copy with the same atom numbering.
-        :raises ValueError: For an unparsable SMARTS string.
+        :raises ValueError: For an unparsable SMARTS string or a negative *max_matches*.
         """
-        if isinstance(mol, oechem.OEQMolBase):
+        if max_matches is not None and max_matches < 0:
+            raise ValueError(f"max_matches must be None or a non-negative integer (got {max_matches})")
+        if max_matches == 0 or isinstance(mol, oechem.OEQMolBase):
             return []
         search = self._subsearch(query)
         target = mol
@@ -84,7 +88,11 @@ class MatchMixin:
         return bool(search.SingleMatch(probe))
 
     def is_valid_query(self, query: Any) -> bool:
-        """Whether *query* is a usable substructure query."""
+        """Whether *query* is a usable substructure query.
+
+        Stricter than :meth:`substructure_matches`, which also accepts any object with a
+        ``Match`` method.
+        """
         if isinstance(query, str):
             with self.quiet():
                 return bool(oechem.OESubSearch(query).IsValid())

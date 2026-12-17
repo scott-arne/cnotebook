@@ -100,12 +100,16 @@ class TestSubstructure:
         assert len(rd.substructure_matches(mol, query, unique=False)) == 12
         assert len(rd.substructure_matches(mol, query, unique=False, max_matches=1)) == 1
 
-    @pytest.mark.parametrize("limit", [0, -1])
-    def test_non_positive_max_matches_returns_one(self, rd, limit):
-        """A limit below one returns the first match, as the OpenEye engine does."""
+    def test_max_matches_zero_returns_nothing(self, rd):
+        """A limit of zero returns no matches, as the OpenEye engine does."""
         mol, query = Chem.MolFromSmiles("Cc1ccccc1"), Chem.MolFromSmarts("c1ccccc1")
-        assert len(rd.substructure_matches(mol, query, unique=False, max_matches=limit)) == 1
-        assert rd.substructure_matches(Chem.MolFromSmiles("CC"), query, max_matches=limit) == []
+        assert rd.substructure_matches(mol, query, unique=False, max_matches=0) == []
+
+    def test_negative_max_matches_raises(self, rd):
+        """A negative limit is an error on both engines."""
+        mol, query = Chem.MolFromSmiles("Cc1ccccc1"), Chem.MolFromSmarts("c1ccccc1")
+        with pytest.raises(ValueError, match="max_matches"):
+            rd.substructure_matches(mol, query, max_matches=-1)
 
     def test_is_valid_query(self, rd):
         """A parsed pattern is valid; an empty molecule is not."""

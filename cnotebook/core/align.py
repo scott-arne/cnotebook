@@ -220,6 +220,10 @@ class OESubSearchAligner(_ReferenceAligner):
         """The search object prepared for the default engine (an ``OESubSearch`` on OpenEye)."""
         return self._reference.native
 
+    @ss.setter
+    def ss(self, value: Any) -> None:
+        self._replace_native(value)
+
     def validate(self, mol: Any) -> bool:
         """
         Validate that the molecule has a match to this substructure search.
