@@ -141,9 +141,11 @@ class TestParserCoverage:
                 render_molecule(rdmol, format="svg", ctx=ctx).decode(), rdmol)
 
     def test_wedges_are_parsed(self):
-        _oe, rd_svg, _mol = self._svgs()
+        _oe, rd_svg, rdmol = self._svgs()
         geometry = parse_rdkit_svg(rd_svg)
-        assert len(geometry.segments) + len(geometry.wedges) == len(re.findall(r"<path class='bond-", rd_svg)) == 54
+        # The number of bond paths depends on the RDKit release (54 on 2026.09, 55 on 2025.09.2).
+        bond_paths = len(re.findall(r"<path class='bond-", rd_svg))
+        assert len(geometry.segments) + len(geometry.wedges) == bond_paths >= rdmol.GetNumBonds()
         assert len(geometry.wedges) == 2
 
     def test_every_glyph_of_an_atom_is_colour_checked(self):
