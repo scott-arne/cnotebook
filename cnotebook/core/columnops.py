@@ -43,11 +43,11 @@ from cnotebook.engines.base import Capability, MCSOptions, PrepareOptions
 # not delimiters: they are valid SMARTS, as in the atom list [C,N].
 SMARTS_DELIMITER_RE = re.compile(r"\s*[|\r\n\t]+\s*")
 
+# 1 s is the shortest timeout RDKit honours (Decision 23); OpenEye ignores it.
+_SIMILARITY_MCS = MCSOptions(timeout=1.0)
+
 # Every context option a copy has to carry over, taken from the constructor so that an option
 # added to CNotebookContext later cannot be dropped silently by _detached_context
-_SIMILARITY_MCS = MCSOptions(timeout=1.0)
-# 1 s is the shortest timeout RDKit honours (Decision 23); OpenEye ignores it.
-
 _CONTEXT_OPTIONS = tuple(
     name for name in inspect.signature(CNotebookContext).parameters if name != "scope"
 )

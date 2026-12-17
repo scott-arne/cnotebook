@@ -201,7 +201,8 @@ def _apply_highlight(display: RDKitDisplay, rule: Highlight) -> None:
         options: dict[str, Any] = {
             "continuousHighlight": False,
             "fillHighlights": False,
-            "highlightBondWidthMultiplier": _whole_multiplier("color_bond_width_multiplier", _setting(display, "color_bond_width_multiplier")),
+            "highlightBondWidthMultiplier": _whole_multiplier(
+                "color_bond_width_multiplier", _setting(display, "color_bond_width_multiplier")),
             "circleAtoms": False,
             "scaleHighlightBondWidth": bool(display.draw_options.get("scaleBondWidth", False)),
         }
@@ -454,7 +455,8 @@ def _draw_pass(drawer: rdMolDraw2D.MolDraw2D, display: RDKitDisplay, drawing: _P
 
     if drawing.multi:
         # RDKit's binding accepts only integer line-width multipliers here (probed on 2026.09)
-        widths = {idx: _whole_multiplier("bond_width_multipliers", v) for idx, v in display.bond_width_multipliers.items()}
+        widths = {idx: _whole_multiplier("bond_width_multipliers", v)
+                  for idx, v in display.bond_width_multipliers.items()}
         drawer.DrawMoleculeWithHighlights(
             display.mol, "",
             {i: [_CLEAR if clear_highlights else c.to_floats() for c in colors] for i, colors in drawing.atoms.items()},

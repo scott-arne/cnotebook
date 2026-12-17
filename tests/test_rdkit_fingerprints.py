@@ -244,6 +244,8 @@ class TestUnsanitizedMolecules:
 
 
 class TestFingerprintSimilarity:
+    """The column operation on RDKit molecules."""
+
     def test_implicit_alignment_uses_a_one_second_mcs_timeout(self, rd, monkeypatch):
         from cnotebook.engines.base import MCSOptions
 
@@ -257,8 +259,6 @@ class TestFingerprintSimilarity:
         monkeypatch.setattr(rd, "align_to_mcs", spy)
         fingerprint_similarity([PHENOL, TOLUENE], TOLUENE, ctx=create_local_context())
         assert seen and all(o.timeout == 1.0 for o in seen)
-
-    """The column operation on RDKit molecules."""
 
     def test_default_fptype_adapts_to_rdkit(self):
         """fptype=None uses path on RDKit and colours bonds by overlap."""
