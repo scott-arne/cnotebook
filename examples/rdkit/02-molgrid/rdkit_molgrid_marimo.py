@@ -252,13 +252,13 @@ def selection_header():
 
         Selection is enabled by default. Click on molecules or use the checkbox to select them.
 
-        The "..." menu in the toolbar provides selection actions:
-        - **Select All**: Select all visible (filtered) molecules
-        - **Clear Selection**: Deselect all molecules
-        - **Invert Selection**: Toggle selection state
-        - **Copy to Clipboard**: Copy selected molecules as CSV
-        - **Save to SMILES**: Download as .smi file
-        - **Save to CSV**: Download as .csv file
+        The toolbar buttons provide selection actions:
+        - **Select all**: Select all visible (filtered) molecules
+        - **Clear selection**: Deselect all molecules
+        - **Invert selection**: Toggle selection state
+        - **Copy CSV**: Copy selected molecules to the clipboard as CSV
+        - **Save SMILES**: Download as .smi file
+        - **Save CSV**: Download as .csv file
         """
     )
     return
