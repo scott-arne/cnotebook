@@ -3068,7 +3068,7 @@ Color molecules by similarity:
         # Show similarity to Gefitinib
         df = df.chem.fingerprint_similarity("Molecule", gefitinib)
 
-        # # Show just the fingerprint similarity
+        # Show just the fingerprint similarity
         df[["reference_similarity", "target_similarity"]]
 
     This outputs:
