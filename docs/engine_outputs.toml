@@ -1,8 +1,9 @@
 # Every example output the docs pages and README.md show, one [[output]] table
 # each. Paths in openeye and rdkit are relative to docs/; used_by paths are
 # relative to the repository root. scripts/render_doc_examples.py generates the
-# rdkit files, and tests/test_docs_engine_switch.py checks this file against
-# the pages.
+# rdkit files from source, and the openeye files of entries that have an
+# openeye_source; the other openeye files are kept as captured.
+# tests/test_docs_engine_switch.py checks this file against the pages.
 
 [[output]]
 id = "parity-gallery"
@@ -17,6 +18,7 @@ openeye = "_static/benzene.png"
 rdkit = "_static/rdkit/benzene.png"
 used_by = ["docs/quickstart.rst", "README.md"]
 source = "scripts/doc_examples/quickstart.py:benzene"
+openeye_source = "scripts/doc_examples/openeye/quickstart.py:benzene"
 
 [[output]]
 id = "quickstart-benzene-scaled"
@@ -25,13 +27,16 @@ openeye = "_static/benzene_scaled.png"
 rdkit = "_static/rdkit/benzene_scaled.png"
 used_by = ["docs/quickstart.rst"]
 source = "scripts/doc_examples/quickstart.py:benzene_scaled"
+openeye_source = "scripts/doc_examples/openeye/quickstart.py:benzene_scaled"
 
 [[output]]
 id = "quickstart-table"
 kind = "table"
+openeye = "_static/tables/quickstart-table.html"
 rdkit = "_static/rdkit/tables/quickstart-table.html"
 used_by = ["docs/quickstart.rst"]
 source = "scripts/doc_examples/quickstart.py:quickstart_table"
+openeye_source = "scripts/doc_examples/openeye/quickstart.py:quickstart_table"
 
 [[output]]
 id = "quickstart-marimo-ui"
@@ -40,6 +45,7 @@ openeye = "_static/marimo_ui_dataframe.png"
 rdkit = "_static/rdkit/marimo_ui_dataframe.png"
 used_by = ["docs/quickstart.rst"]
 source = "scripts/doc_examples/marimo/quickstart_ui.py"
+openeye_source = "scripts/doc_examples/marimo/quickstart_ui_openeye.py"
 viewport = [1236, 900]
 scale = 1
 wait_for = "table img"
@@ -65,6 +71,7 @@ openeye = "_static/caffeine.png"
 rdkit = "_static/rdkit/caffeine.png"
 used_by = ["docs/rendering.rst"]
 source = "scripts/doc_examples/rendering.py:caffeine"
+openeye_source = "scripts/doc_examples/openeye/rendering.py:caffeine"
 
 [[output]]
 id = "rendering-qmol"
@@ -73,6 +80,7 @@ openeye = "_static/qmol.png"
 rdkit = "_static/rdkit/qmol.png"
 used_by = ["docs/rendering.rst"]
 source = "scripts/doc_examples/rendering.py:qmol"
+openeye_source = "scripts/doc_examples/openeye/rendering.py:qmol"
 
 [[output]]
 id = "rendering-caffeine-disp"
@@ -81,6 +89,7 @@ openeye = "_static/caffeine_disp.png"
 rdkit = "_static/rdkit/caffeine_disp.png"
 used_by = ["docs/rendering.rst"]
 source = "scripts/doc_examples/rendering.py:caffeine_disp"
+openeye_source = "scripts/doc_examples/openeye/rendering.py:caffeine_disp"
 
 [[output]]
 id = "rendering-highlight-ocf3"
@@ -89,6 +98,7 @@ openeye = "_static/highlight_OCF3.png"
 rdkit = "_static/rdkit/highlight_OCF3.png"
 used_by = ["docs/rendering.rst"]
 source = "scripts/doc_examples/rendering.py:highlight_ocf3"
+openeye_source = "scripts/doc_examples/openeye/rendering.py:highlight_ocf3"
 
 [[output]]
 id = "rendering-global-context"
@@ -97,6 +107,7 @@ openeye = "_static/global_context_example.png"
 rdkit = "_static/rdkit/global_context_example.png"
 used_by = ["docs/rendering.rst"]
 source = "scripts/doc_examples/rendering.py:global_context"
+openeye_source = "scripts/doc_examples/openeye/rendering.py:global_context"
 
 [[output]]
 id = "rendering-local-context"
@@ -105,6 +116,7 @@ openeye = "_static/local_context_example.png"
 rdkit = "_static/rdkit/local_context_example.png"
 used_by = ["docs/rendering.rst"]
 source = "scripts/doc_examples/rendering.py:local_context"
+openeye_source = "scripts/doc_examples/openeye/rendering.py:local_context"
 
 [[output]]
 id = "rendering-design-unit"
@@ -125,6 +137,7 @@ openeye = "_static/molecule_with_style.png"
 rdkit = "_static/rdkit/molecule_with_style.png"
 used_by = ["docs/index.rst", "README.md"]
 source = "scripts/doc_examples/index.py:molecule_with_style"
+openeye_source = "scripts/doc_examples/openeye/index.py:molecule_with_style"
 
 [[output]]
 id = "index-marimo-pandas-polars"
@@ -133,10 +146,11 @@ openeye = "_static/marimo_pandas_polars.png"
 rdkit = "_static/rdkit/marimo_pandas_polars.png"
 used_by = ["docs/index.rst", "README.md"]
 source = "scripts/doc_examples/marimo/index_pandas_polars.py"
+openeye_source = "scripts/doc_examples/marimo/index_pandas_polars_openeye.py"
 viewport = [1252, 1600]
 scale = 1
 wait_for = "table img"
-# Five rows per page, as in the OpenEye screenshot; marimo's page-size menu defaults to ten.
+# Five rows per page, so the screenshot stays short; marimo's page-size menu defaults to ten.
 actions = [
     ["wait", 2000],
     ["click", "button:has-text('/ page')"],
@@ -149,9 +163,11 @@ capture = ".output-area:has(marimo-table)"
 [[output]]
 id = "index-table"
 kind = "table"
+openeye = "_static/tables/index-table.html"
 rdkit = "_static/rdkit/tables/index-table.html"
 used_by = ["docs/index.rst"]
 source = "scripts/doc_examples/index.py:index_table"
+openeye_source = "scripts/doc_examples/openeye/index.py:index_table"
 
 [[output]]
 id = "index-molgrid-example"
@@ -168,79 +184,101 @@ actions = [["wait", 500]]
 [[output]]
 id = "dataframes-pandas-molecules"
 kind = "table"
+openeye = "_static/tables/dataframes-pandas-molecules.html"
 rdkit = "_static/rdkit/tables/dataframes-pandas-molecules.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:pandas_molecules"
+openeye_source = "scripts/doc_examples/openeye/dataframes.py:pandas_molecules"
 
 [[output]]
 id = "dataframes-pandas-highlight-a"
 kind = "table"
+openeye = "_static/tables/dataframes-pandas-highlight-a.html"
 rdkit = "_static/rdkit/tables/dataframes-pandas-highlight-a.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:pandas_highlight_a"
+openeye_source = "scripts/doc_examples/openeye/dataframes.py:pandas_highlight_a"
 
 [[output]]
 id = "dataframes-pandas-highlight-b"
 kind = "table"
+openeye = "_static/tables/dataframes-pandas-highlight-b.html"
 rdkit = "_static/rdkit/tables/dataframes-pandas-highlight-b.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:pandas_highlight_b"
+openeye_source = "scripts/doc_examples/openeye/dataframes.py:pandas_highlight_b"
 
 [[output]]
 id = "dataframes-pandas-highlight-c"
 kind = "table"
+openeye = "_static/tables/dataframes-pandas-highlight-c.html"
 rdkit = "_static/rdkit/tables/dataframes-pandas-highlight-c.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:pandas_highlight_c"
+openeye_source = "scripts/doc_examples/openeye/dataframes.py:pandas_highlight_c"
 
 [[output]]
 id = "dataframes-pandas-align"
 kind = "table"
+openeye = "_static/tables/dataframes-pandas-align.html"
 rdkit = "_static/rdkit/tables/dataframes-pandas-align.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:pandas_align"
+openeye_source = "scripts/doc_examples/openeye/dataframes.py:pandas_align"
 
 [[output]]
 id = "dataframes-pandas-fingerprint"
 kind = "table"
+openeye = "_static/tables/dataframes-pandas-fingerprint.html"
 rdkit = "_static/rdkit/tables/dataframes-pandas-fingerprint.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:pandas_fingerprint"
+openeye_source = "scripts/doc_examples/openeye/dataframes.py:pandas_fingerprint"
 
 [[output]]
 id = "dataframes-polars-molecules"
 kind = "table"
+openeye = "_static/tables/dataframes-polars-molecules.html"
 rdkit = "_static/rdkit/tables/dataframes-polars-molecules.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:polars_molecules"
+openeye_source = "scripts/doc_examples/openeye/dataframes.py:polars_molecules"
 
 [[output]]
 id = "dataframes-polars-highlight-a"
 kind = "table"
+openeye = "_static/tables/dataframes-polars-highlight-a.html"
 rdkit = "_static/rdkit/tables/dataframes-polars-highlight-a.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:polars_highlight_a"
+openeye_source = "scripts/doc_examples/openeye/dataframes.py:polars_highlight_a"
 
 [[output]]
 id = "dataframes-polars-highlight-b"
 kind = "table"
+openeye = "_static/tables/dataframes-polars-highlight-b.html"
 rdkit = "_static/rdkit/tables/dataframes-polars-highlight-b.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:polars_highlight_b"
+openeye_source = "scripts/doc_examples/openeye/dataframes.py:polars_highlight_b"
 
 [[output]]
 id = "dataframes-polars-align"
 kind = "table"
+openeye = "_static/tables/dataframes-polars-align.html"
 rdkit = "_static/rdkit/tables/dataframes-polars-align.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:polars_align"
+openeye_source = "scripts/doc_examples/openeye/dataframes.py:polars_align"
 
 [[output]]
 id = "dataframes-polars-fingerprint"
 kind = "table"
+openeye = "_static/tables/dataframes-polars-fingerprint.html"
 rdkit = "_static/rdkit/tables/dataframes-polars-fingerprint.html"
 used_by = ["docs/dataframes.rst"]
 source = "scripts/doc_examples/dataframes.py:polars_fingerprint"
+openeye_source = "scripts/doc_examples/openeye/dataframes.py:polars_fingerprint"
 
 [[output]]
 id = "dataframes-pandas-molgrid"
@@ -445,6 +483,7 @@ openeye = "_static/simple_pandas.png"
 rdkit = "_static/rdkit/simple_pandas.png"
 used_by = ["README.md"]
 source = "scripts/doc_examples/readme.py:simple_pandas"
+openeye_source = "scripts/doc_examples/openeye/readme.py:simple_pandas"
 # RDKit table depictions are trimmed to the structure, so the table is smaller than the
 # OpenEye one; scale 2 keeps it sharp where README.md shows it at its CSS size.
 viewport = [480, 700]
@@ -496,6 +535,7 @@ openeye = "_static/pandas_highlight_and_align_dataframe.png"
 rdkit = "_static/rdkit/pandas_highlight_and_align_dataframe.png"
 used_by = ["README.md"]
 source = "scripts/doc_examples/readme.py:pandas_highlight_align"
+openeye_source = "scripts/doc_examples/openeye/readme.py:pandas_highlight_align"
 viewport = [480, 700]
 scale = 2
 wait_for = "table img"

@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SVG depictions in Jupyter show in saved notebooks opened from disk: they are embedded as `<img>` data URIs, because JupyterLab removes inline `<svg>` from outputs it does not trust
 - A MolGrid in a saved notebook opened from disk shows its first page of structures, with a note to run the cell or trust the notebook for the interactive grid, where it showed `<MolGridWidget object at ...>`: JupyterLab draws widgets only in trusted notebooks
 - A C3D viewer in a saved notebook opened from disk shows a note naming its molecules and how to view them in 3D, where it showed `<C3DWidget object at ...>`
+- Docs: the OpenEye depictions, DataFrame tables and table screenshots are generated from the current code, like the RDKit ones, so both engines' images show at the size a notebook shows them; the OpenEye images were older renders on fixed 200-300 px canvases (caffeine on the Basic Rendering page showed at 300x300 against 110x119)
 - Objects from OpenEye FastROCS (`oefastrocs`, shipped in the Linux wheel) are recognised as OpenEye objects
 - `Style.engine_overrides` is frozen at every level, so a nested list or mapping can no longer be changed after construction
 - Reloading the config file removes the styles that the file no longer defines

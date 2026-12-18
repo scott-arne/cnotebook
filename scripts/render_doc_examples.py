@@ -1,20 +1,26 @@
-"""Generate the RDKit outputs the docs pages and README.md show (spec Part 3).
+"""Generate the example outputs the docs pages and README.md show (spec Part 3).
 
-Usage, from the repository root, with the venv holding the rdkit, rdpandas, rdpolars
-and notebook extras:
+Usage, from the repository root, with the venv holding the rdkit, rdpandas, rdpolars,
+openeye, oepandas, oepolars and notebook extras:
 
-    venv/bin/python -c "import runpy; runpy.run_path('scripts/render_doc_examples.py', run_name='__main__')" -- [--only ID ...] [--check]
+    venv/bin/python -c "import runpy; runpy.run_path('scripts/render_doc_examples.py', run_name='__main__')" -- [--only ID ...] [--engine {rdkit,openeye}] [--check]
 
 Reads docs/engine_outputs.toml and writes the ``rdkit`` file of every generated entry
-(kinds depiction, table, c3d-page and screenshot) under docs/. Each entry's ``source``
-names a function in scripts/doc_examples/ that returns the object to render, or a marimo
-app in scripts/doc_examples/marimo/ that is served with ``marimo run`` and captured live.
-Screenshots are taken by scripts/capture_doc_screens.mjs.
+(kinds depiction, table, c3d-page and screenshot) under docs/, and the ``openeye`` file of
+every generated entry that has an ``openeye_source``. Each source names a function in
+scripts/doc_examples/ (OpenEye ones in scripts/doc_examples/openeye/) that returns the
+object to render, or a marimo app in scripts/doc_examples/marimo/ that is served with
+``marimo run`` and captured live. Screenshots are taken by scripts/capture_doc_screens.mjs.
+Both engines go through the same rendering path, so their outputs come out at the same
+size for the same example.
 
---only limits the run to the given ids. --check renders the text outputs (table and
-c3d-page) into a temporary directory instead and exits 1 listing the ids whose text
-differs from the committed files; PNGs are not compared, nor the text chunks (such as
-the RDKit version) of PNGs a table embeds.
+--only limits the run to the given ids, and --engine to one engine's outputs. Without
+--engine each engine runs in its own process: rdpandas and oepandas both register the
+pandas ``.chem`` accessor (rdpolars and oepolars the polars one), and the package imported
+last owns it for the rest of the process. --check
+renders the text outputs (table and c3d-page) into a temporary directory instead and
+exits 1 listing the ids whose text differs from the committed files; PNGs are not
+compared, nor the text chunks (such as the RDKit version) of PNGs a table embeds.
 """
 
 from __future__ import annotations
@@ -52,13 +58,14 @@ CAPTURE_SCRIPT = ROOT / "scripts" / "capture_doc_screens.mjs"
 
 GENERATED_KINDS = ("depiction", "table", "c3d-page", "screenshot")
 TEXT_KINDS = ("table", "c3d-page")
+ENGINES = ("rdkit", "openeye")
 
 # The size rule cnotebook/core/viewer3d.py:render_html writes after the GUI stylesheet.
 _FIXED_APP_SIZE = re.compile(r"^#app \{ width: \d+px; height: \d+px; \}\n", re.MULTILINE)
 
 _KINDS = {*GENERATED_KINDS, "unavailable", "shared"}
 _SCREENSHOT_KEYS = {"viewport", "scale", "capture", "actions", "wait_for"}
-_ENTRY_KEYS = {"id", "kind", "used_by", "openeye", "rdkit", "source"} | _SCREENSHOT_KEYS
+_ENTRY_KEYS = {"id", "kind", "used_by", "openeye", "rdkit", "source", "openeye_source"} | _SCREENSHOT_KEYS
 
 # Argument kinds per action verb, as VERBS in scripts/capture_doc_screens.mjs has them
 # (tests/test_render_doc_examples.py checks the two agree): "string" is a non-empty
@@ -71,8 +78,8 @@ _VERBS: dict[str, tuple[str, ...]] = {
     "wait": ("number",),
 }
 
-# The wrapper the inline OpenEye tables in the docs carry (docs/dataframes.rst), so the
-# RDKit tables pick up the same notebook output styling from custom.css.
+# The wrapper of a Jupyter notebook's HTML output, so the generated tables pick up the
+# notebook output styling from custom.css.
 TABLE_OPEN = (
     '<div class="lm-Widget jp-RenderedHTMLCommon jp-RenderedHTML jp-mod-trusted jp-OutputArea-output"'
     ' data-mime-type="text/html">'
@@ -109,6 +116,7 @@ class OutputEntry:
     openeye: str | None = None
     rdkit: str | None = None
     source: str | None = None
+    openeye_source: str | None = None
     viewport: tuple[int, int] | None = None
     scale: float | None = None
     capture: str | None = None
@@ -160,11 +168,24 @@ def _entry_problems(entry: dict[str, Any]) -> list[str]:
         problems.append("used_by must be a non-empty list of paths")
     else:
         problems.extend(f"used_by path {path} does not exist" for path in used_by if not (ROOT / path).is_file())
+    openeye = entry.get("openeye")
+    has_openeye_source = "openeye_source" in entry
     if kind == "table":
-        if "openeye" in entry:
-            problems.append("table entries have no openeye key")
-    elif not isinstance(entry.get("openeye"), str):
+        if openeye is not None and not has_openeye_source:
+            problems.append("a table openeye path needs an openeye_source")
+        if has_openeye_source and openeye is not None and openeye != f"_static/tables/{entry.get('id')}.html":
+            problems.append(f"table openeye must be _static/tables/{entry.get('id')}.html")
+    elif not isinstance(openeye, str):
         problems.append("openeye is required")
+    if has_openeye_source:
+        if kind not in GENERATED_KINDS:
+            problems.append(f"openeye_source is not allowed for kind {kind}")
+        elif not isinstance(entry["openeye_source"], str):
+            problems.append("openeye_source must be a string")
+        if openeye is None:
+            problems.append("openeye_source needs an openeye path")
+        elif isinstance(openeye, str) and openeye.startswith("_static/rdkit/"):
+            problems.append("a generated openeye path must not be under _static/rdkit/")
     problems.extend(
         f"{key} must be a relative path without '..'"
         for key in ("openeye", "rdkit")
@@ -229,6 +250,7 @@ def load_manifest(path: Path = MANIFEST) -> list[OutputEntry]:
             openeye=entry.get("openeye"),
             rdkit=entry.get("rdkit"),
             source=entry.get("source"),
+            openeye_source=entry.get("openeye_source"),
             viewport=(entry["viewport"][0], entry["viewport"][1]) if "viewport" in entry else None,
             scale=entry.get("scale"),
             capture=entry.get("capture"),
@@ -276,7 +298,9 @@ def load_source(source: str) -> Callable[[], Any] | Path:
         raise ManifestError(f"source file {file_part} does not exist")
     if not func_name:
         return path
-    spec = importlib.util.spec_from_file_location(f"doc_examples_{path.stem}", path)
+    # The directory is part of the name, so scripts/doc_examples/openeye/rendering.py and
+    # scripts/doc_examples/rendering.py are separate modules.
+    spec = importlib.util.spec_from_file_location(f"doc_examples_{path.parent.name}_{path.stem}", path)
     if spec is None or spec.loader is None:
         raise ManifestError(f"cannot load {file_part}")
     module = importlib.util.module_from_spec(spec)
@@ -485,30 +509,43 @@ def _fill_frame(page: Path) -> None:
     page.write_text(text, encoding="utf-8")
 
 
-def render_entry(entry: OutputEntry, docs_root: Path = DOCS) -> Path:
-    """Render one generated entry to ``docs_root / entry.rdkit``.
+def _engine_output(entry: OutputEntry, engine: str) -> tuple[str | None, str | None]:
+    """Return the entry's output path and source for *engine*."""
+    if engine == "openeye":
+        return entry.openeye, entry.openeye_source
+    return entry.rdkit, entry.source
+
+
+def render_entry(entry: OutputEntry, docs_root: Path = DOCS, engine: str = "rdkit") -> Path:
+    """Render one engine's output of a generated entry to ``docs_root / <path>``.
 
     The global render context is reset before the example runs and again afterwards, so
     an example that changes it cannot leak into the next one. The output is written while
     the example's changes are still in place, since showing them is the example's point.
 
     :param entry: An entry of one of the ``GENERATED_KINDS``.
-    :param docs_root: Directory the ``rdkit`` path is relative to.
+    :param docs_root: Directory the output paths are relative to.
+    :param engine: ``"rdkit"`` renders ``source`` to ``rdkit``; ``"openeye"`` renders
+        ``openeye_source`` to ``openeye``.
     :returns: The written file.
-    :raises RenderError: If the source, rendering or capture fails; the message names the id.
+    :raises RenderError: If the entry has no source for *engine*, or the source, rendering
+        or capture fails; the message names the id.
     """
-    if entry.kind not in GENERATED_KINDS or entry.rdkit is None or entry.source is None:
-        raise RenderError(f"{entry.id}: not a generated entry with rdkit and source")
+    if engine not in ENGINES:
+        raise RenderError(f"{entry.id}: unknown engine {engine!r}")
+    output, source_ref = _engine_output(entry, engine)
+    if entry.kind not in GENERATED_KINDS or output is None or source_ref is None:
+        raise RenderError(f"{entry.id}: no {engine} source and path to render")
     import cnotebook
 
-    target = docs_root / entry.rdkit
+    target = docs_root / output
     # The manifest check rejects '..' and absolute paths; this guards the write itself,
     # including entries built by hand and paths that escape through a symlink.
     if not target.resolve().is_relative_to(docs_root.resolve()):
-        raise RenderError(f"{entry.id}: rdkit path {entry.rdkit} is outside {docs_root}")
+        raise RenderError(f"{entry.id}: {engine} path {output} is outside {docs_root}")
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
-        source = load_source(entry.source)
+        source = load_source(source_ref)
         cnotebook.cnotebook_context.get().reset()
         try:
             obj = source if isinstance(source, Path) else source()
@@ -566,28 +603,54 @@ def _without_png_text(text: str) -> str:
     return _PNG_DATA_URI.sub(strip, text)
 
 
-def check_text_outputs(entries: Sequence[OutputEntry]) -> list[str]:
+def _jobs(entries: Sequence[OutputEntry], engines: Sequence[str]) -> list[tuple[OutputEntry, str]]:
+    """Pair each entry with every engine in *engines* it has a source for, in manifest order."""
+    return [
+        (entry, engine)
+        for entry in entries
+        for engine in engines
+        if all(_engine_output(entry, engine))
+    ]
+
+
+def check_text_outputs(entries: Sequence[OutputEntry], engines: Sequence[str] = ENGINES) -> list[str]:
     """Render the text entries afresh and compare them with the committed files.
 
     The text chunks of embedded PNGs are left out of the comparison, so a new RDKit
     version alone does not make a table stale.
 
     :param entries: Entries to consider; only ``TEXT_KINDS`` are rendered.
-    :returns: Ids whose fresh output differs from, or is missing under, ``DOCS``.
+    :param engines: Engines whose outputs are compared.
+    :returns: The changed outputs, each an id for its RDKit output or ``"<id> (openeye)"``
+        for its OpenEye one, whose fresh text differs from, or is missing under, ``DOCS``.
     :raises RenderError: If an entry fails to render.
     """
     changed = []
     with tempfile.TemporaryDirectory(prefix="cnotebook-doc-check-") as tmp:
-        for entry in entries:
-            if entry.kind not in TEXT_KINDS or entry.rdkit is None:
-                continue
-            fresh = render_entry(entry, Path(tmp))
-            committed = DOCS / entry.rdkit
+        for entry, engine in _jobs([e for e in entries if e.kind in TEXT_KINDS], engines):
+            fresh = render_entry(entry, Path(tmp) / engine, engine=engine)
+            committed = DOCS / (_engine_output(entry, engine)[0] or "")
             if not committed.is_file() or _without_png_text(
                 committed.read_text(encoding="utf-8")
             ) != _without_png_text(fresh.read_text(encoding="utf-8")):
-                changed.append(entry.id)
+                changed.append(entry.id if engine == "rdkit" else f"{entry.id} ({engine})")
     return changed
+
+
+def _run_each_engine(argv: Sequence[str]) -> int:
+    """Run this script once per engine, each in its own process, with *argv* and ``--engine``.
+
+    :param argv: The arguments of this run, without ``--engine``.
+    :returns: 0 when every run succeeds, otherwise 1. Every engine runs even when an
+        earlier one fails, so ``--check`` reports both engines' differences.
+    """
+    failed = False
+    for engine in ENGINES:
+        result = subprocess.run(
+            [sys.executable, str(Path(__file__).resolve()), *argv, "--engine", engine], cwd=ROOT, check=False
+        )
+        failed = failed or result.returncode != 0
+    return 1 if failed else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -597,29 +660,35 @@ def main(argv: Sequence[str] | None = None) -> int:
     :returns: 0 on success; 1 on a manifest error, a render or capture failure (naming the
         id) or a ``--check`` difference (listing the ids).
     """
+    if argv is None:
+        argv = sys.argv[1:]
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--only", nargs="+", metavar="ID", help="render only these manifest ids")
+    parser.add_argument("--engine", choices=ENGINES, help="render only this engine's outputs")
     parser.add_argument("--check", action="store_true", help="compare the text outputs with the committed files")
     args = parser.parse_args(argv)
+    if args.engine is None:
+        return _run_each_engine(argv)
     try:
         entries = select_entries(load_manifest(), args.only)
     except ManifestError as exc:
         print(f"manifest error: {exc}", file=sys.stderr)
         return 1
+    engines = (args.engine,)
     try:
         if args.check:
-            changed = check_text_outputs(entries)
+            changed = check_text_outputs(entries, engines)
             if changed:
                 print("text outputs differ from the committed files:", file=sys.stderr)
                 for entry_id in changed:
                     print(f"  {entry_id}", file=sys.stderr)
                 return 1
-            print(f"text outputs match the committed files "
-                  f"({sum(1 for e in entries if e.kind in TEXT_KINDS)} checked)")
+            checked = len(_jobs([e for e in entries if e.kind in TEXT_KINDS], engines))
+            print(f"text outputs match the committed files ({checked} checked)")
             return 0
-        for entry in entries:
-            path = render_entry(entry)
-            print(f"wrote {entry.id}: {path.relative_to(ROOT) if path.is_relative_to(ROOT) else path}")
+        for entry, engine in _jobs(entries, engines):
+            path = render_entry(entry, engine=engine)
+            print(f"wrote {entry.id} ({engine}): {path.relative_to(ROOT) if path.is_relative_to(ROOT) else path}")
     except RenderError as exc:
         print(f"render failed: {exc}", file=sys.stderr)
         return 1

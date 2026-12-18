@@ -1,4 +1,4 @@
-"""Unit tests for ``scripts/render_doc_examples.py``, the RDKit doc output generator.
+"""Unit tests for ``scripts/render_doc_examples.py``, the doc output generator.
 
 All but ``test_table_render_is_repeatable``, ``test_c3d_page_fills_its_frame`` and the
 1JFF cache tests need no toolkit: they check the manifest rules, the entry selection, the
@@ -180,22 +180,148 @@ def test_screenshot_job_keeps_numeric_action_arguments(tmp_path):
 
 def test_check_lists_changed_text_outputs(monkeypatch, tmp_path):
     docs = tmp_path / "docs"
-    tables = docs / "_static" / "rdkit" / "tables"
-    tables.mkdir(parents=True)
-    for name in ("a", "b"):
-        (tables / f"{name}.html").write_text("old", encoding="utf-8")
+    for directory in ("_static/rdkit/tables", "_static/tables"):
+        (docs / directory).mkdir(parents=True)
+        for name in ("a", "b"):
+            (docs / directory / f"{name}.html").write_text("old", encoding="utf-8")
     monkeypatch.setattr(gen, "DOCS", docs)
+    changed = {("a", "rdkit"), ("b", "openeye")}
 
-    def fake_render(entry, docs_root=docs):
-        target = docs_root / entry.rdkit
+    def fake_render(entry, docs_root=docs, engine="rdkit"):
+        target = docs_root / (entry.rdkit if engine == "rdkit" else entry.openeye)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text("new" if entry.id == "a" else "old", encoding="utf-8")
+        target.write_text("new" if (entry.id, engine) in changed else "old", encoding="utf-8")
         return target
 
     monkeypatch.setattr(gen, "render_entry", fake_render)
     table_a = _entry("a", "table", rdkit="_static/rdkit/tables/a.html", source="x.py:a")
-    table_b = _entry("b", "table", rdkit="_static/rdkit/tables/b.html", source="x.py:b")
-    assert gen.check_text_outputs([table_a, table_b]) == ["a"]
+    table_b = _entry("b", "table", rdkit="_static/rdkit/tables/b.html", source="x.py:b",
+                     openeye="_static/tables/b.html", openeye_source="x.py:b")
+    assert gen.check_text_outputs([table_a, table_b]) == ["a", "b (openeye)"]
+
+
+_PLAIN_TABLE_SOURCE = (
+    '"""Example table."""\n\n\ndef frame():\n'
+    '    """Return a frame without molecules."""\n'
+    "    import pandas as pd\n\n    return pd.DataFrame({'Name': ['benzene']})\n"
+)
+
+
+def test_render_entry_writes_the_openeye_output_from_its_own_source(tmp_path):
+    module = tmp_path / "tables.py"
+    module.write_text(_PLAIN_TABLE_SOURCE, encoding="utf-8")
+    entry = _entry("t", "table", rdkit="_static/rdkit/tables/t.html", source="missing.py:frame",
+                   openeye="_static/tables/t.html", openeye_source=f"{module}:frame")
+    written = gen.render_entry(entry, tmp_path / "docs", engine="openeye")
+    assert written == tmp_path / "docs" / "_static" / "tables" / "t.html"
+    assert "benzene" in written.read_text()
+    assert not (tmp_path / "docs" / "_static" / "rdkit").exists()
+
+
+def test_render_entry_without_an_openeye_source_fails(tmp_path):
+    entry = _entry("t", "depiction", rdkit="_static/rdkit/t.png", source="x.py:f", openeye="_static/t.png")
+    with pytest.raises(gen.RenderError, match="t: no openeye source"):
+        gen.render_entry(entry, tmp_path / "docs", engine="openeye")
+
+
+def _render_calls(monkeypatch, entries) -> list:
+    calls = []
+    monkeypatch.setattr(gen, "load_manifest", lambda: entries)
+
+    def fake_render(entry, docs_root=gen.DOCS, engine="rdkit"):
+        calls.append((entry.id, engine))
+        return docs_root / "out"
+
+    monkeypatch.setattr(gen, "render_entry", fake_render)
+    return calls
+
+
+def test_openeye_run_renders_only_entries_that_have_an_openeye_source(monkeypatch):
+    entries = [
+        _entry("both", "depiction", rdkit="_static/rdkit/b.png", source="x.py:b",
+               openeye="_static/b.png", openeye_source="y.py:b"),
+        _entry("rdkit-only", "depiction", rdkit="_static/rdkit/r.png", source="x.py:r", openeye="_static/r.png"),
+    ]
+    calls = _render_calls(monkeypatch, entries)
+    assert gen.main(["--engine", "openeye"]) == 0
+    assert calls == [("both", "openeye")]
+
+
+@pytest.mark.parametrize(("codes", "expected"), [((0, 0), 0), ((1, 0), 1), ((0, 1), 1)])
+def test_run_without_engine_runs_each_engine_in_its_own_process(monkeypatch, codes, expected):
+    """rdpandas and oepandas both register the pandas .chem accessor, so the engines cannot share a process."""
+    commands = []
+
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        return gen.subprocess.CompletedProcess(command, codes[len(commands) - 1])
+
+    monkeypatch.setattr(gen.subprocess, "run", fake_run)
+    monkeypatch.setattr(gen, "render_entry", lambda *a, **k: pytest.fail("rendered in the parent process"))
+    assert gen.main(["--only", "a", "b", "--check"]) == expected
+    script = str(_ROOT / "scripts" / "render_doc_examples.py")
+    assert commands == [
+        [sys.executable, script, "--only", "a", "b", "--check", "--engine", "rdkit"],
+        [sys.executable, script, "--only", "a", "b", "--check", "--engine", "openeye"],
+    ]
+
+
+@pytest.mark.parametrize("engine", ["rdkit", "openeye"])
+def test_main_engine_option_limits_the_run_to_one_engine(monkeypatch, engine):
+    entries = [_entry("both", "depiction", rdkit="_static/rdkit/b.png", source="x.py:b",
+                      openeye="_static/b.png", openeye_source="y.py:b")]
+    calls = _render_calls(monkeypatch, entries)
+    assert gen.main(["--engine", engine]) == 0
+    assert calls == [("both", engine)]
+
+
+def _depiction_toml(extra: str, kind: str = "depiction", openeye: str = "_static/benzene.png") -> str:
+    return (
+        f'[[output]]\nid = "d"\nkind = "{kind}"\nopeneye = "{openeye}"\n'
+        'used_by = ["docs/quickstart.rst"]\n' + extra
+    )
+
+
+def test_openeye_source_is_only_allowed_for_generated_kinds(tmp_path):
+    path = _write_manifest(tmp_path, _depiction_toml('openeye_source = "y.py:f"\n', kind="unavailable"))
+    with pytest.raises(gen.ManifestError, match="d: openeye_source is not allowed for kind unavailable"):
+        gen.load_manifest(path)
+
+
+def test_generated_openeye_output_stays_out_of_the_rdkit_directory(tmp_path):
+    path = _write_manifest(tmp_path, _depiction_toml(
+        'rdkit = "_static/rdkit/benzene.png"\nsource = "x.py:f"\nopeneye_source = "y.py:f"\n',
+        openeye="_static/rdkit/other.png",
+    ))
+    with pytest.raises(gen.ManifestError, match="d: a generated openeye path must not be under _static/rdkit/"):
+        gen.load_manifest(path)
+
+
+def test_table_openeye_path_needs_an_openeye_source(tmp_path):
+    path = _write_manifest(tmp_path, _depiction_toml(
+        'rdkit = "_static/rdkit/tables/d.html"\nsource = "x.py:f"\n', kind="table", openeye="_static/tables/d.html"
+    ))
+    with pytest.raises(gen.ManifestError, match="d: a table openeye path needs an openeye_source"):
+        gen.load_manifest(path)
+
+
+def test_table_openeye_path_follows_the_id(tmp_path):
+    path = _write_manifest(tmp_path, _depiction_toml(
+        'rdkit = "_static/rdkit/tables/d.html"\nsource = "x.py:f"\nopeneye_source = "y.py:f"\n',
+        kind="table", openeye="_static/tables/other.html",
+    ))
+    with pytest.raises(gen.ManifestError, match="d: table openeye must be _static/tables/d.html"):
+        gen.load_manifest(path)
+
+
+def test_openeye_source_needs_an_openeye_path(tmp_path):
+    path = _write_manifest(
+        tmp_path,
+        '[[output]]\nid = "d"\nkind = "table"\nrdkit = "_static/rdkit/tables/d.html"\n'
+        'used_by = ["docs/quickstart.rst"]\nsource = "x.py:f"\nopeneye_source = "y.py:f"\n',
+    )
+    with pytest.raises(gen.ManifestError, match="d: openeye_source needs an openeye path"):
+        gen.load_manifest(path)
 
 
 def test_table_render_is_repeatable(tmp_path):

@@ -18,6 +18,8 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 
+import pytest
+
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -339,25 +341,27 @@ def _function_body_lines(function_source: str) -> list[str]:
     return [line for line in textwrap.dedent("\n".join(kept)).split("\n") if line.strip() and not line.lstrip().startswith("#")]
 
 
-def page_code_lines(page_text: str) -> list[str]:
-    """Return the stripped ``code-block`` lines of a page that RDKit readers see.
+def page_code_lines(page_text: str, engine: str = "rdkit") -> list[str]:
+    """Return the stripped ``code-block`` lines of a page that readers of one engine see.
 
-    That is every code line outside OpenEye engine blocks: RDKit blocks and the
-    shared, engine-neutral blocks both count. Directive options are left out.
+    That is every code line outside the other engine's blocks: the engine's own
+    blocks and the shared, engine-neutral blocks both count. Directive options
+    are left out.
 
     :param page_text: The reStructuredText source of the page.
+    :param engine: ``"rdkit"`` or ``"openeye"``.
     :returns: The non-blank code lines in source order.
     """
     lines = page_text.split("\n")
-    openeye = {
+    other = {
         index
         for block in parse_engine_blocks(page_text)
-        if block.engine == "openeye"
+        if block.engine in ENGINES and block.engine != engine
         for index in range(block.start, block.end)
     }
     code = []
     for index, line in enumerate(lines):
-        if not _CODE_BLOCK.match(line) or index in openeye:
+        if not _CODE_BLOCK.match(line) or index in other:
             continue
         indent = _indent(line)
         in_options = True
@@ -371,7 +375,9 @@ def page_code_lines(page_text: str) -> list[str]:
     return code
 
 
-def snippet_mismatches(page_text: str, function_source: str, helpers: Collection[str] = ()) -> list[str]:
+def snippet_mismatches(
+    page_text: str, function_source: str, helpers: Collection[str] = (), engine: str = "rdkit"
+) -> list[str]:
     """Find the lines of an example function's body that its page does not show.
 
     Each body line must equal, after stripping, a line of :func:`page_code_lines`,
@@ -383,9 +389,10 @@ def snippet_mismatches(page_text: str, function_source: str, helpers: Collection
     :param page_text: The reStructuredText source of the page.
     :param function_source: Source code holding the example function.
     :param helpers: Names of the functions defined in the example's module.
+    :param engine: The engine whose readers see the code (see :func:`page_code_lines`).
     :returns: The body lines with no in-order match; empty when the page shows them all.
     """
-    shown = page_code_lines(page_text)
+    shown = page_code_lines(page_text, engine)
     mismatches = []
     cursor = 0
     for line in _function_body_lines(function_source):
@@ -755,7 +762,7 @@ def test_manifest_outputs_appear_on_their_pages():
                 continue
             outputs = _page_outputs(path, _read(path))
             openeye = entry.get("openeye")
-            if openeye is not None and entry["kind"] != "table":
+            if openeye is not None:
                 shown = [o.target for o in outputs if o.engine != "rdkit"]
                 if not any(_matches(entry, target) for target in shown):
                     errors.append(f"{entry['id']}: {openeye} is not shown outside RDKit blocks of {path}")
@@ -771,7 +778,7 @@ def test_converted_page_outputs_have_entries():
     errors = []
     for path in CONVERTED_PAGES:
         for output in _page_outputs(path, _read(path)):
-            if output.engine == "rdkit" or output.raw_file or not output.target.startswith("_static/"):
+            if output.engine == "rdkit" or not output.target.startswith("_static/"):
                 continue
             if not any(_matches(entry, output.target) for entry in manifest):
                 errors.append(f"{path}:{output.line + 1}: {output.target} has no manifest entry")
@@ -809,11 +816,12 @@ SNIPPET_DIVERGENCES: dict[tuple[str, str], str] = {
 }
 
 
-def test_rdkit_snippets_match_generator_bodies():
-    """The RDKit code a converted page shows is the code that generated its output."""
+@pytest.mark.parametrize(("engine", "source_key"), [("rdkit", "source"), ("openeye", "openeye_source")])
+def test_snippets_match_generator_bodies(engine, source_key):
+    """The code a converted page shows each engine's readers is the code that generated its output."""
     errors = []
     for entry in load_manifest():
-        file_part, _, func_name = entry.get("source", "").partition(":")
+        file_part, _, func_name = entry.get(source_key, "").partition(":")
         if not func_name or not file_part.startswith("scripts/doc_examples/"):
             continue
         module_source = _read(file_part)
@@ -826,14 +834,78 @@ def test_rdkit_snippets_match_generator_bodies():
             page = _read(path)
             # A page with no code blocks (docs/index.rst shows outputs only, by design)
             # has no snippet to compare.
-            if not page_code_lines(page):
+            if not page_code_lines(page, engine):
                 continue
             errors.extend(
                 f"{entry['id']} ({path}): {line}"
-                for line in snippet_mismatches(page, function_source, helpers=functions)
+                for line in snippet_mismatches(page, function_source, helpers=functions, engine=engine)
                 if (entry["id"], line.strip()) not in SNIPPET_DIVERGENCES
             )
     assert errors == []
+
+
+_IMAGE_OPTION = re.compile(r"^\s*:(\w+):\s*(.*)$")
+
+
+def _image_options(text: str, target: str, engine: str) -> list[dict[str, str]]:
+    """Return the options of each ``image`` directive for *target* inside *engine* blocks of a page."""
+    lines = text.split("\n")
+    inside = {
+        index
+        for block in parse_engine_blocks(text)
+        if block.engine == engine
+        for index in range(block.start, block.end)
+    }
+    found = []
+    for index, line in enumerate(lines):
+        match = re.match(r"^\s*\.\.\s+image::\s*(\S+)\s*$", line)
+        if match is None or match.group(1) != target or index not in inside:
+            continue
+        options = {}
+        for option_line in lines[index + 1 :]:
+            option = _IMAGE_OPTION.match(option_line)
+            if option is None:
+                break
+            options[option.group(1)] = option.group(2)
+        found.append(options)
+    return found
+
+
+def test_generated_depiction_pairs_show_at_the_same_scale():
+    """Both engines' generated depictions are drawn at the same pixel ratio, so they need the same image options.
+
+    Otherwise one engine's image shows at twice the size of the other's for the same example.
+    """
+    errors = []
+    for entry in load_manifest():
+        if entry["kind"] != "depiction" or "openeye_source" not in entry:
+            continue
+        for path in entry["used_by"]:
+            if not path.endswith(".rst"):
+                continue
+            text = _read(path)
+            openeye = _image_options(text, entry["openeye"], "openeye")
+            rdkit = _image_options(text, entry["rdkit"], "rdkit")
+            if not openeye or openeye != rdkit[: len(openeye)] or len(openeye) != len(rdkit):
+                errors.append(f"{entry['id']} ({path}): openeye options {openeye} differ from rdkit {rdkit}")
+    assert errors == []
+
+
+def _literal(path: str, name: str) -> object:
+    """Return the value of the module-level assignment *name* in *path*, which must be a literal."""
+    tree = ast.parse(_read(path))
+    for node in tree.body:
+        targets = [node.target] if isinstance(node, ast.AnnAssign) else getattr(node, "targets", [])
+        if any(isinstance(target, ast.Name) and target.id == name for target in targets):
+            assert node.value is not None
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"{path} has no {name}")
+
+
+def test_index_examples_show_the_same_molecules_with_both_engines():
+    assert _literal("scripts/doc_examples/openeye/index.py", "MOLECULES") == _literal(
+        "scripts/doc_examples/index.py", "MOLECULES"
+    )
 
 
 def test_readme_details_come_in_pairs():
@@ -867,16 +939,20 @@ def test_every_static_output_has_an_entry():
     """Every output file under ``docs/_static/`` is a manifest path, so no image lacks its counterpart.
 
     OpenEye outputs are the ``.png`` and ``.html`` files directly under
-    ``_static/`` and every file under ``_static/parity/``; each must be an
-    entry's ``openeye`` path or match the ``shared`` glob. Every file under
-    ``_static/rdkit/`` must be an entry's ``rdkit`` path.
+    ``_static/``, every file under ``_static/tables/`` and every file under
+    ``_static/parity/``; each must be an entry's ``openeye`` path or match the
+    ``shared`` glob. Every file under ``_static/rdkit/`` must be an entry's
+    ``rdkit`` path.
     """
     static = _REPO_ROOT / "docs" / "_static"
     assert (static / "parity").is_dir() and (static / "rdkit").is_dir()
     manifest = load_manifest()
     rdkit_paths = {entry["rdkit"] for entry in manifest if "rdkit" in entry}
     openeye_files = [path for path in static.iterdir() if path.is_file() and path.suffix in {".png", ".html"}]
-    openeye_files += [path for path in (static / "parity").rglob("*") if path.is_file() and not path.name.startswith(".")]
+    for directory in ("parity", "tables"):
+        openeye_files += [
+            path for path in (static / directory).rglob("*") if path.is_file() and not path.name.startswith(".")
+        ]
     errors = []
     for path in sorted(openeye_files):
         target = path.relative_to(_REPO_ROOT / "docs").as_posix()

@@ -38,6 +38,7 @@ Molecules
 
     .. image:: _static/caffeine.png
         :align: center
+        :scale: 50%
 
 .. engine:: rdkit
 
@@ -82,6 +83,7 @@ Query Molecules
 
     .. image:: _static/qmol.png
         :align: center
+        :scale: 50%
 
 .. engine:: rdkit
 
@@ -116,7 +118,7 @@ Display objects store many different styling options and are handled natively.
     .. code-block:: python
 
         import cnotebook
-        from openeye import oechem
+        from openeye import oechem, oedepict
 
         mol = oechem.OEMol()
         oechem.OESmilesToMol(mol, "CN1C=NC2=C1C(=O)N(C(=O)N2C)C")
@@ -138,6 +140,7 @@ Display objects store many different styling options and are handled natively.
 
     .. image:: _static/caffeine_disp.png
         :align: center
+        :scale: 50%
 
 .. engine:: rdkit
 
@@ -281,6 +284,7 @@ The ``highlight_smarts`` helper makes SMARTS highlighting fun and easy:
 
     .. image:: _static/highlight_OCF3.png
         :align: center
+        :scale: 50%
 
 .. engine:: rdkit
 
@@ -450,6 +454,7 @@ scale bond widths, and turn off displaying titles.
 
     .. image:: _static/global_context_example.png
         :align: center
+        :scale: 50%
 
 .. engine:: rdkit
 
@@ -495,8 +500,30 @@ the local context, the change will propogate.
 
 .. engine:: openeye
 
+    .. code-block:: python
+
+        import cnotebook
+        from openeye import oechem
+
+        # Create the molecule
+        mol = oechem.OEGraphMol()
+        oechem.OESmilesToMol(mol, "c1ccc(cc1)OC(F)(F)F")
+
+        # Copy the global context
+        local_context = cnotebook.cnotebook_context.get().copy()
+
+        # Make the structure small
+        local_context.structure_scale = 0.25
+
+        cnotebook.display(mol, ctx=local_context)
+
+    Outputs:
+
     .. image:: _static/local_context_example.png
         :align: center
+        :scale: 50%
+
+    Displaying ``mol`` on its own afterwards still uses the global context, at its usual size.
 
 .. engine:: rdkit
 

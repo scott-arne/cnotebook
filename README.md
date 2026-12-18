@@ -22,7 +22,7 @@ Each toolkit-specific example below has an OpenEye Toolkits version and an RDKit
 <details>
 <summary><b>OpenEye Toolkits</b></summary>
 
-<img src="docs/_static/molecule_with_style.png" height="200">
+<img src="docs/_static/molecule_with_style.png" height="188">
 
 </details>
 
@@ -39,7 +39,7 @@ Each toolkit-specific example below has an OpenEye Toolkits version and an RDKit
 <details>
 <summary><b>OpenEye Toolkits</b></summary>
 
-<img src="docs/_static/simple_pandas.png" height="600">
+<img src="docs/_static/simple_pandas.png" height="256">
 
 </details>
 
@@ -56,7 +56,7 @@ Each toolkit-specific example below has an OpenEye Toolkits version and an RDKit
 <details>
 <summary><b>OpenEye Toolkits</b></summary>
 
-<img src="docs/_static/marimo_pandas_polars.png" height="600">
+<img src="docs/_static/marimo_pandas_polars.png" height="381">
 
 </details>
 
@@ -672,7 +672,7 @@ df["Aligned"].chem.align_depictions("first")
 df
 ```
 
-<img src="docs/_static/pandas_highlight_and_align_dataframe.png" height="400">
+<img src="docs/_static/pandas_highlight_and_align_dataframe.png" height="249">
 
 OEPandas query columns render through the same CNotebook depiction path as molecule columns:
 

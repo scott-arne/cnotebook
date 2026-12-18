@@ -27,6 +27,7 @@ The simplest way to use CNotebook is to import it and display molecules:
 
     .. image:: _static/benzene.png
         :align: center
+        :scale: 50%
 
     That's it. CNotebook automatically registers formatters so that OpenEye molecule
     objects display as chemical structures instead of text representations.
@@ -84,103 +85,7 @@ CNotebook integrates with Pandas and Polars DataFrames:
     Will output:
 
     .. raw:: html
-
-        <div class="jp-OutputArea-child jp-OutputArea-executeResult">
-        <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
-        <table border="1" class="dataframe">
-        <thead>
-        <tr style="text-align: right;">
-        <th></th>
-        <th>Name</th>
-        <th style="min-width: 0.0;">SMILES</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr>
-        <th>0</th>
-        <td>Benzene</td>
-        <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
-
-
-        <svg &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-        <!-- Created by OpenEye Scientific Software -->
-        <!-- Creation Date Mon Jan 26 09:27:50 2026 -->
-        <rect fill="white" height="200.00" width="200.00"></rect>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="80.48" x2="100.00" y1="98.80" y2="87.39"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="85.93" x2="99.20" y1="100.95" y2="93.18"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="80.48" x2="80.48" y1="98.80" y2="121.42"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="80.48" x2="100.00" y1="121.42" y2="132.61"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="85.90" x2="99.17" y1="119.22" y2="126.83"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="100.00" x2="119.52" y1="132.61" y2="121.42"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="119.52" x2="119.52" y1="121.42" y2="98.80"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="114.92" x2="114.92" y1="117.80" y2="102.42"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="119.52" x2="100.00" y1="98.80" y2="87.39"></line>
-        </svg>
-        </div></td>
-        </tr>
-        <tr>
-        <th>1</th>
-        <td>Pyridine</td>
-        <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
-
-
-        <svg &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-        <!-- Created by OpenEye Scientific Software -->
-        <!-- Creation Date Mon Jan 26 09:27:50 2026 -->
-        <rect fill="white" height="200.00" width="200.00"></rect>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="80.48" x2="100.00" y1="121.42" y2="132.61"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="85.90" x2="99.17" y1="119.22" y2="126.83"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="80.48" x2="80.48" y1="121.42" y2="98.80"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="90.24" x2="80.48" y1="93.09" y2="98.80"></line>
-        <line stroke="blue" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="90.24" x2="94.74" y1="93.09" y2="90.46"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="92.56" x2="85.93" y1="97.06" y2="100.95"></line>
-        <line stroke="blue" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="92.56" x2="99.20" y1="97.06" y2="93.18"></line>
-        <line stroke="blue" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="109.76" x2="105.26" y1="93.09" y2="90.46"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="109.76" x2="119.52" y1="93.09" y2="98.80"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="119.52" x2="119.52" y1="98.80" y2="121.42"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="114.92" x2="114.92" y1="102.42" y2="117.80"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="119.52" x2="100.00" y1="121.42" y2="132.61"></line>
-        <text fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle" x="100.00" y="90.36">&nbsp;&nbsp;N </text>
-        </svg>
-        </div></td>
-        </tr>
-        <tr>
-        <th>2</th>
-        <td>Pyrimidine</td>
-        <td><div style="width:200px;max-width:200px;height:200px;max-height:200px">
-        <!--?xml version="1.0" encoding="UTF-8"?-->
-
-
-        <svg &nbsp;&nbsp;="" viewBox="0.00 0.00 200.00 200.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-        <!-- Created by OpenEye Scientific Software -->
-        <!-- Creation Date Mon Jan 26 09:27:50 2026 -->
-        <rect fill="white" height="200.00" width="200.00"></rect>
-        <line stroke="blue" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="109.76" x2="114.23" y1="127.02" y2="124.46"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="109.76" x2="100.00" y1="127.02" y2="132.62"></line>
-        <line stroke="blue" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="107.47" x2="114.11" y1="123.03" y2="119.22"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="107.47" x2="100.83" y1="123.03" y2="126.84"></line>
-        <line stroke="blue" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="119.52" x2="119.52" y1="110.11" y2="115.33"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="119.52" x2="119.52" y1="110.11" y2="98.81"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="109.76" x2="119.52" y1="93.09" y2="98.81"></line>
-        <line stroke="blue" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="109.76" x2="105.26" y1="93.09" y2="90.46"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="107.44" x2="114.07" y1="97.06" y2="100.95"></line>
-        <line stroke="blue" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="107.44" x2="100.80" y1="97.06" y2="93.18"></line>
-        <line stroke="blue" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="90.24" x2="94.74" y1="93.09" y2="90.46"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="90.24" x2="80.48" y1="93.09" y2="98.81"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="80.48" x2="80.48" y1="98.81" y2="121.42"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="85.08" x2="85.08" y1="102.42" y2="117.80"></line>
-        <line stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" x1="80.48" x2="100.00" y1="121.42" y2="132.62"></line>
-        <text fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle" x="119.52" y="124.39">&nbsp;&nbsp;N </text>
-        <text fill="blue" font-family="Arial" font-size="9" font-style="normal" font-weight="normal" text-anchor="middle" x="100.00" y="90.35">&nbsp;&nbsp;N </text>
-        </svg>
-        </div></td>
-        </tr>
-        </tbody>
-        </table>
-        </div>
-        </div>
+        :file: _static/tables/quickstart-table.html
 
 .. engine:: rdkit
 
@@ -333,6 +238,7 @@ other objects such DataFrames, keeping rendering uniform. You can also use local
 
     .. image:: _static/benzene_scaled.png
         :align: center
+        :scale: 50%
 
 .. engine:: rdkit
 
