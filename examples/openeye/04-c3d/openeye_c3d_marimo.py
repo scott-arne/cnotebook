@@ -123,8 +123,10 @@ def _(mo):
 
     ```execute``` queues any GUI terminal command on the live widget and returns a handle that
     settles when the front end reports the result. It needs the viewer to be on screen, which is
-    why it lives in its own cell behind a button: awaiting it before the widget has connected
-    would simply wait.
+    why it lives in its own cell behind a button. marimo hands the viewer's reply to Python only
+    after the running cell has finished, so a cell that awaited the handle would wait until it
+    timed out. The cell registers a callback instead, which stores the result in state, and the
+    cell after it shows the result.
     """)
     return
 
@@ -137,10 +139,24 @@ def _(mo):
 
 
 @app.cell
-async def _(mo, viewer, zoom_button):
+def _(mo):
+    get_result, set_result = mo.state(None)
+    return get_result, set_result
+
+
+@app.cell
+def _(mo, set_result, viewer, zoom_button):
     mo.stop(not zoom_button.value, mo.md("*Press the button to zoom the viewer to the ligand.*"))
 
-    _result = await viewer.execute("zoom resi 502")
+    # Not awaited: the reply arrives only once this cell has finished
+    viewer.execute("zoom resi 502").add_done_callback(lambda handle: set_result(handle.result))
+    return
+
+
+@app.cell
+def _(get_result, mo):
+    _result = get_result()
+    mo.stop(_result is None)
 
     # output is the terminal's lines, so join them; an indented fence inside a
     # triple-quoted mo.md would be dedented into the surrounding markdown

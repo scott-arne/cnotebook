@@ -667,6 +667,28 @@ command result is pruned once the first view reports it, so a view still working
 earlier asynchronous command can miss later ones: treat the first view as the authoritative
 one.
 
+.. note::
+
+    In marimo, do not await the handle. marimo hands the viewer's reply to Python only after
+    the running cell has finished, so a cell that awaits ``execute()`` waits until the
+    command times out. Register a callback that stores the result in state instead, and
+    show it from another cell:
+
+    .. code-block:: python
+
+        # Cell 1
+        get_result, set_result = mo.state(None)
+
+    .. code-block:: python
+
+        # Cell 2
+        viewer.execute("zoom all").add_done_callback(lambda handle: set_result(handle.result))
+
+    .. code-block:: python
+
+        # Cell 3: re-runs when the result arrives
+        get_result()
+
 Measurements, labels and animation
 ----------------------------------
 
