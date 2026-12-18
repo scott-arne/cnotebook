@@ -2251,6 +2251,75 @@ def test_widget_traits_match_the_e1_contract():
     assert suppressed == {"visible", "smarts_request"}
 
 
+def _widget_bundle(widget):
+    """Return the data dict of the widget's mime bundle, as IPython would display it."""
+    bundle = widget._repr_mimebundle_()
+    return bundle[0] if isinstance(bundle, tuple) else bundle
+
+
+def test_widget_bundle_keeps_the_widget_view_and_adds_an_html_fallback():
+    """Test the bundle offers the widget view first and a static grid of the first page."""
+    pytest.importorskip("anywidget")
+    from cnotebook.grid.widget import MolGridWidget
+
+    widget = MolGridWidget(
+        items=[{"i": i, "title": f"Mol {i}"} for i in range(5)],
+        images={str(i): f"<img src='data:image/png;base64,AAA{i}' />" for i in range(4)},
+        config={"page_size": 3, "title": True, "image_width": 150},
+    )
+    data = _widget_bundle(widget)
+
+    assert data["application/vnd.jupyter.widget-view+json"]["model_id"] == widget.model_id
+    assert "text/plain" in data
+    html = data["text/html"]
+    # The first page only: images 0-2, not image 3, which belongs to the second page.
+    assert [f"AAA{i}" in html for i in range(4)] == [True, True, True, False]
+    assert all(f"Mol {i}" in html for i in range(3)) and "Mol 3" not in html
+    assert "3 of 5 molecules" in html
+    assert "Trust Notebook" in html
+
+
+def test_widget_html_fallback_escapes_titles_and_honours_hidden_titles():
+    """Test a title that looks like markup is escaped, and no title shows when titles are off."""
+    pytest.importorskip("anywidget")
+    from cnotebook.grid.widget import MolGridWidget
+
+    items = [{"i": 0, "title": "<script>alert(1)</script>"}]
+    images = {"0": "<img src='data:image/png;base64,AAA' />"}
+    shown = _widget_bundle(MolGridWidget(items=items, images=images, config={"page_size": 4, "title": True}))
+    assert "<script>" not in shown["text/html"] and "&lt;script&gt;" in shown["text/html"]
+
+    hidden = _widget_bundle(MolGridWidget(items=items, images=images, config={"page_size": 4, "title": False}))
+    assert "alert(1)" not in hidden["text/html"] and "base64,AAA" in hidden["text/html"]
+
+
+def test_widget_html_fallback_for_an_empty_grid():
+    """Test an empty grid still produces a fallback that says so."""
+    pytest.importorskip("anywidget")
+    from cnotebook.grid.widget import MolGridWidget
+
+    data = _widget_bundle(MolGridWidget(items=[], images={}, config={"page_size": 4}))
+    assert "0 of 0 molecules" in data["text/html"]
+
+
+def test_rdkit_grid_widget_html_fallback_embeds_the_first_page_depictions():
+    """Test an RDKit grid's fallback carries one img depiction per first-page molecule."""
+    pytest.importorskip("anywidget")
+    chem = pytest.importorskip("rdkit.Chem")
+    from cnotebook.grid import MolGrid
+
+    mols = []
+    for smiles, name in [("CCO", "Ethanol"), ("c1ccccc1", "Benzene"), ("CCN", "Ethylamine")]:
+        mol = chem.MolFromSmiles(smiles)
+        mol.SetProp("_Name", name)
+        mols.append(mol)
+    html = _widget_bundle(MolGrid(mols, n_items_per_page=2).widget)["text/html"]
+
+    assert html.count("<img") == 2
+    assert "Ethanol" in html and "Benzene" in html and "Ethylamine" not in html
+    assert "<svg" not in html
+
+
 @requires_openeye
 def test_browser_written_traits_are_not_echoed_back(monkeypatch):
     """Test the echo reaches selection, which Python writes too, and nothing else."""

@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - SVG depictions in Jupyter show in saved notebooks opened from disk: they are embedded as `<img>` data URIs, because JupyterLab removes inline `<svg>` from outputs it does not trust
+- A MolGrid in a saved notebook opened from disk shows its first page of structures, with a note to run the cell or trust the notebook for the interactive grid, where it showed `<MolGridWidget object at ...>`: JupyterLab draws widgets only in trusted notebooks
 - Objects from OpenEye FastROCS (`oefastrocs`, shipped in the Linux wheel) are recognised as OpenEye objects
 - `Style.engine_overrides` is frozen at every level, so a nested list or mapping can no longer be changed after construction
 - Reloading the config file removes the styles that the file no longer defines

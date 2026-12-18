@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from html import escape
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,49 @@ _STATIC = Path(__file__).parent / "static"
 # would read the same two files a dozen times.
 _ESM = (_STATIC / "molgrid.js").read_text(encoding="utf-8")
 _STYLESHEET = (_STATIC / "molgrid.css").read_text(encoding="utf-8")
+
+
+def _fallback_html(items: list[dict[str, Any]], images: dict[str, str], config: dict[str, Any]) -> str:
+    """Render the first page of a grid as static HTML for front ends that will not run the widget.
+
+    JupyterLab draws widget outputs only in trusted notebooks, so a saved notebook opened
+    from disk shows the widget's ``text/plain`` repr unless the bundle offers something
+    safer. This markup uses inline styles and ``<img>`` depictions only, which survive
+    JupyterLab's HTML sanitizer, and it shows the depictions the widget already holds,
+    so building it renders nothing.
+
+    :param items: The widget's ``items`` trait.
+    :param images: The widget's ``images`` trait, image markup keyed by molecule index.
+    :param config: The widget's ``config`` trait.
+    :returns: An HTML fragment: a note on how to get the live grid, then one card per
+        molecule on the first page.
+    """
+    page_size = int(config.get("page_size") or len(items))
+    shown = items[:page_size]
+    show_titles = bool(config.get("title", True))
+    width = int(config.get("image_width") or 200)
+    cards = []
+    for item in shown:
+        image = images.get(str(item.get("i")), "")
+        title = item.get("title") if show_titles else None
+        caption = (
+            f'<div style="font-size:12px;margin-top:4px;overflow-wrap:anywhere">{escape(str(title))}</div>'
+            if title else ""
+        )
+        cards.append(
+            f'<div style="display:inline-block;vertical-align:top;margin:4px;padding:6px;'
+            f'border:1px solid #ddd;border-radius:4px;text-align:center;min-width:{width}px">'
+            f"{image}{caption}</div>"
+        )
+    note = (
+        f"MolGrid: {len(shown)} of {len(items)} molecules shown. Run this cell, or trust the "
+        "notebook (File &gt; Trust Notebook), for the interactive grid with search and selection."
+    )
+    return (
+        f'<div class="cnotebook-molgrid-fallback">'
+        f'<div style="font-size:12px;color:#666;margin-bottom:4px">{note}</div>'
+        f'{"".join(cards)}</div>'
+    )
 
 
 class MolGridWidget(anywidget.AnyWidget):
@@ -61,6 +105,21 @@ class MolGridWidget(anywidget.AnyWidget):
         # which is deliberate -- a nameless grid has to outlive the expression that
         # created it -- so they are also the reference close() has to let go of.
         self._grid_observers: list[tuple[str, Callable[[dict[str, Any]], None]]] = []
+
+    def _repr_mimebundle_(self, **kwargs: Any) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """Offer the widget view plus a static first page for front ends that will not draw it.
+
+        JupyterLab picks the widget view when the notebook is trusted and the static
+        ``text/html`` otherwise, in place of the bare ``text/plain`` repr.
+
+        :param kwargs: Passed through to anywidget.
+        :returns: The mime bundle and its metadata, or ``None`` when anywidget offers none.
+        """
+        bundle = super()._repr_mimebundle_(**kwargs)
+        if bundle is None:
+            return None
+        data, metadata = bundle
+        return {**data, "text/html": _fallback_html(self.items, self.images, self.config)}, metadata
 
     def attach_observer(self, name: str, handler: Callable[[dict[str, Any]], None]) -> None:
         """Observe *name* with *handler* and remember the pair for :meth:`close`.
