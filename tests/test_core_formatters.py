@@ -24,6 +24,7 @@ from cnotebook.core.render import make_depiction, placeholder_size
 from cnotebook.core.types import RenderedImage
 from cnotebook.engines import get_engine
 from tests.conftest import requires_openeye
+from tests.svg_html import inline_svgs
 
 _DU_PATH = os.path.join("examples", "assets", "spruce_9Q03_ABC__DU__A1CM7_C-502.oedu")
 
@@ -67,10 +68,10 @@ def test_molecule_cell_html_handles_none_and_non_molecules():
 @requires_openeye
 def test_molecule_cell_html_placeholders():
     ctx = CNotebookContext(image_format="svg")
-    assert "Empty Molecule" in molecule_cell_html(oechem.OEGraphMol(), ctx)
+    assert "Empty Molecule" in inline_svgs(molecule_cell_html(oechem.OEGraphMol(), ctx))
     big = _mol("C" * 120)
     ctx.max_heavy_atoms = 10
-    assert "Exceeds Max Heavy Atoms" in molecule_cell_html(big, ctx)
+    assert "Exceeds Max Heavy Atoms" in inline_svgs(molecule_cell_html(big, ctx))
 
 
 @requires_openeye
@@ -80,7 +81,7 @@ def test_molecule_cell_html_applies_callbacks_on_a_copy():
     ctx.add_callback(lambda disp: seen.append(disp.GetMolecule().NumAtoms()))
     mol = _mol()
     html = molecule_cell_html(mol, ctx)
-    assert "<svg" in html
+    assert "<svg" in inline_svgs(html)
     assert seen == [mol.NumAtoms()]
     assert mol.GetDimension() == 0
 
@@ -93,7 +94,7 @@ def test_display_cell_html_copies_display_and_applies_callbacks():
     touched = []
     ctx.add_callback(lambda disp: touched.append(disp))
     html = display_cell_html(original, ctx)
-    assert "<svg" in html
+    assert "<svg" in inline_svgs(html)
     assert len(touched) == 1
     assert touched[0] is not original  # Callback received the copy
     assert display_cell_html(None, ctx) == ""
@@ -155,7 +156,7 @@ def test_design_unit_cell_html():
     du = oechem.OEDesignUnit()
     assert oechem.OEReadDesignUnit(_DU_PATH, du)
     html = design_unit_cell_html(du, CNotebookContext(image_format="svg"))
-    assert "<svg" in html
+    assert "<svg" in inline_svgs(html)
     assert design_unit_cell_html(None, CNotebookContext()) == ""
     assert design_unit_cell_html("x<y", CNotebookContext()) == "x&lt;y"
 
@@ -252,7 +253,7 @@ def test_rdkit_display_cells_render():
     display = make_depiction(Chem.MolFromSmiles("CCO"), ctx=ctx).display
     touched = []
     ctx.add_callback(lambda disp: touched.append(disp))
-    assert "<svg" in display_cell_html(display, ctx)
+    assert "<svg" in inline_svgs(display_cell_html(display, ctx))
     assert len(touched) == 1 and touched[0] is not display
     image = display_cell_image(display, ctx)
     assert image is not None and image.data

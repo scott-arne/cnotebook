@@ -22,6 +22,7 @@ from cnotebook.core.table import (
     polars_row_window,
     render_table,
 )
+from tests.svg_html import inline_svgs, svg_count
 
 # Hostile payloads reused by the escaping tests, with their expected escaped forms.
 SCRIPT_PAYLOAD = "</td><script>alert(1)</script>"
@@ -198,19 +199,19 @@ def test_cell_html_dispatches_each_column_kind():
     display = make_depiction(mol, ctx=ctx).display
     design_unit = oechem.OEDesignUnit()
 
-    assert "<svg" in cell_html(ColumnKind.MOLECULE, mol, ctx)
-    assert "<svg" in cell_html(ColumnKind.QUERY, query, ctx)
-    assert "<svg" in cell_html(ColumnKind.DISPLAY, display, ctx)
-    assert "<svg" in cell_html(ColumnKind.DESIGN_UNIT, design_unit, ctx)
+    assert "<svg" in inline_svgs(cell_html(ColumnKind.MOLECULE, mol, ctx))
+    assert "<svg" in inline_svgs(cell_html(ColumnKind.QUERY, query, ctx))
+    assert "<svg" in inline_svgs(cell_html(ColumnKind.DISPLAY, display, ctx))
+    assert "<svg" in inline_svgs(cell_html(ColumnKind.DESIGN_UNIT, design_unit, ctx))
     assert cell_html(ColumnKind.OTHER, "<b>x</b>", ctx) == "&lt;b&gt;x&lt;/b&gt;"
     assert cell_html(ColumnKind.OTHER, None, ctx) == ""
 
     # A swapped dispatch cannot depict anything: every formatter escapes a value
     # of the wrong type instead of rendering it.
-    assert "<svg" not in cell_html(ColumnKind.MOLECULE, display, ctx)
-    assert "<svg" not in cell_html(ColumnKind.DISPLAY, design_unit, ctx)
-    assert "<svg" not in cell_html(ColumnKind.DESIGN_UNIT, display, ctx)
-    assert "<svg" not in cell_html(ColumnKind.OTHER, mol, ctx)
+    assert svg_count(cell_html(ColumnKind.MOLECULE, display, ctx)) == 0
+    assert svg_count(cell_html(ColumnKind.DISPLAY, design_unit, ctx)) == 0
+    assert svg_count(cell_html(ColumnKind.DESIGN_UNIT, display, ctx)) == 0
+    assert svg_count(cell_html(ColumnKind.OTHER, mol, ctx)) == 0
 
 
 def test_render_table_escapes_labels_index_dtypes_and_cells():
@@ -253,7 +254,7 @@ def test_render_table_renders_molecule_cells_and_min_width():
     ctx = CNotebookContext(image_format="svg", width=150)
     adapter = ListFrameAdapter(["mol"], [ColumnKind.MOLECULE], [[_mol(), None]], ctx=ctx, index=False)
     html = render_table(adapter)
-    assert html.count("<svg") == 1
+    assert svg_count(html) == 1
     assert 'min-width: 150px' in html
     assert "<th></th>" not in html.split("<tbody>")[0]
 
@@ -278,7 +279,7 @@ def test_render_table_explicit_ctx_overrides_columns():
     column_ctx = CNotebookContext(image_format="svg")
     override = CNotebookContext(image_format="png", device_pixel_ratio=1.0)
     adapter = ListFrameAdapter(["mol"], [ColumnKind.MOLECULE], [[_mol()]], ctx=column_ctx)
-    assert "<svg" in render_table(adapter)
+    assert svg_count(render_table(adapter)) == 1
     assert "data:image/png" in render_table(adapter, ctx=override)
 
 

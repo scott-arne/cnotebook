@@ -8,6 +8,7 @@ from rdkit import Chem
 
 from cnotebook.core.depiction import highlight_alerts, render_summary, summary_image
 from cnotebook.core.types import RenderedImage
+from tests.svg_html import inline_svgs
 
 PHENOL = Chem.MolFromSmiles("c1ccccc1O")
 GROUPS = [("phenol OH", "#FF0000", ((6,),)), ("ring", None, ((0, 1, 2, 3, 4, 5),))]
@@ -34,7 +35,8 @@ class TestSummaryImages:
     @pytest.mark.parametrize("fmt,marker", [("html", "<"), ("png", "<img"), ("svg", "<svg")])
     def test_render_summary(self, fmt, marker):
         """Each output format renders for an RDKit molecule."""
-        assert marker in render_summary(PHENOL, GROUPS, PATHS, format=fmt)
+        html = render_summary(PHENOL, GROUPS, PATHS, format=fmt)
+        assert marker in (inline_svgs(html) if fmt == "svg" else html)
 
     def test_svg_summary_carries_the_group_and_path_colours(self):
         from cnotebook.core.context import create_local_context

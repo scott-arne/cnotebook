@@ -15,6 +15,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -61,11 +62,18 @@ OPTION_MATRIX: dict[str, dict[str, Any]] = {
 # output varies between runs. Both capture and comparison see the normalised bytes, so the
 # byte-identical claim covers everything except this one comment.
 _CREATION_DATE = re.compile(rb"<!-- Creation Date [^>]*?-->")
+# HTML artefacts carry their SVG base64-encoded in <img> data URIs, out of reach of the
+# pattern above, so each payload is normalised and re-encoded.
+_SVG_DATA_URI = re.compile(rb"(data:image/svg\+xml;charset=utf-8;base64,)([A-Za-z0-9+/=]+)")
 
 
 def normalise(data: bytes) -> bytes:
-    """Replace OpenEye's per-run SVG creation-date comment with a fixed one."""
-    return _CREATION_DATE.sub(b"<!-- Creation Date -->", data)
+    """Replace OpenEye's per-run SVG creation-date comment with a fixed one, also inside SVG data URIs."""
+    def payload(match: re.Match[bytes]) -> bytes:
+        svg = _CREATION_DATE.sub(b"<!-- Creation Date -->", base64.b64decode(match.group(2)))
+        return match.group(1) + base64.b64encode(svg)
+
+    return _CREATION_DATE.sub(b"<!-- Creation Date -->", _SVG_DATA_URI.sub(payload, data))
 
 
 def slug(title: str) -> str:

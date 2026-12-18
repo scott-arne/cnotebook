@@ -12,6 +12,7 @@ from cnotebook.core.columnops import AlignmentReport
 from cnotebook.core.errors import CNotebookWarning
 from cnotebook.core.table import ColumnKind
 from cnotebook.frames.providers import mixed_toolkit_error
+from tests.svg_html import svg_count
 
 
 def _rd_series(smiles=("c1ccccc1O", "CCO", "c1ccccc1N")):
@@ -43,7 +44,7 @@ class TestRdkitColumns:
         df["mol"].chem.set_render_options(image_format="svg")
         df["mol"].chem.highlight("c1ccccc1")
         html = pe.render_dataframe(df, max_rows=0)
-        assert html.count("<svg") == 3
+        assert svg_count(html) == 3
 
     def test_align_depictions_sets_the_report_property(self):
         """``alignment_report`` is a property on rd columns too."""
@@ -106,7 +107,7 @@ class TestMixedFrames:
         """Rendering is per cell, so mixing toolkits in one table is allowed."""
         mixed.chem.set_render_options(molecule_columns="oe", image_format="svg")
         mixed.chem.set_render_options(molecule_columns="rd", image_format="svg")
-        assert pe.render_dataframe(mixed).count("<svg") == 2
+        assert svg_count(pe.render_dataframe(mixed)) == 2
 
     def test_call_over_all_columns_raises_the_namespace_error(self, mixed):
         """The error is the active accessor's class and a TypeError."""

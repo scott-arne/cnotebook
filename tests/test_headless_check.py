@@ -47,7 +47,8 @@ _C3D_PROBE = (
     "CNOTEBOOK_SMOKE c3d ok version=0.4.0 "
     "members=execute,getView,setView,getState,getSelection,pngDataUrl,on objects=1"
 )
-_MOLGRID_DOM = "<html><body>" + '<div class="cn-molgrid-card"><svg></svg></div>' * 3 + "</body></html>"
+_MOLGRID_DOM = ("<html><body>" + '<div class="cn-molgrid-card"><img src="data:image/svg+xml;charset=utf-8;base64,'
+                'PHN2Zz48L3N2Zz4=" style="width:10px"></div>' * 3 + "</body></html>")
 _MOLGRID_PROBE = "CNOTEBOOK_SMOKE molgrid-probe cards=3 images=3"
 
 
@@ -234,9 +235,9 @@ def test_write_documents_ignores_a_hostile_ambient_configuration(monkeypatch, tm
     _CHECK._write_documents(tmp_path, ready_timeout_ms=1000)
 
     grid = (tmp_path / "molgrid.html").read_text(encoding="utf-8")
-    # The payload is JSON inside a script element, so its markup arrives escaped.
+    # The payload is JSON inside a script element; SVG depictions ride in it as img data URIs.
     assert '"page_size":3' in grid
-    assert grid.count("\\u003csvg") == 3 and "\\u003cimg" not in grid
+    assert grid.count("data:image/svg+xml") == 3 and "data:image/png" not in grid
     viewer = (tmp_path / "c3d.html").read_text(encoding="utf-8")
     assert '"theme":"light"' in viewer and "width: 800px" in viewer
 

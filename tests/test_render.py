@@ -27,44 +27,41 @@ from cnotebook.render import (
     render_invalid_molecule,
 )
 from tests.conftest import requires_openeye
+from tests.svg_html import inline_svgs
 
 
 class TestCreateImgTag:
     """Test the create_img_tag function"""
     
-    def test_create_img_tag_svg_with_wrap(self):
-        """Test creating img tag for SVG with wrapping div"""
-        svg_content = '<svg>test</svg>'
-        svg_bytes = svg_content.encode('utf-8')
-        
-        result = create_img_tag(
-            width=300,
-            height=200,
-            image_mime_type="image/svg+xml",
-            image_bytes=svg_bytes,
-            wrap_svg=True
-        )
-        
-        expected = ('<div style=\'width:300px;height:auto;max-width:none\'>\n'
-                   '\t<svg>test</svg>\n'
-                   '</div>')
-        assert result == expected
-    
-    def test_create_img_tag_svg_without_wrap(self):
-        """Test creating img tag for SVG without wrapping div"""
-        svg_content = '<svg>test</svg>'
-        svg_bytes = svg_content.encode('utf-8')
-        
-        result = create_img_tag(
-            width=300,
-            height=200,
-            image_mime_type="image/svg+xml",
-            image_bytes=svg_bytes,
-            wrap_svg=False
-        )
-        
-        assert result == '<svg>test</svg>'
-    
+    @staticmethod
+    def _svg_payload(tag: str) -> str:
+        match = re.fullmatch(
+            r"<img src='data:image/svg\+xml;charset=utf-8;base64,([A-Za-z0-9+/=]+)' style='[^']*' />", tag)
+        assert match, tag
+        return base64.b64decode(match.group(1)).decode("utf-8")
+
+    @pytest.mark.parametrize("wrap_svg", [True, False])
+    def test_svg_is_embedded_as_an_img_data_uri(self, wrap_svg):
+        """JupyterLab's sanitizer deletes inline <svg> from untrusted outputs, so SVG goes in an <img>."""
+        result = create_img_tag(width=300, height=200, image_mime_type="image/svg+xml",
+                                image_bytes=b"<svg>test</svg>", wrap_svg=wrap_svg)
+        assert "<svg" not in result
+        assert self._svg_payload(result) == "<svg>test</svg>"
+        assert "style='width:300px;height:auto;max-width:none'" in result
+
+    def test_svg_with_explicit_height(self):
+        result = create_img_tag(width=300.7, height=200.2, image_mime_type="image/svg+xml",
+                                image_bytes=b"<svg>test</svg>", explicit_height=True)
+        assert "style='width:300px;height:200px;max-width:none'" in result
+        assert self._svg_payload(result) == "<svg>test</svg>"
+
+    def test_svg_text_keeps_non_ascii_characters(self):
+        """The data URI names UTF-8, which overrides an SVG's own iso-8859-1 declaration."""
+        svg = "<?xml version='1.0' encoding='iso-8859-1'?><svg><text>\u00b0 \u03b1</text></svg>"
+        result = create_img_tag(width=10, height=10, image_mime_type="image/svg+xml",
+                                image_bytes=svg.encode("utf-8"))
+        assert self._svg_payload(result) == svg
+
     def test_create_img_tag_png(self):
         """Test creating img tag for PNG"""
         png_bytes = b'\x89PNG\r\n\x1a\n'  # PNG signature
@@ -938,7 +935,7 @@ def test_svg_ignores_device_pixel_ratio():
     oechem.OESmilesToMol(mol, "c1ccccc1O")
     ctx = CNotebookContext(image_format="svg", device_pixel_ratio=2.0)
     html = oemol_to_html(mol, ctx=ctx)
-    assert "<svg" in html
+    assert "<svg" in inline_svgs(html)
 
 
 @requires_openeye

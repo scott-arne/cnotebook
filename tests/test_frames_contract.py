@@ -1,3 +1,4 @@
+import base64
 import re
 
 import pytest
@@ -13,6 +14,7 @@ from cnotebook.core.errors import CNotebookWarning
 from cnotebook.pandas_ext import render_dataframe
 from cnotebook.polars_ext import render_polars_dataframe
 from tests.conftest import installed
+from tests.svg_html import SVG_DATA_URI, inline_svgs
 
 SMILES = ["c1ccccc1O", "CCO", "C" * 130]
 
@@ -97,8 +99,14 @@ def _cells(html: str) -> list[str]:
     return re.findall(r"<td>(.*?)</td>", html, flags=re.DOTALL)
 
 
+def _strip_svg_date(match: re.Match) -> str:
+    # The creation date sits inside the base64 payload now, so decode, strip and re-encode it.
+    svg = re.sub(r"Creation Date.*?-->", "", base64.b64decode(match.group(1)).decode("utf-8"))
+    return "data:image/svg+xml;charset=utf-8;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
+
+
 def _images(cells: list[str]) -> list[str]:
-    return [re.sub(r"Creation Date.*?-->", "", c) for c in cells]
+    return [re.sub(r"Creation Date.*?-->", "", SVG_DATA_URI.sub(_strip_svg_date, c)) for c in cells]
 
 
 def _marimo_html(formatted) -> str:
@@ -130,12 +138,12 @@ def test_pandas_and_polars_render_identical_cells(toolkit, image_format, monkeyp
         assert "data:image/png;base64," in pandas_cells[2]
         assert "data:image/png;base64," in pandas_cells[-1]
     else:
-        assert "<svg" in pandas_cells[0]
-        assert "<svg" in pandas_cells[2]
-        assert "<svg" in pandas_cells[-1]
+        assert "<svg" in inline_svgs(pandas_cells[0])
+        assert "<svg" in inline_svgs(pandas_cells[2])
+        assert "<svg" in inline_svgs(pandas_cells[-1])
         if toolkit == "openeye":
-            assert "Empty Molecule" in pandas_cells[-1]
-            assert "Exceeds Max Heavy Atoms" in pandas_cells[2]
+            assert "Empty Molecule" in inline_svgs(pandas_cells[-1])
+            assert "Exceeds Max Heavy Atoms" in inline_svgs(pandas_cells[2])
     # RDKit's SVG draws text as glyph outlines and no PNG carries text, so the labels are read
     # from the canvas instead: each placeholder row, rendered alone, must give the same cell as
     # in the full frame and draw exactly its own labels.
@@ -233,14 +241,14 @@ class TestOpenEyeOnly:
         pdf = pd.DataFrame({"mol": pd.Series(mols, dtype=oepandas.MoleculeDtype())})
         pdf["mol"].chem.set_render_options(image_format="svg")
         pandas_cells = _cells(render_dataframe(pdf, max_rows=0))
-        assert "Invalid Molecule" in pandas_cells[1]
+        assert "Invalid Molecule" in inline_svgs(pandas_cells[1])
         assert pandas_cells[2] == ""
 
         # Polars path
         plf = pl.DataFrame([pl.Series("mol", mols, dtype=oepolars.MoleculeType())])
         plf = plf.chem.set_render_options("mol", image_format="svg")
         polars_cells = _cells(render_polars_dataframe(plf, max_rows=0))
-        assert "Invalid Molecule" in polars_cells[1]
+        assert "Invalid Molecule" in inline_svgs(polars_cells[1])
         assert polars_cells[2] == ""
 
         # Marimo formatters
@@ -261,7 +269,7 @@ class TestOpenEyeOnly:
         me.marimo_pandas_formatter(pdf)
         pandas_formatter = captured["format_mapping"]["mol"]
         pandas_marimo = [_marimo_html(pandas_formatter(m)) for m in pdf["mol"]]
-        assert "Invalid Molecule" in pandas_marimo[1]
+        assert "Invalid Molecule" in inline_svgs(pandas_marimo[1])
         assert pandas_marimo[2] == ""
 
         # Polars formatter
@@ -269,7 +277,7 @@ class TestOpenEyeOnly:
         me.marimo_polars_formatter(plf)
         polars_formatter = captured["format_mapping"]["mol"]
         polars_marimo = [_marimo_html(polars_formatter(m)) for m in plf.get_column("mol").to_list()]
-        assert "Invalid Molecule" in polars_marimo[1]
+        assert "Invalid Molecule" in inline_svgs(polars_marimo[1])
         assert polars_marimo[2] == ""
 
         # All four outputs agree cell for cell

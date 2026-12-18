@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Examples: the OpenEye cluster examples describe the current cluster buttons, the polars SMARTS example highlights one pattern per row, the RDKit highlight and MolGrid examples show their intended sizes, titles and search field, and no committed example or asset carries a home-directory path
 
 ### Fixed
+- SVG depictions in Jupyter show in saved notebooks opened from disk: they are embedded as `<img>` data URIs, because JupyterLab removes inline `<svg>` from outputs it does not trust
 - Objects from OpenEye FastROCS (`oefastrocs`, shipped in the Linux wheel) are recognised as OpenEye objects
 - `Style.engine_overrides` is frozen at every level, so a nested list or mapping can no longer be changed after construction
 - Reloading the config file removes the styles that the file no longer defines

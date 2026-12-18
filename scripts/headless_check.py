@@ -126,7 +126,9 @@ _C3D_LOADED_RE = re.compile(r"Loaded (\d+) molecule\(s\) from initialization")
 # Rendered cards, matched on the attribute rather than the bare class name, which also
 # appears in the stylesheet and in the module source the document inlines.
 _CARD_RE = re.compile(r'class="cn-molgrid-card[ "]')
-_SVG_RE = re.compile(r"<svg\b")
+# SVG depictions are embedded as <img> data URIs (JupyterLab strips inline <svg> from untrusted
+# outputs); inline <svg> still counts so either form passes.
+_IMAGE_RE = re.compile(r'<svg\b|<img\b[^>]*\bsrc="data:image/svg\+xml')
 
 # Injected into the head of a copy of every document, ahead of the page's own scripts,
 # so console.error() calls and uncaught exceptions are reported under a marker the check
@@ -703,7 +705,7 @@ def _check_molgrid(run: _ShellRun, out: Path, *, items: int) -> bool:
     """
     problems = _shell_problems(run)
     cards = len(_CARD_RE.findall(run.dom))
-    images = len(_SVG_RE.findall(run.dom))
+    images = len(_IMAGE_RE.findall(run.dom))
     if cards != items:
         problems.append(f"expected {items} rendered cards, found {cards}")
     if images != items:

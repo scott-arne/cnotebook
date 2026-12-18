@@ -162,8 +162,8 @@ def test_custom_rendering_parameters():
     assert grid.n_items_per_page == 2
 
     html = grid.to_html()
-    # The images ride inside a script element, so the SVG markup arrives escaped.
-    assert "\\u003csvg" in html.lower()
+    # The images ride inside a script element as img data URIs, not inline SVG markup.
+    assert "data:image/svg+xml" in html.lower()
 
 
 @requires_openeye

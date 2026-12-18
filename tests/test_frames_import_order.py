@@ -47,7 +47,7 @@ _BODY = textwrap.dedent("""
     for column in ("oe", "rd"):
         df[column].chem.set_render_options(image_format="svg")
         df[column].chem.highlight("c1ccccc1")
-    assert render_dataframe(df).count("<svg") == 2
+    assert render_dataframe(df).count("data:image/svg+xml") == 2
     try:
         df.chem.reset_depictions()
     except mixed_toolkit_error("pandas") as exc:
@@ -59,7 +59,7 @@ _BODY = textwrap.dedent("""
     frame = pl.DataFrame([pl.Series("oe", [oe_mol], dtype=oepolars.MoleculeType()),
                           pl.Series("rd", [rd_mol], dtype=rdpolars.MoleculeType())])
     frame = frame.chem.highlight("oe", "c1ccccc1").chem.highlight("rd", "c1ccccc1")
-    assert render_polars_dataframe(frame).count("<img") + render_polars_dataframe(frame).count("<svg") >= 2
+    assert render_polars_dataframe(frame).count("<img") + render_polars_dataframe(frame).count("data:image/svg+xml") >= 2
     try:
         frame.chem.reset_depictions()
     except mixed_toolkit_error("polars") as exc:

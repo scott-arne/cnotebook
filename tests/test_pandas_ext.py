@@ -21,6 +21,7 @@ from cnotebook.core.errors import CNotebookWarning
 from cnotebook.core.types import Color
 from cnotebook.engines import get_engine
 from tests.conftest import requires_openeye
+from tests.svg_html import inline_svgs, svg_count
 
 try:
     from cnotebook.engines.openeye.glyphs import BondColorGlyph
@@ -178,7 +179,7 @@ class TestCreateMolFormatter:
         formatter = create_mol_formatter(ctx=ctx)
         result = formatter(oechem.OEGraphMol())
 
-        assert "Empty Molecule" in result
+        assert "Empty Molecule" in inline_svgs(result)
 
     @requires_openeye
     def test_create_mol_formatter_invalid_molecule(self):
@@ -191,7 +192,7 @@ class TestCreateMolFormatter:
         with patch.object(get_engine("openeye"), "is_valid", return_value=False):
             result = create_mol_formatter(ctx=ctx)(mol)
 
-        assert "Invalid Molecule" in result
+        assert "Invalid Molecule" in inline_svgs(result)
 
     def test_create_mol_formatter_non_molecule(self):
         """Test formatter with non-molecule object"""
@@ -1908,7 +1909,7 @@ def test_column_render_options_affect_html():
     df = _frame(1)
     df["mol"].chem.set_render_options(image_format="svg", width=123)
     html = render_dataframe(df)
-    assert "<svg" in html and "min-width: 123px" in html
+    assert "<svg" in inline_svgs(html) and "min-width: 123px" in html
     ctx = CNotebookContext(image_format="png", device_pixel_ratio=1.0)
     assert "data:image/png" in render_dataframe(df, ctx=ctx)
 
@@ -2035,7 +2036,8 @@ def test_none_and_invalid_molecule_cells():
     mols = [None, oechem.OEGraphMol(), invalid, *_mols(1)]
     df = pd.DataFrame({"mol": pd.Series(mols, dtype=oepd.MoleculeDtype())})
     html = render_dataframe(df, ctx=CNotebookContext(image_format="svg"))
-    assert "Empty Molecule" in html and "Invalid Molecule" in html and html.count("<tr") == 5
+    svgs = inline_svgs(html)
+    assert "Empty Molecule" in svgs and "Invalid Molecule" in svgs and html.count("<tr") == 5
     assert html.count("<td></td>") == 1 and ">None<" not in html
 
 
@@ -2068,12 +2070,12 @@ def test_duplicate_column_labels_keep_their_own_kinds_and_contexts():
     right = pd.DataFrame({"mol": ["plain text"]})
     df = pd.concat([left, right], axis=1)  # two columns labelled "mol": one molecule, one text
     html = render_dataframe(df)
-    assert html.count("<img") + html.count("<svg") == 1 and "plain text" in html
+    assert html.count("<img") == 1 and "plain text" in html
     both = pd.concat([left, left.copy()], axis=1)
     both.iloc[:, 0].array.metadata["cnotebook"] = CNotebookContext(image_format="svg")
     both.iloc[:, 1].array.metadata["cnotebook"] = CNotebookContext(image_format="png", device_pixel_ratio=1.0)
     html = render_dataframe(both)
-    assert "<svg" in html and "data:image/png" in html
+    assert "<svg" in inline_svgs(html) and "data:image/png" in html
 
 
 def test_render_links_kwarg_is_rejected_with_warning():
@@ -2268,7 +2270,7 @@ def test_highlight_using_column_renders_after_source_dropped():
     del df
     gc.collect()
     html = render_dataframe(out)
-    assert html.count("<img") + html.count("<svg") == 2
+    assert html.count("<img") == 2
 
 
 @pytest.mark.skipif(not oeomega_available, reason="oeomega not available")
@@ -2634,7 +2636,7 @@ def test_style_formats_each_molecule_column_with_its_own_context():
     df["mol"].chem.set_render_options(image_format="svg")
     df["png"].chem.set_render_options(image_format="png", device_pixel_ratio=1.0)
     html = df.chem.style().to_html()
-    assert "<svg" in html and "data:image/png" in html
+    assert "<svg" in inline_svgs(html) and "data:image/png" in html
 
 
 @requires_openeye
@@ -2673,7 +2675,7 @@ def test_style_applies_column_callbacks_once_per_rendered_cell():
 
     html = df.chem.style().to_html()
 
-    assert html.count("<svg") == 2 and len(seen) == 2
+    assert svg_count(html) == 2 and len(seen) == 2
     assert all(isinstance(disp, oedepict.OE2DMolDisplay) for disp in seen)
     # Each callback gets the depiction copy, which carries the 2D coordinates the
     # caller's molecules (parsed from SMILES) never gain.
@@ -2829,7 +2831,7 @@ def test_style_handles_boolean_labels_on_both_kinds_of_column():
 
     html = df.chem.style().to_html()
 
-    assert "<svg" in html  # the depiction column still gets its own context
+    assert "<svg" in inline_svgs(html)  # the depiction column still gets its own context
     assert "<b>v</b>" not in html and "&lt;b&gt;v&lt;/b&gt;" in html
 
 

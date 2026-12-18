@@ -11,6 +11,7 @@ import cnotebook.polars_ext as pe
 from cnotebook.core.errors import CNotebookWarning
 from cnotebook.core.table import ColumnKind
 from cnotebook.frames.providers import mixed_toolkit_error
+from tests.svg_html import svg_count
 
 
 def _rd_series(name="mol", smiles=("c1ccccc1O", "CCO", "c1ccccc1N")):
@@ -40,7 +41,7 @@ class TestRdkitColumns:
         """A highlighted rd column renders depictions."""
         df = pl.DataFrame([_rd_series()])
         df = df.chem.set_render_options("mol", image_format="svg").chem.highlight("mol", "c1ccccc1")
-        assert pe.render_polars_dataframe(df, max_rows=0).count("<svg") == 3
+        assert svg_count(pe.render_polars_dataframe(df, max_rows=0)) == 3
 
     def test_align_and_report(self):
         """The DataFrame report accessor works on rd columns."""
@@ -92,7 +93,7 @@ class TestMixedFrames:
     def test_render_works(self, mixed):
         """Rendering is per cell."""
         frame = mixed.chem.set_render_options("oe", image_format="svg").chem.set_render_options("rd", image_format="svg")
-        assert pe.render_polars_dataframe(frame).count("<svg") == 2
+        assert svg_count(pe.render_polars_dataframe(frame)) == 2
 
     def test_call_over_all_columns_raises_the_namespace_error(self, mixed):
         """The error is the active accessor's class and a TypeError."""

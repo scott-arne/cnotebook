@@ -652,13 +652,13 @@ def test_molgrid_html_contains_title(simple_mol):
 
 @requires_openeye
 def test_molgrid_html_contains_svg(simple_mol):
-    """Test SVG images are embedded, escaped for the script context they travel in."""
+    """Test SVG images are embedded as data URIs, which need no escaping in the script context."""
     from cnotebook import MolGrid
 
     grid = MolGrid([simple_mol], image_format="svg")
     html = grid.to_html()
 
-    assert "\\u003csvg" in html.lower()
+    assert "data:image/svg+xml" in html.lower()
     assert "<svg" not in html.lower()
 
 
@@ -2211,7 +2211,7 @@ def test_widget_protocol_visible_images_selection_and_smarts():
     widget.visible = [2]
     assert set(widget.images) == {"2"} and "data:image/png" in widget.images["2"]
     grid.set_render_options(image_format="svg")
-    assert widget.revision == 2 and set(widget.images) == {"2"} and "<svg" in widget.images["2"]
+    assert widget.revision == 2 and set(widget.images) == {"2"} and "data:image/svg+xml" in widget.images["2"]
 
 
 def test_widget_traits_match_the_e1_contract():

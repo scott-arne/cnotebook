@@ -24,6 +24,7 @@ from cnotebook.core.render import Depiction, make_depiction
 from cnotebook.core.types import LIGHT_COLORS, BondColors, Color, HighlightOverlay
 from cnotebook.engines import get_engine
 from tests.conftest import requires_openeye
+from tests.svg_html import inline_svgs
 
 
 class ListColumnAdapter:
@@ -173,7 +174,7 @@ def test_build_highlight_column_owners_and_colors():
     assert mols[0].GetDimension() == 0
     del mols
     gc.collect()
-    assert "<svg" in deps[0].to_html(ctx)
+    assert "<svg" in inline_svgs(deps[0].to_html(ctx))
 
 
 @requires_openeye
@@ -182,7 +183,7 @@ def test_build_highlight_column_overlay_and_int_style():
     mols = [_mol("c1ccccc1O")]
     overlaid = columnops.build_highlight_column(mols, ["c1ccccc1"], ctx=ctx)
     sticks = columnops.build_highlight_column(mols, ["c1ccccc1"], style=oedepict.OEHighlightStyle_Stick, ctx=ctx)
-    assert "<svg" in overlaid[0].to_html(ctx) and "<svg" in sticks[0].to_html(ctx)
+    assert "<svg" in inline_svgs(overlaid[0].to_html(ctx)) and "<svg" in inline_svgs(sticks[0].to_html(ctx))
     assert mols[0].GetDimension() == 0
 
 
@@ -282,7 +283,7 @@ def test_highlight_accepts_an_initialized_mcs_search():
     ctx = col.get_context(create=False)
     highlighted = make_depiction(mol, ctx=ctx, apply_callbacks=True).to_html(ctx)
     control = make_depiction(mol, ctx=ctx, apply_callbacks=False).to_html(ctx)
-    assert "#3a6ec8" in highlighted.lower() and "#3a6ec8" not in control.lower()
+    assert "#3a6ec8" in inline_svgs(highlighted).lower() and "#3a6ec8" not in inline_svgs(control).lower()
 
 
 @requires_openeye
@@ -291,7 +292,7 @@ def test_build_highlight_column_highlights_with_an_initialized_mcs_search():
     [depiction] = columnops.build_highlight_column(
         [_mol("c1ccccc1O")], [_mcs_query("c1ccccc1")], colors=["#3A6EC8"], ctx=ctx)
     assert len(depiction.rules) == 1 and depiction.rules[0].matches
-    assert "#3a6ec8" in depiction.to_html(ctx).lower()
+    assert "#3a6ec8" in inline_svgs(depiction.to_html(ctx)).lower()
 
 
 @requires_openeye
@@ -340,7 +341,8 @@ def test_fingerprint_similarity_depictions_outlive_their_molecules():
     result = columnops.fingerprint_similarity(mols, None, ctx=ctx)
     del mols
     gc.collect()
-    assert "<svg" in result.reference[1].to_html(ctx) and "<svg" in result.target[1].to_html(ctx)
+    assert "<svg" in inline_svgs(result.reference[1].to_html(ctx))
+    assert "<svg" in inline_svgs(result.target[1].to_html(ctx))
 
 
 @requires_openeye
@@ -375,7 +377,7 @@ def _captured_toolkit_output():
 
 
 def _stroke_colors(html):
-    return set(re.findall(r'stroke="([^"]+)"', html))
+    return set(re.findall(r'stroke="([^"]+)"', inline_svgs(html)))
 
 
 def _unglyphed_html(depiction, ctx):
@@ -458,9 +460,9 @@ def test_highlight_callback_applies_the_requested_color_and_style():
     highlighted = make_depiction(mol, ctx=ctx, apply_callbacks=True).to_html(ctx)
     control = make_depiction(mol, ctx=ctx, apply_callbacks=False).to_html(ctx)
     assert highlighted != control
-    assert "#3a6ec8" in highlighted.lower() and "#3a6ec8" not in control.lower()
+    assert "#3a6ec8" in inline_svgs(highlighted).lower() and "#3a6ec8" not in inline_svgs(control).lower()
     # Stick highlighting draws bonds only; the ball-and-stick style adds the atom circles
-    assert "<circle" not in highlighted
+    assert "<circle" not in inline_svgs(highlighted)
 
     balls = ListColumnAdapter([mol])
     columnops.set_render_options(balls, image_format="svg")
@@ -468,7 +470,8 @@ def test_highlight_callback_applies_the_requested_color_and_style():
                         style=oedepict.OEHighlightStyle_BallAndStick)
     ball_ctx = balls.get_context(create=False)
     ball_html = make_depiction(mol, ctx=ball_ctx, apply_callbacks=True).to_html(ball_ctx)
-    assert "#3a6ec8" in ball_html.lower() and "<circle" in ball_html
+    ball_svg = inline_svgs(ball_html)
+    assert "#3a6ec8" in ball_svg.lower() and "<circle" in ball_svg
 
 
 @requires_openeye

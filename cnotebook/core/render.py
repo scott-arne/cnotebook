@@ -290,32 +290,22 @@ def create_img_tag(
 
 ) -> str:
     """
-    Create the <img> HTML tag for rendering image bytes. This could be either plain text (in the case of SVG) or base64
-    encoded (in binary format cases).
+    Create the <img> HTML tag for rendering image bytes as a base64 data URI.
+
+    SVG is embedded as an ``<img>`` too, not inline: JupyterLab's sanitizer deletes inline ``<svg>`` elements from
+    untrusted outputs (a saved notebook opened from disk), which left those depictions blank.
+
     :param width: Image width
     :param height: Image height
     :param image_mime_type: Image MIME type
     :param image_bytes: Image bytes
-    :param wrap_svg: Wrap SVG in a specifically sized <div> tag for maximum control of size
+    :param wrap_svg: Ignored; kept so existing callers keep working.
     :param explicit_height: Emit explicit height in CSS (for clamped output); otherwise use height:auto
     :return: Image tag
     """
     if image_mime_type == "image/svg+xml":
-        # Keep wrapper when explicit dimensions are needed (clamping or explicit sizing)
-        if wrap_svg or explicit_height:
-            if explicit_height:
-                return '<div style=\'width:{w}px;height:{h}px;max-width:none\'>\n\t{svg}\n</div>'.format(
-                    w=int(width),
-                    h=int(height),
-                    svg=image_bytes.decode("utf-8")
-                )
-            else:
-                return '<div style=\'width:{w}px;height:auto;max-width:none\'>\n\t{svg}\n</div>'.format(
-                    w=int(width),
-                    svg=image_bytes.decode("utf-8")
-                )
-        else:
-            return image_bytes.decode("utf-8")
+        # The charset parameter overrides the iso-8859-1 declaration RDKit writes, so UTF-8 text survives.
+        image_mime_type = "image/svg+xml;charset=utf-8"
 
     if explicit_height:
         return '<img src=\'data:{mime};base64,{data}\' style=\'width:{w}px;height:{h}px;max-width:none\' />'.format(

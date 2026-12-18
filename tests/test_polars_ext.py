@@ -35,7 +35,7 @@ class TestPolarsDataFrameRendering:
         assert "<table" in html
         assert "ethanol" in html
         # Should contain SVG or PNG image data
-        assert "<svg" in html or "data:image/png" in html
+        assert "<svg" in inline_svgs(html) or "data:image/png" in html
 
     def test_render_empty_dataframe(self):
         """Empty DataFrame should render without error."""
@@ -1243,6 +1243,7 @@ from cnotebook.core.context import (
     create_local_context,
 )
 from tests.conftest import requires_openeye
+from tests.svg_html import inline_svgs
 
 
 def _mols(n, smiles="c1ccccc1O"):
@@ -1305,7 +1306,7 @@ def test_render_polars_resolves_context_by_token():
     ctx.width = 111
     pe.store_state(token, pe.ColumnState(ctx))
     html = pe.render_polars_dataframe(_pframe(1, token=token))
-    assert "<svg" in html and "min-width: 111px" in html
+    assert "<svg" in inline_svgs(html) and "min-width: 111px" in html
     assert "molecule" in html  # dtype header row
     assert token not in html  # the registry token is never printed
 
@@ -1324,7 +1325,7 @@ def test_render_polars_none_and_invalid_cells():
     df = pl.DataFrame([pl.Series("mol", [None, oechem.OEGraphMol(), *_mols(1)], dtype=oeplr.MoleculeType())])
     # The placeholder text is drawn into the image, so it is only greppable in SVG output.
     html = pe.render_polars_dataframe(df, ctx=CNotebookContext(image_format="svg"))
-    assert "Empty Molecule" in html and html.count("<td>") == 3
+    assert "Empty Molecule" in inline_svgs(html) and html.count("<td>") == 3
     assert html.count("<td></td>") == 1
 
 
@@ -1530,7 +1531,7 @@ def test_highlight_using_column_and_color_column_keep_owners():
     del df
     gc.collect()
     html = pe.render_polars_dataframe(out)
-    assert html.count("<img") + html.count("<svg") == 2
+    assert html.count("<img") == 2
 
 
 @requires_openeye
@@ -1541,7 +1542,7 @@ def test_fingerprint_similarity_displays_keep_molecules():
     gc.collect()
     assert out["fingerprint_tanimoto"][1] is None and out["fingerprint_tanimoto"][0] == pytest.approx(1.0)
     html = pe.render_polars_dataframe(out)
-    assert html.count("<img") + html.count("<svg") == 4
+    assert html.count("<img") == 4
 
 
 @requires_openeye
