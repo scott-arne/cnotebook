@@ -1,5 +1,7 @@
 """Highlights that name no colour take the colours of the style they are drawn with (spec B1)."""
 
+import re
+
 import pytest
 
 from cnotebook.core import columnops
@@ -16,6 +18,16 @@ CUSTOM = OPENEYE.derive(
     highlight_palette=["#00aa55", "#aa00aa"],
     contrast_palette=["#3355ff", "#ffaa00"],
 )
+
+# OpenEye stamps each SVG with its creation time to the second, so two renders compared
+# byte for byte differ whenever the clock ticks between them.
+_CREATION_DATE = re.compile(rb"<!-- Creation Date [^>]*?-->")
+
+
+def _undated(data):
+    if isinstance(data, str):
+        return _CREATION_DATE.sub(b"", data.encode()).decode()
+    return _CREATION_DATE.sub(b"", data)
 
 
 def _openeye_mol(smiles):
@@ -42,7 +54,7 @@ def _ctx(style=CUSTOM):
 def _column_svg(mol, colors):
     ctx = _ctx()
     [depiction] = columnops.build_highlight_column([mol], ["c1ccccc1"], colors=colors, ctx=ctx)
-    return depiction.render(ctx).data
+    return _undated(depiction.render(ctx).data)
 
 
 def test_highlight_column_uses_the_style_palette(make_mol):
@@ -54,7 +66,7 @@ def test_highlight_column_uses_the_style_palette(make_mol):
 
 def _alert_svg(mol, colors):
     groups = [(f"g{i}", color, ((i, i + 1),)) for i, color in enumerate(colors)]
-    return highlight_alerts(mol, groups, ctx=_ctx()).data
+    return _undated(highlight_alerts(mol, groups, ctx=_ctx()).data)
 
 
 def test_alerts_use_the_contrast_palette_then_the_highlight_color(make_mol):
@@ -77,7 +89,7 @@ def _highlighter_svg(mol, color, style="overlay_default"):
     depiction = make_depiction(mol, ctx=ctx, apply_callbacks=False)
     display = depiction.engine.copy_display(depiction.display)
     create_structure_highlighter("c1ccccc1", color=color, style=style)(display)
-    return depiction.engine.render_display(display, ctx).data
+    return _undated(depiction.engine.render_display(display, ctx).data)
 
 
 @pytest.mark.parametrize("style", ["overlay_default", "ball_and_stick"])
