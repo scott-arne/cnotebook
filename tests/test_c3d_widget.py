@@ -176,6 +176,47 @@ def test_browser_written_traits_are_not_echoed_back(monkeypatch):
     assert [set(state) for state in echoed] == [{"view"}]
 
 
+def _bundle_data(widget):
+    """Return the data dict of the widget's mime bundle, as IPython would display it."""
+    bundle = widget._repr_mimebundle_()
+    return bundle[0] if isinstance(bundle, tuple) else bundle
+
+
+def _payload(*names):
+    """Build an init payload naming *names*, escaped the way C3D hands it to the widget."""
+    from cnotebook.core.viewer3d import escape_script_json
+
+    return escape_script_json({"molecules": [{"name": n, "data": "", "format": "sdf"} for n in names]})
+
+
+def test_bundle_keeps_the_widget_view_and_adds_a_note_naming_the_molecules():
+    """The widget view comes first; the HTML note names the scene and how to see it in 3D."""
+    widget = C3DWidget(payload=_payload("protein", "ligand"))
+    data = _bundle_data(widget)
+
+    assert data["application/vnd.jupyter.widget-view+json"]["model_id"] == widget.model_id
+    assert "text/plain" in data
+    html = data["text/html"]
+    assert "protein, ligand" in html
+    assert "Trust Notebook" in html
+    assert "<script" not in html and "<iframe" not in html
+
+
+def test_html_note_escapes_molecule_names_and_shortens_long_lists():
+    """A name that looks like markup is escaped, and a long scene lists a few names and a count."""
+    escaped = _bundle_data(C3DWidget(payload=_payload("<b>x</b>")))["text/html"]
+    assert "<b>x</b>" not in escaped and "&lt;b&gt;x&lt;/b&gt;" in escaped
+
+    many = _bundle_data(C3DWidget(payload=_payload(*[f"mol{i}" for i in range(12)])))["text/html"]
+    assert "mol0" in many and "mol11" not in many and "and 7 more" in many
+
+
+def test_html_note_survives_an_unreadable_payload():
+    """A payload that is not JSON still yields the note, without a molecule list."""
+    html = _bundle_data(C3DWidget(payload="not json"))["text/html"]
+    assert "3D viewer" in html and "Trust Notebook" in html
+
+
 def test_set_state_delivers_a_browser_message_batch():
     """ipywidgets' real comm entry point drives every browser-to-kernel observer."""
     widget = C3DWidget(payload="{}")

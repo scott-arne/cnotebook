@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import logging
 import math
 import numbers
 from collections.abc import Callable, Generator, Iterable, Mapping
 from dataclasses import dataclass
 from functools import partial
+from html import escape
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +32,8 @@ _DEFAULT_TIMEOUT = 30.0
 # 3Dmol's viewer.getView() returns [x, y, z, zoom, qx, qy, qz, qw]. An array of any other
 # length is not a camera, and setView would leave the frame in an undefined state.
 _VIEW_LENGTH = 8
+# Molecule names listed in the static note before the rest are summarised as a count.
+_FALLBACK_NAMES = 5
 
 
 def _load_esm() -> str:
@@ -58,6 +62,33 @@ def _load_esm() -> str:
         "css": (_CORE_STATIC / "3dmol-gui.css").read_text(encoding="utf-8"),
     }
     return template.replace(_ASSET_SENTINEL, escape_script_json(assets), 1)
+
+
+def _fallback_html(payload: str) -> str:
+    """Describe the scene as static HTML for front ends that will not run the widget.
+
+    JupyterLab draws widget outputs only in trusted notebooks, and its HTML sanitizer
+    removes the scripts and iframes a 3D view needs, so a saved notebook opened from disk
+    can show no viewer at all. A note naming the molecules, with the way to get the viewer
+    back, replaces the bare ``text/plain`` repr it would otherwise show.
+
+    :param payload: The widget's ``payload`` trait, the escaped JSON init payload.
+    :returns: An HTML fragment; it omits the molecule list when *payload* cannot be read.
+    """
+    try:
+        molecules = json.loads(payload).get("molecules") or []
+        names = [str(m.get("name") or "molecule") for m in molecules if isinstance(m, dict)]
+    except (ValueError, AttributeError):
+        names = []
+    listed = ", ".join(names[:_FALLBACK_NAMES])
+    if len(names) > _FALLBACK_NAMES:
+        listed += f" and {len(names) - _FALLBACK_NAMES} more"
+    scene = f": {escape(listed)}" if listed else ""
+    return (
+        '<div class="cnotebook-c3d-fallback" style="padding:8px 12px;border:1px solid #ddd;'
+        f'border-radius:4px;font-size:13px;color:#555">3D viewer{scene}. Run this cell, or '
+        "trust the notebook (File &gt; Trust Notebook), to view it in 3D.</div>"
+    )
 
 
 def _run_callback(fn: Callable[[Any], None], value: Any, kind: str) -> None:
@@ -356,6 +387,21 @@ class C3DWidget(anywidget.AnyWidget):
         self.observe(self._on_results, names=["command_results"])
         self.observe(self._on_picked, names=["picked"])
         self.observe(self._on_screenshot, names=["screenshot"])
+
+    def _repr_mimebundle_(self, **kwargs: Any) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """Offer the widget view plus a static note for front ends that will not draw it.
+
+        JupyterLab picks the widget view when the notebook is trusted and the ``text/html``
+        note otherwise, in place of the bare ``text/plain`` repr.
+
+        :param kwargs: Passed through to anywidget.
+        :returns: The mime bundle and its metadata, or ``None`` when anywidget offers none.
+        """
+        bundle = super()._repr_mimebundle_(**kwargs)
+        if bundle is None:
+            return None
+        data, metadata = bundle
+        return {**data, "text/html": _fallback_html(self.payload)}, metadata
 
     def submit(self, command: str) -> CommandHandle:
         """Queue a GUI terminal command.
