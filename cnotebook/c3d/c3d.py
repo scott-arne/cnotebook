@@ -188,11 +188,18 @@ class C3D:
     # ------------------------------------------------------------------
 
     def add_molecule(
-        self, mol: Any, name: str | None = None, disabled: bool = False, *, generate_3d: bool = True
+        self,
+        mol: Any,
+        name: str | None = None,
+        disabled: bool = False,
+        *,
+        generate_3d: bool = True,
+        all_alt_locs: bool = False,
     ) -> C3D:
         """Add an OpenEye molecule to the viewer.
 
-        The molecule is converted to SDF format via :func:`~cnotebook.core.convert.convert_molecule`.
+        The molecule is converted via :func:`~cnotebook.core.convert.convert_molecule`: to
+        PDB format when it has residue information for a protein, and to SDF format otherwise.
         If the molecule lacks 3D coordinates, conformer generation is
         attempted automatically.
 
@@ -201,14 +208,23 @@ class C3D:
         :param disabled: If True, the molecule is hidden when the viewer
             starts. It can be made visible later via the sidebar.
         :param generate_3d: If False, skip automatic 3D coordinate generation.
+        :param all_alt_locs: If True, the viewer shows every alternate location that *mol*
+            holds; otherwise it shows only atoms with a blank or ``A`` location. This
+            affects only a molecule sent as PDB, because SDF has no alternate locations.
         :returns: Self, for method chaining.
         :raises TypeError: If *mol* is not an ``OEMolBase``.
         """
         self._assert_mutable()
-        return self._add_molecule(mol, name, disabled, generate_3d, stacklevel=4)
+        return self._add_molecule(mol, name, disabled, generate_3d, all_alt_locs, stacklevel=4)
 
     def _add_molecule(
-        self, mol: Any, name: str | None, disabled: bool, generate_3d: bool, stacklevel: int
+        self,
+        mol: Any,
+        name: str | None,
+        disabled: bool,
+        generate_3d: bool,
+        all_alt_locs: bool,
+        stacklevel: int,
     ) -> C3D:
         """Convert *mol* and append it; the body shared by :meth:`add_molecule` and :meth:`add_molecules`.
 
@@ -216,12 +232,19 @@ class C3D:
             skips ``warn``, ``convert_molecule``, this method and the public method, so the
             "lacks 3D coordinates" warning names the user's file.
         """
-        mol_data = convert_molecule(mol, name=name, disabled=disabled, generate_3d=generate_3d, stacklevel=stacklevel)
+        mol_data = convert_molecule(
+            mol,
+            name=name,
+            disabled=disabled,
+            generate_3d=generate_3d,
+            all_alt_locs=all_alt_locs,
+            stacklevel=stacklevel,
+        )
         self._molecules.append(mol_data)
         return self
 
     def add_design_unit(
-        self, du: Any, name: str | None = None, disabled: bool = False
+        self, du: Any, name: str | None = None, disabled: bool = False, *, all_alt_locs: bool = False
     ) -> C3D:
         """Add an OpenEye design unit to the viewer.
 
@@ -232,11 +255,13 @@ class C3D:
         :param name: Optional display name for the design unit.
         :param disabled: If True, the design unit is hidden when the viewer
             starts. It can be made visible later via the sidebar.
+        :param all_alt_locs: If True, the viewer shows every alternate location that *du*
+            holds; otherwise it shows only atoms with a blank or ``A`` location.
         :returns: Self, for method chaining.
         :raises TypeError: If *du* is not an ``OEDesignUnit``.
         """
         self._assert_mutable()
-        mol_data = convert_design_unit(du, name=name, disabled=disabled)
+        mol_data = convert_design_unit(du, name=name, disabled=disabled, all_alt_locs=all_alt_locs)
         self._molecules.append(mol_data)
         return self
 
@@ -304,6 +329,7 @@ class C3D:
         enable: str | Sequence[bool] = "first",
         *,
         generate_3d: bool = True,
+        all_alt_locs: bool = False,
     ) -> C3D:
         """Add multiple OpenEye molecules to the viewer.
 
@@ -316,6 +342,8 @@ class C3D:
             If the sequence is shorter than *mols*, remaining entries are
             disabled.
         :param generate_3d: If False, skip automatic 3D coordinate generation.
+        :param all_alt_locs: If True, the viewer shows every alternate location of each
+            molecule sent as PDB, as in :meth:`add_molecule`.
         :returns: Self, for method chaining.
         :raises ValueError: If *enable* is an unrecognized string.
         :raises TypeError: If *enable* is not a string or ``Sequence``.
@@ -326,7 +354,7 @@ class C3D:
         for i, mol in enumerate(items):
             disabled = self._resolve_disabled(enable, i)
             name = self._resolve_batch_name(mol.GetTitle(), prefix, i) if prefix is not None else None
-            self._add_molecule(mol, name, disabled, generate_3d, stacklevel=4)
+            self._add_molecule(mol, name, disabled, generate_3d, all_alt_locs, stacklevel=4)
         return self
 
     def add_design_units(
@@ -334,6 +362,8 @@ class C3D:
         dus: Iterable,
         prefix: str | None = None,
         enable: str | Sequence[bool] = "first",
+        *,
+        all_alt_locs: bool = False,
     ) -> C3D:
         """Add multiple OpenEye design units to the viewer.
 
@@ -345,6 +375,8 @@ class C3D:
             (default), or a ``Sequence[bool]`` where ``True`` means enabled.
             If the sequence is shorter than *dus*, remaining entries are
             disabled.
+        :param all_alt_locs: If True, the viewer shows every alternate location of each
+            design unit, as in :meth:`add_design_unit`.
         :returns: Self, for method chaining.
         :raises ValueError: If *enable* is an unrecognized string.
         :raises TypeError: If *enable* is not a string or ``Sequence``.
@@ -355,7 +387,7 @@ class C3D:
         for i, du in enumerate(items):
             disabled = self._resolve_disabled(enable, i)
             name = self._resolve_batch_name(du.GetTitle(), prefix, i) if prefix is not None else None
-            self.add_design_unit(du, name=name, disabled=disabled)
+            self.add_design_unit(du, name=name, disabled=disabled, all_alt_locs=all_alt_locs)
         return self
 
     def add_style(

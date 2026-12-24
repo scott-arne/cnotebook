@@ -222,6 +222,54 @@ Disabled Molecules
     )
     viewer.display()
 
+Alternate Locations
+-------------------
+
+A crystal structure can model an atom in several alternate locations. By default the viewer
+shows only the atoms whose location is blank or ``A``. Pass ``all_alt_locs=True`` to show every
+location that the molecule holds.
+
+.. engine:: openeye
+
+    OEChem keeps one location per atom unless the file is read with ``OEIFlavor_PDB_ALTLOC``:
+
+    .. code-block:: python
+
+        ifs = oechem.oemolistream()
+        ifs.SetFlavor(
+            oechem.OEFormat_PDB,
+            oechem.OEIFlavor_PDB_DEFAULT | oechem.OEIFlavor_PDB_ALTLOC,
+        )
+        ifs.open("structure.pdb")
+        mol = oechem.OEGraphMol()
+        oechem.OEReadMolecule(ifs, mol)
+
+        viewer = C3D().add_molecule(mol, name="structure", all_alt_locs=True)
+        viewer.display()
+
+    ``add_molecules``, ``add_design_unit`` and ``add_design_units`` take the option too. It
+    affects entries sent to the viewer as PDB: design units, and molecules with residue
+    information for a protein. Other molecules are sent as SDF, which has no alternate locations.
+
+.. engine:: rdkit
+
+    RDKit drops the other locations unless the file is read with ``flavor=1``. Turn off
+    ``proximityBonding`` as well, because it bonds atoms of different locations to each other, and
+    such a molecule does not sanitize:
+
+    .. code-block:: python
+
+        mol = Chem.MolFromPDBFile(
+            "structure.pdb", flavor=1, sanitize=False, proximityBonding=False
+        )
+
+        viewer = C3D().add_molecule(mol, name="structure", all_alt_locs=True)
+        viewer.display()
+
+    ``add_molecules`` takes the option too. It affects molecules sent to the viewer as PDB, which
+    are those with PDB residue information on more than one standard amino-acid residue. Other
+    molecules are sent as SDF, which has no alternate locations.
+
 View Presets
 ------------
 

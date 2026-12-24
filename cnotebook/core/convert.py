@@ -31,7 +31,13 @@ CONFORMER_HINTS: dict[str, str] = {"openeye": "OEOmega", "rdkit": "AllChem.Embed
 
 
 def convert_molecule(
-    mol: Any, name: str | None = None, disabled: bool = False, *, generate_3d: bool = True, stacklevel: int = 2
+    mol: Any,
+    name: str | None = None,
+    disabled: bool = False,
+    *,
+    generate_3d: bool = True,
+    all_alt_locs: bool = False,
+    stacklevel: int = 2,
 ) -> MoleculeData:
     """Convert a molecule to SDF (or PDB, for proteins) string data for 3Dmol.js.
 
@@ -42,6 +48,8 @@ def convert_molecule(
     :param disabled: If True, the entry is hidden when the viewer starts.
     :param generate_3d: Generate 3D coordinates when the molecule has fewer than three
         dimensions; pass False to send the coordinates as they are.
+    :param all_alt_locs: If True, the viewer loads every alternate location of an entry sent
+        as PDB; otherwise only atoms with a blank or ``A`` location. No effect on SDF.
     :param stacklevel: Passed to :func:`~cnotebook.core.errors.warn` for the "lacks 3D
         coordinates" warning; wrappers raise it so the warning names their caller.
     :returns: :class:`MoleculeData` with ``source_type="molecule"``.
@@ -71,6 +79,7 @@ def convert_molecule(
         source_type="molecule",
         num_atoms=engine.num_atoms(work),
         disabled=disabled,
+        all_alt_locs=all_alt_locs,
     )
 
 
@@ -130,12 +139,16 @@ def convert_map(map_input: str | Path | Any, name: str | None = None, format: st
     raise TypeError(f"Expected a local map path or oegrid.OEScalarGrid, got {type(map_input).__name__}")
 
 
-def convert_design_unit(du: Any, name: str | None = None, disabled: bool = False) -> MoleculeData:
+def convert_design_unit(
+    du: Any, name: str | None = None, disabled: bool = False, *, all_alt_locs: bool = False
+) -> MoleculeData:
     """Convert an OpenEye design unit to PDB string data for 3Dmol.js.
 
     :param du: Design unit.
     :param name: Optional display name. Falls back to the design unit title, then ``"design_unit"``.
     :param disabled: If True, the entry is hidden when the viewer starts.
+    :param all_alt_locs: If True, the viewer loads every alternate location; otherwise only
+        atoms with a blank or ``A`` location.
     :returns: :class:`MoleculeData` with ``format="pdb"`` and ``source_type="design_unit"``.
     :raises TypeError: If *du* is not a design unit.
     """
@@ -150,6 +163,7 @@ def convert_design_unit(du: Any, name: str | None = None, disabled: bool = False
         source_type="design_unit",
         num_atoms=num_atoms,
         disabled=disabled,
+        all_alt_locs=all_alt_locs,
     )
 
 

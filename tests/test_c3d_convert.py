@@ -375,3 +375,67 @@ def test_moldata_classes_are_the_convert_classes():
     from cnotebook.core.convert import MapData, MoleculeData
 
     assert MoleculeData is moldata.MoleculeData and MapData is moldata.MapData
+
+
+# ---------------------------------------------------------------------------
+# Alternate locations
+# ---------------------------------------------------------------------------
+
+# Two residues; the serine side chain is modelled in locations A and B
+_SPLIT_SIDE_CHAIN_PDB = """\
+ATOM      1  N   ALA A   1      -1.458   0.000   0.000  1.00 10.00           N
+ATOM      2  CA  ALA A   1       0.000   0.000   0.000  1.00 10.00           C
+ATOM      3  C   ALA A   1       0.551   1.420   0.000  1.00 10.00           C
+ATOM      4  O   ALA A   1      -0.210   2.387   0.000  1.00 10.00           O
+ATOM      5  N   SER A   2       1.879   1.533   0.000  1.00 10.00           N
+ATOM      6  CA  SER A   2       2.550   2.829   0.000  1.00 10.00           C
+ATOM      7  C   SER A   2       4.060   2.640   0.000  1.00 10.00           C
+ATOM      8  O   SER A   2       4.570   1.520   0.000  1.00 10.00           O
+ATOM      9  CB ASER A   2       2.130   3.640   1.220  0.60 10.00           C
+ATOM     10  CB BSER A   2       2.130   3.640  -1.220  0.40 10.00           C
+ATOM     11  OG ASER A   2       2.700   4.940   1.180  0.60 10.00           O
+ATOM     12  OG BSER A   2       2.700   4.940  -1.180  0.40 10.00           O
+END
+"""
+
+
+def _alternate_locations(pdb_text: str) -> list[str]:
+    """The sorted alternate-location characters (column 17) of the atom records that have one."""
+    records = (line for line in pdb_text.splitlines() if line.startswith(("ATOM", "HETATM")))
+    return sorted(line[16] for line in records if line[16] != " ")
+
+
+def _split_side_chain() -> oechem.OEGraphMol:
+    """Read the two-residue structure with OEChem, keeping both locations."""
+    ims = oechem.oemolistream()
+    ims.SetFormat(oechem.OEFormat_PDB)
+    ims.SetFlavor(oechem.OEFormat_PDB, oechem.OEIFlavor_PDB_DEFAULT | oechem.OEIFlavor_PDB_ALTLOC)
+    assert ims.openstring(_SPLIT_SIDE_CHAIN_PDB)
+    mol = oechem.OEGraphMol()
+    assert oechem.OEReadMolecule(ims, mol)
+    return mol
+
+
+@requires_openeye
+def test_openeye_pdb_text_holds_every_alternate_location():
+    data = convert_molecule(_split_side_chain(), all_alt_locs=True)
+    assert (data.format, data.all_alt_locs) == ("pdb", True)
+    assert _alternate_locations(data.data) == ["A", "A", "B", "B"]
+
+
+@requires_openeye
+def test_design_unit_pdb_text_holds_every_alternate_location():
+    ligand = oechem.OEGraphMol()
+    oechem.OESmilesToMol(ligand, "C")
+    data = convert_design_unit(oechem.OEDesignUnit(_split_side_chain(), ligand), all_alt_locs=True)
+    assert data.all_alt_locs is True
+    assert _alternate_locations(data.data) == ["A", "A", "B", "B"]
+
+
+def test_rdkit_pdb_text_holds_every_alternate_location():
+    Chem = pytest.importorskip("rdkit.Chem")
+
+    mol = Chem.MolFromPDBBlock(_SPLIT_SIDE_CHAIN_PDB, flavor=1, sanitize=False)
+    data = convert_molecule(mol, all_alt_locs=True)
+    assert (data.format, data.all_alt_locs) == ("pdb", True)
+    assert _alternate_locations(data.data) == ["A", "A", "B", "B"]

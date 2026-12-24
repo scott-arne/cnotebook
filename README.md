@@ -484,6 +484,17 @@ viewer = (
 viewer.display()
 ```
 
+### Alternate Locations
+
+By default the viewer shows only the atoms of a protein whose alternate location is blank or `A`. Pass `all_alt_locs=True` to show every location that the molecule or design unit holds:
+
+```python
+viewer = C3D().add_molecule(protein, name="protein", all_alt_locs=True)
+viewer.display()
+```
+
+OpenEye and RDKit both drop the other locations when they read a PDB file with their default settings; [the C3D guide](docs/c3d.rst) shows how to keep them.
+
 ## MolGrid Interactive Visualization
 
 MolGrid provides an interactive grid for browsing molecular datasets with search and selection capabilities.

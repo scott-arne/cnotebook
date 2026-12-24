@@ -70,8 +70,8 @@ SHELL_GLOBS = (
 
 _SMOKE_PREFIX = "CNOTEBOOK_SMOKE"
 
-#: Host API contract the C3D probe checks (3dmol-js-gui 0.4.0, spec section C1).
-_HOST_API_VERSION = "0.4.0"
+#: Host API contract the C3D probe checks (3dmol-js-gui 0.5.0, spec section C1).
+_HOST_API_VERSION = "0.5.0"
 _HOST_API_MEMBERS = (
     "execute",
     "getView",
@@ -569,7 +569,7 @@ def _marker_lines(stderr: str, kind: str) -> list[str]:
 def _marker_values(marker: str) -> dict[str, str]:
     """Parse the ``key=value`` fields of a marker line as text.
 
-    :param marker: A marker payload, e.g. ``"CNOTEBOOK_SMOKE c3d ok version=0.4.0"``.
+    :param marker: A marker payload, e.g. ``"CNOTEBOOK_SMOKE c3d ok version=0.5.0"``.
     :returns: The value of every ``key=value`` token, keyed by name.
     """
     values = {}
@@ -670,7 +670,7 @@ def _c3d_probe_problems(summary: str, marker: str) -> list[str]:
     """Judge what the host API probe reported about the live viewer.
 
     The version is compared as a whole value rather than searched for as text, so
-    ``0.4.0-beta``, ``10.4.0`` and ``0.4.0.1`` are all mismatches. The object count is
+    ``0.5.0-beta``, ``10.5.0`` and ``0.5.0.1`` are all mismatches. The object count is
     the one signal that the molecules reached the scene: the terminal's "Loaded n
     molecule(s)" line is printed from the init payload even when every entry in it
     failed to load, and ``ready`` resolves either way.

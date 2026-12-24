@@ -1664,8 +1664,8 @@ class TestC3DAddDesignUnits:
             viewer.add_design_units([du1, du2], prefix="DU ", enable="all")
 
         assert mock_add.call_count == 2
-        mock_add.assert_any_call(du1, name="DU complex_1", disabled=False)
-        mock_add.assert_any_call(du2, name="DU complex_2", disabled=False)
+        mock_add.assert_any_call(du1, name="DU complex_1", disabled=False, all_alt_locs=False)
+        mock_add.assert_any_call(du2, name="DU complex_2", disabled=False, all_alt_locs=False)
 
     def test_enable_first_with_delegation(self):
         """enable='first' should pass disabled=False for first, True for rest."""
@@ -1699,7 +1699,58 @@ class TestC3DAddDesignUnits:
         with patch.object(viewer, "add_design_unit", return_value=viewer) as mock_add:
             viewer.add_design_units([du], enable="all")
 
-        mock_add.assert_called_once_with(du, name=None, disabled=False)
+        mock_add.assert_called_once_with(du, name=None, disabled=False, all_alt_locs=False)
+
+
+def _all_alt_locs(viewer) -> list[bool]:
+    """The ``all_alt_locs`` value of each molecule in the viewer's payload."""
+    return [m["all_alt_locs"] for m in viewer._build_init_payload()["molecules"]]
+
+
+def _design_unit() -> "oechem.OEDesignUnit":
+    """A design unit of one alanine and a methane ligand."""
+    target = oechem.OEGraphMol()
+    oechem.OESmilesToMol(target, "C[C@@H](C(=O)O)N")
+    for atom in target.GetAtoms():
+        residue = oechem.OEResidue()
+        residue.SetName("ALA")
+        residue.SetResidueNumber(1)
+        oechem.OEAtomSetResidue(atom, residue)
+    ligand = oechem.OEGraphMol()
+    oechem.OESmilesToMol(ligand, "C")
+    return oechem.OEDesignUnit(target, ligand)
+
+
+@requires_openeye
+def test_add_molecule_sets_all_alt_locs(ethanol_3d):
+    from cnotebook.c3d import C3D
+
+    viewer = C3D().add_molecule(ethanol_3d).add_molecule(ethanol_3d, all_alt_locs=True)
+    assert _all_alt_locs(viewer) == [False, True]
+
+
+@requires_openeye
+def test_add_molecules_sets_all_alt_locs_on_every_entry(ethanol_3d):
+    from cnotebook.c3d import C3D
+
+    viewer = C3D().add_molecules([ethanol_3d, ethanol_3d], all_alt_locs=True).add_molecules([ethanol_3d])
+    assert _all_alt_locs(viewer) == [True, True, False]
+
+
+@requires_openeye
+def test_add_design_unit_sets_all_alt_locs():
+    from cnotebook.c3d import C3D
+
+    viewer = C3D().add_design_unit(_design_unit()).add_design_unit(_design_unit(), all_alt_locs=True)
+    assert _all_alt_locs(viewer) == [False, True]
+
+
+@requires_openeye
+def test_add_design_units_sets_all_alt_locs_on_every_entry():
+    from cnotebook.c3d import C3D
+
+    viewer = C3D().add_design_units([_design_unit(), _design_unit()], all_alt_locs=True)
+    assert _all_alt_locs(viewer) == [True, True]
 
 
 @requires_openeye
@@ -1709,7 +1760,7 @@ def test_add_molecule_generate_3d_flag(monkeypatch):
 
     seen = {}
 
-    def fake_convert(mol, name=None, disabled=False, *, generate_3d=True, stacklevel=2):
+    def fake_convert(mol, name=None, disabled=False, *, generate_3d=True, all_alt_locs=False, stacklevel=2):
         seen["generate_3d"] = generate_3d
         from cnotebook.core.convert import MoleculeData
         return MoleculeData(name="x", data="", format="sdf", source_type="molecule")
@@ -1727,7 +1778,7 @@ def test_add_molecules_forwards_generate_3d_false(monkeypatch):
 
     calls = []
 
-    def fake_convert(mol, name=None, disabled=False, *, generate_3d=True, stacklevel=2):
+    def fake_convert(mol, name=None, disabled=False, *, generate_3d=True, all_alt_locs=False, stacklevel=2):
         calls.append({"name": name, "disabled": disabled, "generate_3d": generate_3d})
         from cnotebook.core.convert import MoleculeData
         return MoleculeData(name=name or "x", data="", format="sdf", source_type="molecule")
@@ -1753,7 +1804,7 @@ def test_add_molecules_defaults_generate_3d_true(monkeypatch):
 
     calls = []
 
-    def fake_convert(mol, name=None, disabled=False, *, generate_3d=True, stacklevel=2):
+    def fake_convert(mol, name=None, disabled=False, *, generate_3d=True, all_alt_locs=False, stacklevel=2):
         calls.append({"name": name, "disabled": disabled, "generate_3d": generate_3d})
         from cnotebook.core.convert import MoleculeData
         return MoleculeData(name=name or "x", data="", format="sdf", source_type="molecule")

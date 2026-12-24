@@ -5,12 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [5.3.0] - 2026-12-24
 
 ### Added
+- `all_alt_locs=True` on `C3D.add_molecule`, `add_molecules`, `add_design_unit` and `add_design_units` shows every alternate location of an entry sent to the viewer as PDB (design units, and molecules with residue information for a protein); by default the viewer still shows only atoms with a blank or `A` location
 - Docs: the capabilities page lists where the two engines draw differently, with the measured size of each difference and what to do about it
 
 ### Changed
+- 3dmol-js-gui updated to 0.5.0 (`all_alt_locs` on initialization entries)
 - `Style` is hashable (by name); a `Style` rejects unknown `placeholder_colors` keys and non-colour `placeholder_colors` or `atom_colors` values on construction
 - Fractional RDKit highlight width multipliers and unknown `engine_overrides["rdkit"]` keys warn once
 - `create_structure_highlighter` raises `ValueError` for a SMARTS string that neither available toolkit parses, where it used to fail in every cell; a SMARTS string that one toolkit compiles and the other rejects warns once and leaves that molecule unhighlighted

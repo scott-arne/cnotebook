@@ -44,7 +44,7 @@ _CHECK = _load("headless_check", _ROOT / "scripts" / "headless_check.py")
 
 _C3D_DOM = "<html><body><pre>Loaded 1 molecule(s) from initialization</pre></body></html>"
 _C3D_PROBE = (
-    "CNOTEBOOK_SMOKE c3d ok version=0.4.0 "
+    "CNOTEBOOK_SMOKE c3d ok version=0.5.0 "
     "members=execute,getView,setView,getState,getSelection,pngDataUrl,on objects=1"
 )
 _MOLGRID_DOM = ("<html><body>" + '<div class="cn-molgrid-card"><img src="data:image/svg+xml;charset=utf-8;base64,'
@@ -132,10 +132,10 @@ def test_c3d_document_with_a_loaded_scene_passes(tmp_path):
     assert _CHECK._check_c3d(_run(_C3D_DOM, _console(_C3D_PROBE)), tmp_path) is True
 
 
-@pytest.mark.parametrize("version", ["0.3.0", "0.4.0-beta", "10.4.0", "0.4.0.1"])
+@pytest.mark.parametrize("version", ["0.4.0", "0.5.0-beta", "10.5.0", "0.5.0.1"])
 def test_c3d_host_api_version_must_match_the_whole_value(tmp_path, capsys, version):
     """Test the version is compared as a value, so a string containing it is a mismatch."""
-    probe = _C3D_PROBE.replace("version=0.4.0", f"version={version}")
+    probe = _C3D_PROBE.replace("version=0.5.0", f"version={version}")
 
     assert _CHECK._check_c3d(_run(_C3D_DOM, _console(probe)), tmp_path) is False
     assert "host API version mismatch" in capsys.readouterr().out

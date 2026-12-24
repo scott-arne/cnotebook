@@ -35,7 +35,7 @@ from .frames import PROVIDER_MINIMUM_VERSIONS as _PROVIDER_MINIMUM_VERSIONS
 from .frames import PROVIDER_PACKAGES as _PROVIDER_PACKAGES
 from .helpers import highlight_smarts as highlight_smarts
 
-__version__ = '5.2.0'
+__version__ = '5.3.0'
 
 # Configure logging first
 log = logging.getLogger("cnotebook")

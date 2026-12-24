@@ -47,9 +47,10 @@ def build_init_payload(
     :param orient: Orient setting, or ``None``.
     :returns: Payload dictionary consumed by the 3dmol-js-gui front end.
     """
-    # "frames" is written for every entry, not only the ones that set it: the front end
-    # reads the flag per entry, and an entry that omits it loads its models as one flat
-    # object rather than as the frames of an animation.
+    # "frames" and "all_alt_locs" are written for every entry, not only the ones that set
+    # them: the front end reads both flags per entry. An entry that omits "frames" loads
+    # its models as one flat object rather than as the frames of an animation, and one that
+    # omits "all_alt_locs" loads only the PDB atoms with a blank or "A" alternate location.
     mol_payload = [
         {
             "name": m.name,
@@ -57,6 +58,7 @@ def build_init_payload(
             "format": m.format,
             "disabled": m.disabled,
             "frames": m.frames,
+            "all_alt_locs": m.all_alt_locs,
         }
         for m in molecules
     ]

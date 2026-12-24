@@ -64,6 +64,18 @@ def test_every_payload_molecule_carries_the_frames_flag():
 
 
 @requires_openeye
+def test_every_payload_molecule_carries_the_all_alt_locs_flag():
+    """The key is always written, like `frames`, so the payload states the default too."""
+    asked = _benzene()
+    asked.all_alt_locs = True
+    payload = viewer3d.build_init_payload(
+        [_benzene(), _conformers(), asked], [], ui=None, ui_explicit=False,
+        theme="auto", background=None, zoom_to=None, orient=None,
+    )
+    assert [m["all_alt_locs"] for m in payload["molecules"]] == [False, False, True]
+
+
+@requires_openeye
 def test_render_html_sets_container_size_and_inlines_payload():
     payload = viewer3d.build_init_payload(
         [_benzene()], [], ui=None, ui_explicit=False,
@@ -168,4 +180,6 @@ def test_bundled_gui_exposes_host_api():
     bundle_path = Path(viewer3d.__file__).parent / "static" / "3dmol-gui.js"
     bundle = bundle_path.read_text()
     assert "window.c3d" in bundle or "c3d=" in bundle, f"no host API in {bundle_path}"
-    assert '"0.4.0"' in bundle or "0.4.0" in bundle, f"no 0.4.0 marker in {bundle_path}"
+    assert '"0.5.0"' in bundle or "0.5.0" in bundle, f"no 0.5.0 marker in {bundle_path}"
+    # A bundle that does not read the key would ignore C3D's all_alt_locs without an error.
+    assert ".all_alt_locs" in bundle, f"{bundle_path} does not read all_alt_locs"
