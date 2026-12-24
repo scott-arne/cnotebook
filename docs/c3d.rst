@@ -227,11 +227,11 @@ Alternate Locations
 
 A crystal structure can model an atom in several alternate locations. By default the viewer
 shows only the atoms whose location is blank or ``A``. Pass ``all_alt_locs=True`` to show every
-location that the molecule holds.
+location that the molecule holds, which a file with numbered locations (``1``, ``2``) needs too.
 
 .. engine:: openeye
 
-    OEChem keeps one location per atom unless the file is read with ``OEIFlavor_PDB_ALTLOC``:
+    OEChem drops the other locations unless the file is read with ``OEIFlavor_PDB_ALTLOC``:
 
     .. code-block:: python
 
